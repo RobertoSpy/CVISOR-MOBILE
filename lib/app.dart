@@ -1,0 +1,71 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/i18n.dart';
+import 'core/theme/tokens.dart';
+import 'core/theme/type.dart';
+import 'router.dart';
+import 'core/session.dart';
+import 'core/gamification.dart';
+import 'core/environment.dart';
+import 'core/dev_tools.dart';
+
+class CvisorApp extends ConsumerStatefulWidget {
+  const CvisorApp({super.key});
+  @override
+  ConsumerState<CvisorApp> createState() => _CvisorAppState();
+}
+
+class _CvisorAppState extends ConsumerState<CvisorApp> with WidgetsBindingObserver {
+  DateTime? _lastResume;
+  @override
+  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); }
+  @override
+  void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !ref.read(sessionProvider).signedIn) return;
+    final now = DateTime.now();
+    if (_lastResume != null && now.difference(_lastResume!).inSeconds < 5) return;
+    _lastResume = now;
+    ref.read(sessionProvider.notifier).refresh();
+    revalidateWhere(ref, isGamificationCacheKey);
+  }
+  @override
+  Widget build(BuildContext context) {
+    final router = ref.watch(routerProvider);
+    final locale = ref.watch(dictProvider.select((d) => d.locale));
+    return MaterialApp.router(
+      title: 'CVISOR',
+      debugShowCheckedModeBanner: false,
+      routerConfig: router,
+      locale: Locale(locale),
+      supportedLocales: const [Locale('ro'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: Pa.ground,
+        colorScheme: ColorScheme.fromSeed(seedColor: Pa.b600, primary: Pa.b600, surface: Colors.white),
+        fontFamily: PaType.sans,
+        textTheme: const TextTheme().apply(bodyColor: Pa.ink, displayColor: Pa.ink),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.transparent,
+        textSelectionTheme: const TextSelectionThemeData(cursorColor: Pa.b600, selectionColor: Pa.b200, selectionHandleColor: Pa.b600),
+        pageTransitionsTheme: const PageTransitionsTheme(builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        }),
+      ),
+      builder: (context, child) {
+        final app = AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Pa.ground),
+          child: child ?? const SizedBox(),
+        );
+        // A compile-time constant: a build without DEV_TOOLS=true does not contain the switcher at all.
+        return devToolsEnabled ? DevSwitcherOverlay(child: app) : app;
+      },
+    );
+  }
+}

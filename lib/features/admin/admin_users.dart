@@ -1,0 +1,639 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/api/api.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/theme/type.dart';
+import '../../core/ui/widgets.dart' show CssText;
+import '../../core/ui/overlays.dart';
+import 'admin_home.dart' show refreshSignals;
+import '../common/profile_previews.dart';
+import '../registry/reg_admin.dart' show PilotToggle;
+import 'admin_sheets.dart';
+import 'ak_kit.dart';
+
+// app/(admin)/admin/users, users/[id] and users/[id]/profile.
+
+const _filters = [
+  ('all', 'Toți'),
+  ('student', 'Studenți'),
+  ('organization', 'Organizații'),
+  ('faculty_official', 'Facultăți'),
+  ('admin', 'Admini'),
+  ('pending', 'De verificat'),
+];
+
+const _tints = {
+  'student': Pa.b600,
+  'organization': Pa.e700,
+  'faculty_official': Pa.b800,
+  'admin': Pa.b900,
+};
+
+/// The status tag of a row: what matters about this account at a glance.
+(String, AkTagKind) _status(Map<String, dynamic> u) => switch (u['role']) {
+  'student' =>
+    truthy(u['is_verified_student'])
+        ? ('Student verificat', AkTagKind.ok)
+        : ('Neverificat', AkTagKind.am),
+  'organization' =>
+    u['org_type'] == 'platform'
+        ? ('Cont oficial', AkTagKind.ok)
+        : truthy(u['org_verified'])
+        ? ('Verificată', AkTagKind.ok)
+        : ('Neverificată', AkTagKind.am),
+  'faculty_official' => truthy(u['faculty_verified']) ? ('Facultate verificată', AkTagKind.ok) : ('Neverificată', AkTagKind.am),
+  _ => ('Admin', AkTagKind.brand),
+};
+
+// ── /admin/users ──────────────────────────────────────────────────────────────
+
+/// useAdminUsers: search by name or email (after 300 ms), one filter, newest first, "load more".
+class AdminUsersScreen extends ConsumerStatefulWidget {
+  const AdminUsersScreen({super.key, this.filter});
+  final String? filter;
+  @override
+  ConsumerState<AdminUsersScreen> createState() => _AdminUsersScreenState();
+}
+
+class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
+  final _search = TextEditingController();
+  Timer? _debounce;
+  List<Map<String, dynamic>> _users = [];
+  Map<String, dynamic>? _counts;
+  bool _loading = true;
+  String _error = '', _query = '';
+  late String _filter = _filters.any((f) => f.$1 == widget.filter)
+      ? widget.filter!
+      : 'all';
+  int _page = 1, _totalPages = 1, _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => refreshSignals(ref));
+    _load(1);
+  }
+
+  @override
+  void didUpdateWidget(AdminUsersScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.filter != old.filter &&
+        _filters.any((f) => f.$1 == widget.filter)) {
+      _filter = widget.filter!;
+      _load(1);
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load(int page) async {
+    final id = ++_request;
+    setState(() {
+      _loading = true;
+      _error = '';
+    });
+    try {
+      final params = <String, Object?>{'page': page, 'limit': 30};
+      if (_filter == 'pending') {
+        params['pending'] = 'true';
+      } else if (_filter != 'all') {
+        params['role'] = _filter;
+      }
+      if (_query.isNotEmpty) params['search'] = _query;
+      final r = asMap(await api.get('/api/admin/users', params));
+      if (id != _request || !mounted) return;
+      setState(() {
+        _users = page == 1
+            ? asList(r['users'])
+            : [..._users, ...asList(r['users'])];
+        _counts = r['counts'] is Map ? asMap(r['counts']) : null;
+        _totalPages = toInt(
+          asMap(r['pagination'])['totalPages'],
+          1,
+        ).clamp(1, 1 << 30);
+        _page = page;
+      });
+    } catch (e) {
+      if (id == _request && mounted) {
+        setState(() => _error = errMsg(e, 'Nu am putut încărca utilizatorii.'));
+      }
+    } finally {
+      if (id == _request && mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _onSearch(String v) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      final q = v.trim();
+      if (q == _query) return;
+      _query = q;
+      _load(1);
+    });
+  }
+
+  String _label((String, String) f) {
+    final n = _counts?[f.$1];
+    return (f.$1 == 'all' || f.$1 == 'pending') && n != null
+        ? '${f.$2} · ${roNum(toInt(n))}'
+        : f.$2;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AkPage(
+      onRefresh: () => _load(1),
+      children: [
+        AkHead(
+          title: 'Utilizatori',
+          trailing: AkRound(
+            'AddLine',
+            primary: true,
+            label: 'Cont nou',
+            onTap: () => context.go('/admin/create'),
+          ),
+        ),
+        AkSearch(
+          controller: _search,
+          hint: 'Nume sau email',
+          onChanged: _onSearch,
+        ),
+        AkChips(
+          children: [
+            for (final f in _filters)
+              AkChip(
+                _label(f),
+                selected: _filter == f.$1,
+                onTap: () {
+                  if (_filter != f.$1) {
+                    setState(() => _filter = f.$1);
+                    _load(1);
+                  }
+                },
+              ),
+          ],
+        ),
+        if (_filter == 'pending' && toInt(_counts?['pending']) > 0)
+          Text(
+            'Așteaptă verificarea: ${toInt(_counts?['pending_student'])} studenți · ${toInt(_counts?['pending_organization'])} organizații · ${toInt(_counts?['pending_faculty_official'])} facultăți',
+            style: akHint,
+          ),
+        if (_error.isNotEmpty)
+          AkLoadFailed(message: _error, onRetry: () => _load(1))
+        else if (_users.isEmpty && _loading)
+          const AkSkeletons(count: 5, height: 58)
+        else if (_users.isEmpty)
+          AkEmpty(
+            _search.text.isNotEmpty
+                ? 'Niciun cont nu se potrivește căutării.'
+                : _filter == 'pending'
+                ? 'Toate conturile sunt verificate: studenți, organizații și facultăți.'
+                : 'Niciun cont aici încă.',
+          )
+        else
+          AkList(
+            children: [
+              for (final u in _users)
+                () {
+                  final tag = _status(u);
+                  return AkRow(
+                    onTap: () => context.push('/admin/users/${u['id']}'),
+                    leading: AkAvatar(
+                      name: str(u['full_name']),
+                      url: str(u['avatar_url']),
+                      color: _tints[u['role']] ?? Pa.b600,
+                    ),
+                    title: str(u['full_name']),
+                    bold: true,
+                    clipTitle: true,
+                    sub: str(u['email']),
+                    clipSub: true,
+                    trailing: AkTag(tag.$1, kind: tag.$2),
+                  );
+                }(),
+            ],
+          ),
+        if (_page < _totalPages && _error.isEmpty)
+          AkButton(
+            _loading ? 'Se încarcă…' : 'Arată mai mulți',
+            kind: AkBtnKind.ghost,
+            block: true,
+            enabled: !_loading,
+            onTap: () => _load(_page + 1),
+          ),
+      ],
+    );
+  }
+}
+
+// ── /admin/users/:id ──────────────────────────────────────────────────────────
+
+const _roleLabel = {
+  'student': 'Student',
+  'organization': 'Organizație',
+  'faculty_official': 'Facultate',
+  'admin': 'Administrator',
+};
+
+/// One account: who it is, its verification switches, its profile and opportunities, a warning, deleting it.
+class AdminUserScreen extends ConsumerStatefulWidget {
+  const AdminUserScreen({super.key, required this.id});
+  final String id;
+  @override
+  ConsumerState<AdminUserScreen> createState() => _AdminUserScreenState();
+}
+
+class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
+  Map<String, dynamic>? _user;
+  String _error = '';
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => refreshSignals(ref));
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = '');
+    try {
+      final r = asMap(await api.get('/api/admin/users/${widget.id}/profile'));
+      if (mounted) setState(() => _user = r);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = errMsg(e, 'Nu am putut încărca contul.'));
+      }
+    }
+  }
+
+  Widget get _head => AkHead(
+    title: 'Utilizator',
+    size: 30,
+    back: const AkBack(href: '/admin/users', label: 'Înapoi la utilizatori'),
+  );
+
+  Future<void> _setOrgVerified(bool v) async {
+    setState(() => _busy = true);
+    try {
+      await api.patch('/api/admin/users/${_user!['id']}/verification', {
+        'isVerified': v,
+      });
+      if (mounted &&
+          _user!['role'] == 'organization' &&
+          _user!['profileData'] is Map) {
+        setState(
+          () => _user = {
+            ..._user!,
+            'profileData': {...asMap(_user!['profileData']), 'is_verified': v},
+          },
+        );
+      }
+      toast(
+        v ? 'Organizația poate publica.' : 'Verificarea a fost retrasă.',
+        success: true,
+      );
+      refreshSignals(ref);
+    } catch (e) {
+      toast(errMsg(e, 'Nu am putut schimba verificarea.'), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setStudentVerified(bool v) async {
+    setState(() => _busy = true);
+    try {
+      await api.patch('/api/admin/users/${_user!['id']}/student-verification', {
+        'isVerified': v,
+      });
+      if (mounted) {
+        setState(() => _user = {..._user!, 'is_verified_student': v});
+      }
+      toast(
+        v
+            ? 'Studentul a fost verificat.'
+            : 'Verificarea studentului a fost revocată.',
+        success: true,
+      );
+    } catch (e) {
+      toast(errMsg(e, 'Nu am putut schimba verificarea.'), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setFacultyVerified(bool v) async {
+    setState(() => _busy = true);
+    try {
+      await api.patch('/api/admin/users/${_user!['id']}/faculty-verification', {'isVerified': v});
+      if (mounted) {
+        setState(() => _user = {..._user!, 'profileData': {...asMap(_user!['profileData']), 'is_verified': v}});
+      }
+      toast(v ? 'Facultatea a fost verificată.' : 'Verificarea facultății a fost retrasă.', success: true);
+      refreshSignals(ref);
+    } catch (e) {
+      toast(errMsg(e, 'Nu am putut schimba verificarea.'), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _user;
+    if (user == null) {
+      return AkPage(
+        children: [
+          _head,
+          _error.isNotEmpty
+              ? AkLoadFailed(message: _error, onRetry: _load)
+              : const AkSkeletons(count: 3, height: 90),
+        ],
+      );
+    }
+    final role = str(user['role']);
+    final pd = user['profileData'] is Map ? asMap(user['profileData']) : null;
+    final org = role == 'organization' ? pd : null;
+    final isOfficial = org?['org_type'] == 'platform';
+    final name = str(org?['name']).isNotEmpty
+        ? str(org!['name'])
+        : str(user['full_name']);
+    final avatar = str(pd?['avatar_url']);
+    final opportunities = asList(org?['opportunities']);
+    final fullProfileHref = pd == null
+        ? null
+        : role == 'organization'
+        ? '/admin/users/${user['id']}/profile'
+        : role == 'faculty_official'
+        ? '/faculty-public/${user['id']}'
+        : null;
+
+    void openProfile() {
+      if (fullProfileHref != null) {
+        context.push(fullProfileHref);
+        return;
+      }
+      showAkSheet(
+        context,
+        wide: true,
+        builder: (_) => AkSheet(
+          title: 'Profilul complet',
+          children: [
+            if (role == 'student' && pd != null)
+              StudentProfilePreview(profile: pd)
+            else
+              const AkEmpty('Profilul nu a fost completat încă.', card: false),
+          ],
+        ),
+      );
+    }
+
+    void openOpportunities() => showAkSheet(
+      context,
+      builder: (ctx) => AkSheet(
+        title: 'Oportunitățile lor',
+        children: [
+          if (opportunities.isEmpty)
+            const AkEmpty('Nicio oportunitate publicată.', card: false)
+          else
+            AkList(
+              flat: true,
+              children: [
+                for (final o in opportunities)
+                  AkRow(
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      showParticipants(
+                        context,
+                        oppId: toInt(o['id']),
+                        title: str(o['title']),
+                      );
+                    },
+                    title: str(o['title']),
+                    clipTitle: true,
+                    sub: o['status'] == 'archived'
+                        ? 'Arhivată'
+                        : o['status'] == 'expired'
+                        ? 'Expirată'
+                        : 'Activă',
+                    trailing: const AkTag(
+                      'Participanți',
+                      kind: AkTagKind.plain,
+                      icon: 'TeamLine',
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+
+    final facultyVerified = truthy(pd?['is_verified']);
+    final verified = role == 'student'
+        ? truthy(user['is_verified_student'])
+        : role == 'organization'
+        ? isOfficial || truthy(org?['is_verified'])
+        : role == 'faculty_official'
+        ? facultyVerified
+        : true;
+    final facts = <(String, String)>[
+      ('Rol', isOfficial ? 'Cont oficial' : (_roleLabel[role] ?? role)),
+      ('Email confirmat', truthy(user['is_verified']) ? 'Da' : 'Nu'),
+      if (str(user['university_domain']).isNotEmpty) ('Domeniu universitar', str(user['university_domain'])),
+      if (str(pd?['faculty_name']).isNotEmpty) ('Facultate', str(pd?['faculty_name'])),
+      if (role == 'student' || role == 'organization') ('Credite', toInt(pd?['points']).toString()),
+      ('Cont creat', timeAgo(user['created_at'])),
+      if (str(user['updated_at']).isNotEmpty) ('Ultima modificare', timeAgo(user['updated_at'])),
+    ];
+    final manage = role != 'admin' && !isOfficial;
+
+    final left = <Widget>[
+      if (manage)
+        AkSec(kicker: 'Verificare', children: [
+          AkList(children: [
+            if (role == 'organization')
+              AkSwitchRow(icon: 'ShieldCheckLine', title: 'Organizație verificată', sub: 'Doar organizațiile verificate pot publica',
+                  value: truthy(org?['is_verified']), enabled: !_busy, onChanged: _setOrgVerified),
+            if (role == 'student')
+              AkSwitchRow(icon: 'CheckLine', tone: AkTone.em, title: 'Student verificat', sub: 'Pentru cine nu are email instituțional',
+                  value: truthy(user['is_verified_student']), enabled: !_busy, onChanged: _setStudentVerified),
+            if (role == 'faculty_official')
+              AkSwitchRow(icon: 'ShieldCheckLine', title: 'Facultate verificată', sub: 'Contul vorbește în numele facultății',
+                  value: facultyVerified, enabled: !_busy, onChanged: _setFacultyVerified),
+          ]),
+        ]),
+      AkSec(kicker: 'Detalii', children: [
+        AkList(children: [
+          for (final (k, v) in facts)
+            AkRow(body: Row(children: [
+              Text(k, style: PaType.text(13, color: Pa.muted, height: 1.5)), // .ak-row .s: 13px / 19.5px
+              const SizedBox(width: 12),
+              Expanded(child: CssText(v, textAlign: TextAlign.right, style: PaType.text(15, weight: FontWeight.w600, color: Pa.ink, height: 1.5))), // .t: 15px / 22.5px
+            ])),
+        ]),
+      ]),
+    ];
+    final right = <Widget>[
+      if (manage && role == 'organization') AkSec(kicker: 'Registrul voluntarilor', children: [PilotToggle(orgId: toInt(user['id']))]),
+      if (role != 'admin')
+        AkSec(kicker: 'Profil și activitate', children: [
+          AkList(children: [
+            AkRow(onTap: openProfile, leading: const AkIco('EyeLine'), title: 'Profilul complet', sub: 'Cum îl văd ceilalți', chevron: true),
+            if (role == 'organization')
+              AkRow(onTap: openOpportunities, leading: const AkIco('Compass3Line'), title: 'Oportunitățile lor',
+                  sub: opportunities.length == 1 ? '1 publicată' : '${opportunities.length} publicate', chevron: true),
+          ]),
+        ]),
+      if (manage)
+        AkSec(kicker: 'Acțiuni', children: [
+          AkList(children: [
+            AkRow(
+              onTap: () => showWarnSheet(context, id: user['id'], name: name),
+              leading: const AkIco('ErrorWarningLine', tone: AkTone.am),
+              title: 'Trimite un avertisment oficial',
+              sub: 'Cu motiv; îl primește în aplicație și pe email',
+            ),
+            AkRow(
+              danger: true,
+              onTap: () => showDeleteUserSheet(
+                context,
+                id: user['id'],
+                name: name,
+                email: str(user['email']),
+                roleLabel: _roleLabel[role] ?? role,
+                onDeleted: () {
+                  refreshSignals(ref);
+                  if (mounted) context.go('/admin/users');
+                },
+              ),
+              leading: const AkIco('DeleteBin6Line', tone: AkTone.red),
+              title: 'Șterge contul',
+              sub: 'Ireversibil; utilizatorul primește email',
+            ),
+          ]),
+        ]),
+    ];
+    final wide = MediaQuery.sizeOf(context).width >= 768;
+
+    return AkPage(
+      onRefresh: _load,
+      children: [
+        _head,
+        AkCard(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              AkAvatar(name: name, url: avatar, large: true, color: role == 'organization' ? Pa.e700 : Pa.b600),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CssText(name, style: akDisp(28, height: .95)),
+                    const SizedBox(height: 6),
+                    CssText(str(user['email']), style: akSub),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      AkTag(isOfficial ? 'Cont oficial' : (_roleLabel[role] ?? role), kind: isOfficial ? AkTagKind.ok : AkTagKind.brand),
+                      if (manage) AkTag(verified ? 'Verificat' : 'Neverificat', kind: verified ? AkTagKind.ok : AkTagKind.am),
+                    ]),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Gap(children: left)),
+            const SizedBox(width: 16),
+            Expanded(child: Gap(children: right)),
+          ])
+        else
+          Gap(children: [...left, ...right]),
+      ],
+    );
+  }
+}
+
+// ── /admin/users/:id/profile ──────────────────────────────────────────────────
+
+/// An organization's whole profile for the admin, also before it is verified and has a public page.
+class AdminOrganizationProfileScreen extends ConsumerStatefulWidget {
+  const AdminOrganizationProfileScreen({super.key, required this.id});
+  final String id;
+  @override
+  ConsumerState<AdminOrganizationProfileScreen> createState() =>
+      _AdminOrganizationProfileScreenState();
+}
+
+class _AdminOrganizationProfileScreenState
+    extends ConsumerState<AdminOrganizationProfileScreen> {
+  Map<String, dynamic>? _user;
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => refreshSignals(ref));
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = '');
+    try {
+      final r = asMap(await api.get('/api/admin/users/${widget.id}/profile'));
+      if (mounted) setState(() => _user = r);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = errMsg(e, 'Nu am putut încărca profilul.'));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final back = AkHead(
+      title: 'Profil',
+      back: AkBack(
+        href: '/admin/users/${widget.id}',
+        label: 'Înapoi la utilizator',
+      ),
+    );
+    final user = _user;
+    if (user == null) {
+      return AkPage(
+        children: _error.isNotEmpty
+            ? [back, AkLoadFailed(message: _error, onRetry: _load)]
+            : [const AkSkeletons(count: 3, height: 160)],
+      );
+    }
+    if (user['role'] != 'organization' || user['profileData'] is! Map) {
+      return AkPage(
+        children: [
+          back,
+          const AkEmpty('Profilul nu a fost completat încă.', card: false),
+        ],
+      );
+    }
+    final pd = asMap(user['profileData']);
+    return OrganizationProfilePreview(
+      onOpenOpportunity: (id) => openPreviewById(context, id),
+      profile: pd,
+      opportunities: asList(pd['opportunities']),
+      backHref: '/admin/users/${widget.id}',
+      backLabel: 'Înapoi la utilizator',
+      onRefresh: _load,
+    );
+  }
+}

@@ -1,0 +1,5 @@
+# Copy to key.properties (ignored). Use the upload key from your future Play Console setup.
+storeFile=/absolute/path/to/cvisor-upload.jks
+storePassword=REPLACE_LOCALLY
+keyAlias=cvisor-upload
+keyPassword=REPLACE_LOCALLY

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="cv-line" x1="50" y1="34" x2="150" y2="186" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset=".5" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#cv-line)" stroke-width="8">
+    <path d="M95 40c-6-6-17-6-21 2-12-2-22 8-20 20-10 6-12 20-4 28-6 12 3 23 15 24 5 4 9 8 9 14h21z"/>
+    <path d="M105 40c6-6 17-6 21 2 12-2 22 8 20 20 10 6 12 20 4 28 6 12-3 23-15 24-5 4-9 8-9 14h-21z"/>
+    <path d="M70 146h60"/>
+    <path d="M76 164h48"/>
+    <path d="M88 182h24"/>
+  </g>
+</svg>

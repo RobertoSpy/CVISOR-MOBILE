@@ -1,0 +1,368 @@
+{
+  "verifiedAt": "2026-11-16T13:13:31.978Z",
+  "sourceFingerprint": "c3530101d2fc0c9e8b6d60f2999221ef1efec9e5370b8eed33f6e3b7f3d98c9e",
+  "analyze": {
+    "command": "dart analyze",
+    "exitCode": 0,
+    "issues": 0,
+    "checkedAt": "2026-11-16T13:06:50.232Z",
+    "log": "mobile/verification/analyze-current.log"
+  },
+  "flutterTests": {
+    "command": "flutter test --no-pub --reporter expanded",
+    "exitCode": 0,
+    "passed": 68,
+    "log": "mobile/verification/flutter-tests.log",
+    "checkedAt": "2026-11-16T13:07:03.178Z"
+  },
+  "web": {
+    "command": "flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --dart-define=APP_ENV=test --dart-define=VERIFY=true --dart-define=FEATURE_VOLUNTEER_CONTRACTS=true",
+    "exitCode": 0,
+    "output": "mobile/build/web",
+    "mainSha256": "75a74e4bb7721d4c9cecc4a3996114a9b1df50d4affadfb68f7567f64a31bdb2",
+    "localFlutter": "3.47.6",
+    "purpose": "local UI verification build",
+    "builtAt": "2026-11-16T13:00:16.845Z"
+  },
+  "android": {
+    "command": "flutter build apk --debug --no-pub --dart-define=FEATURE_VOLUNTEER_CONTRACTS=true",
+    "exitCode": 0,
+    "output": "mobile/build/app/outputs/flutter-apk/app-debug.apk",
+    "sha256": "13518315a460fffdf327eebe7fd72c8e8feef47e1b04b9d847902115ba80fda4",
+    "deviceTested": false,
+    "localFlutter": "3.47.6",
+    "releaseSigningGuardVerified": true,
+    "builtAt": "2026-11-16T13:07:33.892Z"
+  },
+  "ui": {
+    "command": "npm test",
+    "directory": "mobile/tests/ui",
+    "exitCode": 0,
+    "startTime": "2026-11-16T13:10:32.886Z",
+    "duration": 170958.549,
+    "expected": 61,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "api": "synthetic local fixture",
+    "reportSha256": "1b962f2beab4d7e9b1a1c51a43ccf44cca23d148da323b532f41f132190fd807",
+    "backendValidators": true
+  },
+  "atlas": {
+    "localUrl": "http://127.0.0.1:8091/status.html",
+    "http": 200,
+    "flutterIframeLoaded": true,
+    "scriptErrors": 0,
+    "pdfJsMimeVerified": true,
+    "remoteClaudeUpdated": false,
+    "checkedAt": "2026-11-16T13:13:43.871Z"
+  },
+  "review": {
+    "resolved": [
+      "Restore native sessions when an expired bearer produces 200/user:null.",
+      "Retry multipart uploads and binary downloads after one token exchange.",
+      "Keep current-session identification on native session-management requests.",
+      "Do not restore credentials from refresh responses that finish after logout.",
+      "Reset cached data on account or role changes; refresh awards after successful actions and on resume.",
+      "Preserve compound first and last names, and refresh organization/admin profile summaries.",
+      "Honor city query parameters, normalize filters and pagination, update the search field on URL changes.",
+      "Replace optimistic CV state with fresh server data and open the requested profile section.",
+      "Validate UI profile payloads against the actual backend schemas using valid uploaded-media paths.",
+      "Generate paged, Unicode PDFs for all export templates and preview/download/print the same bytes.",
+      "Preserve complete personal data, quote CSV safely, add QR quiet zones and correct calendar rollover/UTF-8 folding.",
+      "Preview private uploaded CVs using the authenticated API, including native token refresh.",
+      "Configure API/site/CDN environments, HTTPS validation, shared website routes and environment-scoped credentials.",
+      "Prepare Android/iOS website associations, release signing, production build workflow and same-origin /mobile/ hosting.",
+      "Google Sign-In Android/iOS prin SDK, verificare criptografică pe backend, sesiune/referral comune, logout SDK și întoarcere OAuth în Flutter web.",
+      "Registru activ: ciorne, editare, trimitere cu confirmare, import de pe hârtie, operații în masă, certificate, încetare și export PDF/CSV. Flag comun cu navigația; release necesită activare coordonată cu React și backend.",
+      "Landing: tunel pe straturi, bec/vizor, povestea eveniment–CV, evantai, facultate pe straturi, parteneri animați, FAQ, revelări și valuri; mișcare redusă și oprire în fundal.",
+      "Reverificare registru: reîncărcarea formularului după o eroare funcționează; editarea păstrează rolul și departamentul ciornei; orele cu virgulă sunt trimise numeric (12,5 devine 12.5). Trei scenarii UI au reprodus problemele înaintea remedierii.",
+      "Observatorul UI exclude paginile păstrate în afara ecranului și elementele complet transparente; auditul rutelor așteaptă terminarea tranziției Cupertino înaintea capturării destinației."
+    ],
+    "unresolved": [
+      {
+        "issue": "Notificările push native nu sunt implementate; comutatorul este dezactivat."
+      },
+      {
+        "issue": "Perechea client ID/secret a fost verificată direct la Google cu un cod invalid și un secret greșit de control. Backendul local pornește OAuth și refuză tokenurile native invalide. Producția nu expune încă providerul nativ și necesită deployul backendului actual. Loginul cu un cont real și clienții OAuth Android/iOS rămân de verificat."
+      },
+      {
+        "issue": "Nu există o comparație curentă pentru fiecare pagină, rol și stare care să demonstreze diferență vizuală sub 1,5%. Capturile din atlas nu dovedesc acest prag."
+      },
+      {
+        "issue": "iOS a trecut pe macOS CI: build, pornire în simulator, Keychain, API public real și navigare login. Camera, uploadurile, partajarea, imprimanta și dispozitivele fizice rămân neverificate."
+      },
+      {
+        "issue": "Configurațiile și variabilele sunt pregătite. Semnarea release, certificatele, Apple Team ID și activarea App Links/Universal Links așteaptă viitoarele identități de magazin, conform deciziei utilizatorului."
+      },
+      {
+        "issue": "Deployul real și politica CORS a bucketului CDN nu au fost aplicate. Verificarea locală Docker/Nginx din checks.json are propriul timestamp; acest audit nu o redatează."
+      }
+    ],
+    "coverage": "68 Flutter tests, 61 browser scenarios including 109 navigation visits with synthetic API, 13 PDF samples. Full action/state parity, native hardware and store publication remain unverified."
+  },
+  "exports": {
+    "pdfSamples": [
+      {
+        "name": "certificate",
+        "pages": 2,
+        "textCharacters": 2796,
+        "bytes": 24277
+      },
+      {
+        "name": "contract",
+        "pages": 4,
+        "textCharacters": 8082,
+        "bytes": 28452
+      },
+      {
+        "name": "cv",
+        "pages": 1,
+        "textCharacters": 294,
+        "bytes": 11958
+      },
+      {
+        "name": "long-report",
+        "pages": 7,
+        "textCharacters": 10860,
+        "bytes": 22757
+      },
+      {
+        "name": "organization",
+        "pages": 6,
+        "textCharacters": 4876,
+        "bytes": 28273
+      },
+      {
+        "name": "personal-data",
+        "pages": 4,
+        "textCharacters": 4242,
+        "bytes": 17820
+      },
+      {
+        "name": "register",
+        "pages": 5,
+        "textCharacters": 5525,
+        "bytes": 23133
+      },
+      {
+        "name": "browser-admin-rewards",
+        "pages": 3,
+        "textCharacters": 950,
+        "bytes": 16076
+      },
+      {
+        "name": "browser-cv",
+        "pages": 2,
+        "textCharacters": 1003,
+        "bytes": 16130
+      },
+      {
+        "name": "browser-uploaded-cv",
+        "pages": 1,
+        "textCharacters": 294,
+        "bytes": 11958
+      },
+      {
+        "name": "browser-organization",
+        "pages": 4,
+        "textCharacters": 3904,
+        "bytes": 25816
+      },
+      {
+        "name": "browser-partner",
+        "pages": 1,
+        "textCharacters": 148,
+        "bytes": 10781
+      },
+      {
+        "name": "browser-personal-data",
+        "pages": 2,
+        "textCharacters": 1956,
+        "bytes": 13648
+      }
+    ],
+    "qrDecoded": [
+      {
+        "file": "qr.png",
+        "decoded": "https://cvisor.ro/validate/123/test"
+      },
+      {
+        "file": "story.png",
+        "decoded": "https://cvisor.ro/oportunitati/workshop-de-leadership"
+      },
+      {
+        "file": "certificate-1.png",
+        "decoded": "http://10.0.2.2:3000/certificat-voluntariat/12345678-abcd-1234-5678-123456789abc"
+      }
+    ],
+    "actualPdfPreviewDownloadHashCompared": true,
+    "printBytesCompared": true,
+    "csvJsonRoundTrips": true,
+    "calendarMidnightMultidayUtf8": true,
+    "phoneAndDesktopPreviewWidths": [
+      320,
+      390,
+      1440
+    ],
+    "physicalPrinterTested": false,
+    "nativeShareDialogTested": false
+  },
+  "production": {
+    "web": {
+      "checkedAt": "2026-11-14T15:02:39.060Z",
+      "basePath": "/mobile/",
+      "mimeTypes": true,
+      "spa": true,
+      "verifyHook": false,
+      "scriptErrors": [],
+      "api": "same-origin; unauthenticated landing smoke only",
+      "dockerBuildExitCode": 0,
+      "image": "cvisor-mobile-production-check",
+      "flutter": "3.47.9",
+      "flutterRevision": "c197ca5199e9ee5661e865596c9c07294dfab51c"
+    },
+    "compose": "validated with synthetic fixture environment; production env file is not present locally",
+    "frontendAssociation": {
+      "unitTestsPassed": 3,
+      "typecheckExitCode": 0,
+      "httpAndroid": 200,
+      "httpApple": 200,
+      "contentType": "application/json",
+      "identities": "synthetic local HTTP test; real store IDs deliberately unset"
+    },
+    "deployed": false,
+    "iosBuilt": false,
+    "storePublished": false,
+    "cdnCorsPolicy": "prepared; remote bucket settings were not changed",
+    "currentSourceVerified": true,
+    "localWebBuild": {
+      "builtAt": "2026-11-16T13:03:28.497Z",
+      "sha256": "5e278dca1e48e42aa1a4325e921f0501af319a68fb1e1e2a5a6687af2b0c586b",
+      "log": "verification/production-web-build-current.log",
+      "basePath": "/mobile/",
+      "verifyHook": false,
+      "localFlutter": "3.47.6"
+    },
+    "currentAttempt": {
+      "flutter": "3.47.9",
+      "deployed": false,
+      "imageId": "sha256:b938596717afa0e7a1943e70928aa19223a6612c1023de68f0d0ed231d3b64a5",
+      "sourceFingerprint": "c3530101d2fc0c9e8b6d60f2999221ef1efec9e5370b8eed33f6e3b7f3d98c9e",
+      "dockerBuildExitCode": 0,
+      "report": "production-web.json",
+      "checkedAt": "2026-11-16T13:09:56.6062671Z",
+      "currentProductionImageVerified": true
+    }
+  },
+  "mobileAudit": {
+    "file": "mobile/verification/mobile-audit.json",
+    "auditedAt": "2026-11-16T13:13:31.978Z",
+    "complete": false,
+    "reactRoutes": 92,
+    "navigationVisits": 109,
+    "implemented": [
+      "Observatorul UI exclude paginile păstrate în afara ecranului și elementele complet transparente; auditul rutelor așteaptă terminarea tranziției Cupertino înaintea capturării destinației.",
+      "Reverificare registru: reîncărcarea formularului după o eroare funcționează; editarea păstrează rolul și departamentul ciornei; orele cu virgulă sunt trimise numeric (12,5 devine 12.5). Trei scenarii UI au reprodus problemele înaintea remedierii.",
+      "Google Sign-In Android/iOS prin SDK, verificare criptografică pe backend, sesiune/referral comune, logout SDK și întoarcere OAuth în Flutter web.",
+      "Registru activ: ciorne, editare, trimitere cu confirmare, import de pe hârtie, operații în masă, certificate, încetare și export PDF/CSV. Flag comun cu navigația; release necesită activare coordonată cu React și backend.",
+      "Landing: tunel pe straturi, bec/vizor, povestea eveniment–CV, evantai, facultate pe straturi, parteneri animați, FAQ, revelări și valuri; mișcare redusă și oprire în fundal."
+    ],
+    "backendTests": 56,
+    "findings": [
+      {
+        "id": "native-push",
+        "status": "missing",
+        "issue": "Notificările push native nu sunt implementate; comutatorul este dezactivat.",
+        "source": "mobile/lib/features/settings/settings_home.dart:125"
+      },
+      {
+        "id": "google-live-oauth",
+        "status": "server-credentials-validated-awaiting-account-and-platforms",
+        "issue": "Perechea client ID/secret a fost verificată direct la Google cu un cod invalid și un secret greșit de control. Backendul local pornește OAuth și refuză tokenurile native invalide. Producția nu expune încă providerul nativ și necesită deployul backendului actual. Loginul cu un cont real și clienții OAuth Android/iOS rămân de verificat.",
+        "source": "mobile/PRODUCTION.md"
+      },
+      {
+        "id": "visual-parity",
+        "status": "unverified",
+        "issue": "Nu există o comparație curentă pentru fiecare pagină, rol și stare care să demonstreze diferență vizuală sub 1,5%. Capturile din atlas nu dovedesc acest prag."
+      },
+      {
+        "id": "native-hardware-ios",
+        "status": "simulator-passed-physical-hardware-unverified",
+        "issue": "iOS a trecut pe macOS CI: build, pornire în simulator, Keychain, API public real și navigare login. Camera, uploadurile, partajarea, imprimanta și dispozitivele fizice rămân neverificate."
+      },
+      {
+        "id": "store-identities",
+        "status": "awaiting-user-planned-external-setup",
+        "issue": "Configurațiile și variabilele sunt pregătite. Semnarea release, certificatele, Apple Team ID și activarea App Links/Universal Links așteaptă viitoarele identități de magazin, conform deciziei utilizatorului.",
+        "source": "mobile/PRODUCTION.md"
+      },
+      {
+        "id": "production-infrastructure",
+        "status": "prepared-not-deployed",
+        "issue": "Deployul real și politica CORS a bucketului CDN nu au fost aplicate. Verificarea locală Docker/Nginx din checks.json are propriul timestamp; acest audit nu o redatează.",
+        "source": "mobile/PRODUCTION.md"
+      }
+    ]
+  },
+  "ios": {
+    "checkedAt": "2026-11-16T12:54:15.434Z",
+    "url": "https://github.com/RobertoSpy/CVisor/actions/runs/43864807878",
+    "commit": "54b802f536d03235e439401275341a2e403a24bd",
+    "conclusion": "success",
+    "sourceSnapshot": "755d3b3e409c82e241bd54c142d4a350b97472873eae839ff2dc01e0470e87b1",
+    "sourceMatchesCurrent": true,
+    "changedFiles": [],
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "xcode": "16.4",
+    "unitTests": 68,
+    "integrationTests": 1,
+    "simulatorBuild": true,
+    "simulatorLaunch": true,
+    "nativeKeychain": true,
+    "publicProductionApi": true,
+    "interactiveGoogleLogin": false,
+    "physicalDevice": false,
+    "storeSigning": false,
+    "screenshot": "ios-ci/verification/ios/launch.png"
+  },
+  "googleRuntime": {
+    "checkedAt": "2026-11-16T12:56:42.999Z",
+    "backend": "http://127.0.0.1:5000",
+    "google": true,
+    "googleNative": true,
+    "authorizationStatus": 303,
+    "authorizationHost": "accounts.google.com",
+    "callback": "https://cvisor.ro/api/auth/oauth/google/callback",
+    "invalidNativeTokenStatus": 401,
+    "completedAccountLogin": false,
+    "iosGoogleClientConfigured": false,
+    "scope": "Real local backend and configured Google OAuth authorization start; no Google account token supplied"
+  },
+  "googleCredentials": {
+    "checkedAt": "2026-11-16T12:59:44.713Z",
+    "endpoint": "https://oauth2.googleapis.com/token",
+    "actual": {
+      "status": 400,
+      "error": "invalid_grant"
+    },
+    "negativeControl": {
+      "status": 401,
+      "error": "invalid_client"
+    },
+    "credentialsAccepted": true,
+    "completedAccountLogin": false,
+    "scope": "Client authentication only; intentionally invalid authorization code, no user identity or session"
+  },
+  "googleProduction": {
+    "checkedAt": "2026-11-16T13:08:58.095Z",
+    "origin": "https://api.cvisor.ro",
+    "google": true,
+    "googleNative": false,
+    "serverClientIdExposed": false,
+    "deployedNativeEndpointVerified": false,
+    "scope": "Public providers endpoint only; current native integration is verified locally"
+  }
+}

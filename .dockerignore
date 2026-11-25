@@ -1,0 +1,16 @@
+build
+.dart_tool
+.git
+android
+ios
+tests
+test
+verification
+tool
+.vscode
+config/staging.json
+config/local*.json
+**/node_modules
+**/*.jks
+**/*.keystore
+**/key.properties

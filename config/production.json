@@ -1,0 +1,9 @@
+{
+  "APP_ENV": "production",
+  "API_BASE": "https://api.cvisor.ro",
+  "SITE_BASE": "https://cvisor.ro",
+  "MEDIA_BASE": "https://cdn.cvisor.ro",
+  "VERIFY": false,
+  "FEATURE_VOLUNTEER_CONTRACTS": false,
+  "DEV_TOOLS": false
+}

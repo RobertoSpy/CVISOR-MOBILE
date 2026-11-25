@@ -1,0 +1,130 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+env:
+  NODE_VERSION: '24'
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  # ─── Stage 3a: Mobile Quality ── the Flutter app: analysis, unit and widget tests, the web build ───
+  # The web build carries the layout hook the UI tests read (--dart-define=VERIFY=true) and its own
+  # rendering engine (--no-web-resources-cdn), so nothing is fetched from outside while testing.
+  quality-mobile:
+    name: "📱 Mobile Quality Gate"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: "🔍 Analyze"
+        run: flutter analyze --no-fatal-infos
+
+      # Logic checked against the web app's own results, the dictionaries against the web app's files,
+      # components and the login screen on six phone sizes (with the app's real fonts).
+      - name: "✅ Unit and widget tests"
+        run: flutter test
+
+      - name: Build web (UI test build)
+        run: flutter build web --release --no-web-resources-cdn --dart-define=APP_ENV=test --dart-define=VERIFY=true --dart-define=FEATURE_VOLUNTEER_CONTRACTS=true
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-web-build
+          path: build/web
+          retention-days: 3
+
+  # ─── Stage 3b: Android build ── the phone build compiles (no web-only code reaches it) ───
+  android-mobile:
+    name: "🤖 Android build"
+    runs-on: ubuntu-latest
+    needs: quality-mobile
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: "📦 Debug APK"
+        run: flutter pub get && flutter build apk --debug
+
+  # ─── Stage 3c: Mobile UI ── the Flutter app on phones, on the web app's simulated API ───
+  # tests/ui starts ../../frontend/tests/e2e/fixture-server.mjs (no database, no secrets) and serves the
+  # web build through tool/serve.mjs; the tests read where every text is painted.
+  ui-mobile:
+    name: "📱 Mobile UI (Playwright)"
+    # DISABLED after the split from the CVisor repo: tests/ui starts ../../frontend/tests/e2e/fixture-server.mjs and
+    # loads backend validators from ../../backend, which do not exist here. Re-enable once the fixture
+    # server is vendored into this repo or the web repo is checked out next to it.
+    if: false
+    runs-on: ubuntu-latest
+    needs: quality-mobile
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: tests/ui/package-lock.json
+
+      - name: Install dependencies
+        working-directory: tests/ui
+        run: npm ci
+
+      - name: Install shared backend payload validators
+        working-directory: backend
+        run: npm ci
+
+      - name: Install Chromium
+        working-directory: tests/ui
+        run: npx playwright install --with-deps chromium
+
+      - name: Download web build
+        uses: actions/download-artifact@v4
+        with:
+          name: mobile-web-build
+          path: build/web
+
+      - name: "✅ UI tests (Playwright)"
+        working-directory: tests/ui
+        run: npm test
+
+      - name: Upload Playwright traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-playwright-results
+          path: tests/ui/test-results/
+          retention-days: 7

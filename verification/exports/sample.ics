@@ -1,0 +1,18 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//CVISOR//RO
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:20261114-1897709259@cvisor.ro
+DTSTAMP:20261125T183930Z
+DTSTART;TZID=Europe/Bucharest:20261114T233000
+DTEND;TZID=Europe/Bucharest:20261115T013000
+SUMMARY:ȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘ
+ țȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘț
+ ȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘ
+ țȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘțȘț\nBEGIN:
+ INJECTED
+URL:https://cvisor.ro/events/1
+DESCRIPTION:https://cvisor.ro/events/1
+END:VEVENT
+END:VCALENDAR

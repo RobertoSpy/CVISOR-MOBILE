@@ -1,0 +1,71 @@
+name: Validate iOS simulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/ios-validation-*']
+  pull_request:
+    paths: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.47.9', channel: stable, cache: true}
+      - name: Record Apple toolchain and resolve packages
+        run: |
+          mkdir -p verification/ios
+          xcodebuild -version | tee verification/ios/xcode.log
+          flutter --version | tee verification/ios/flutter.log
+          flutter pub get --enforce-lockfile
+      - name: Analyze and run unit tests
+        run: |
+          set -o pipefail
+          flutter analyze --fatal-infos 2>&1 | tee verification/ios/analyze.log
+          flutter test --no-pub 2>&1 | tee verification/ios/unit-tests.log
+      - name: Boot an available iPhone simulator
+        run: |
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for runtime,devices in d["devices"].items() if "iOS" in runtime for x in devices if "iPhone" in x["name"]))')
+          echo "IOS_DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE_ID"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+      - name: Run the app with native plugins and the public production API
+        run: |
+          set -o pipefail
+          flutter test integration_test/ios_smoke_test.dart -d "$IOS_DEVICE_ID" \
+            --dart-define-from-file=config/production.json --no-pub \
+            2>&1 | tee verification/ios/integration.log
+      - name: Build and launch the distributable simulator app
+        run: |
+          set -o pipefail
+          flutter build ios --simulator --debug --no-codesign --no-pub \
+            --dart-define-from-file=config/production.json \
+            2>&1 | tee verification/ios/build.log
+          xcrun simctl install "$IOS_DEVICE_ID" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch "$IOS_DEVICE_ID" ro.cvisor.cvisor
+          sleep 10
+          xcrun simctl io "$IOS_DEVICE_ID" screenshot verification/ios/launch.png
+      - name: Collect simulator logs
+        if: always() && env.IOS_DEVICE_ID != ''
+        run: xcrun simctl spawn "$IOS_DEVICE_ID" log show --last 5m --style compact --predicate 'process == "Runner"' > verification/ios/simulator.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cvisor-ios-simulator-${{ github.run_id }}
+          path: |
+            verification/ios/
+            build/ios/iphonesimulator/Runner.app
+          retention-days: 7

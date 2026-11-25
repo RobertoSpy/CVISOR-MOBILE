@@ -1,0 +1,22 @@
+{
+  "checkedAt": "2026-11-16T12:54:15.434Z",
+  "url": "https://github.com/RobertoSpy/CVisor/actions/runs/43864807878",
+  "commit": "54b802f536d03235e439401275341a2e403a24bd",
+  "conclusion": "success",
+  "sourceSnapshot": "755d3b3e409c82e241bd54c142d4a350b97472873eae839ff2dc01e0470e87b1",
+  "sourceMatchesCurrent": true,
+  "changedFiles": [],
+  "flutter": "3.47.9",
+  "dart": "3.13.7",
+  "xcode": "16.4",
+  "unitTests": 68,
+  "integrationTests": 1,
+  "simulatorBuild": true,
+  "simulatorLaunch": true,
+  "nativeKeychain": true,
+  "publicProductionApi": true,
+  "interactiveGoogleLogin": false,
+  "physicalDevice": false,
+  "storeSigning": false,
+  "screenshot": "ios-ci/verification/ios/launch.png"
+}

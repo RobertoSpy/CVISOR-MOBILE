@@ -1,0 +1,3707 @@
+[
+ {
+  "role": "auth",
+  "route": "/login",
+  "id": "auth_login",
+  "reactUrl": "/login",
+  "totalPct": 3.11,
+  "outsideTextPct": 0.25,
+  "maskedPct": 22.1,
+  "text": {
+   "reactTexts": 12,
+   "flutterTexts": 13,
+   "matched": 11,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 2,
+   "worstShift": 6,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 10.98
+  }
+ },
+ {
+  "role": "auth",
+  "route": "/register",
+  "id": "auth_register",
+  "reactUrl": "/register",
+  "totalPct": 7.61,
+  "outsideTextPct": 0.75,
+  "maskedPct": 33.4,
+  "text": {
+   "reactTexts": 12,
+   "flutterTexts": 12,
+   "matched": 9,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 3,
+   "worstShift": 6,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Vezi ce se întâmplă și mergi la evenimen",
+     "dx": -3.4,
+     "dy": 0.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 8.45
+  }
+ },
+ {
+  "role": "auth",
+  "route": "/register/cont",
+  "id": "auth_register_cont",
+  "reactUrl": "/register/cont",
+  "totalPct": 5.48,
+  "outsideTextPct": 0.27,
+  "maskedPct": 43.2,
+  "text": {
+   "reactTexts": 16,
+   "flutterTexts": 24,
+   "matched": 12,
+   "unmatchedReact": 4,
+   "unmatchedFlutter": 12,
+   "worstShift": 6,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.68
+  }
+ },
+ {
+  "role": "auth",
+  "route": "/register/verify",
+  "id": "auth_register_verify",
+  "reactUrl": "/register/verify",
+  "totalPct": 4.92,
+  "outsideTextPct": 0.78,
+  "maskedPct": 30.8,
+  "text": {
+   "reactTexts": 11,
+   "flutterTexts": 11,
+   "matched": 10,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 1,
+   "worstShift": 9.7,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Introdu codul de 6 cifre trimis pe email",
+     "dx": -9.7,
+     "dy": 0.4
+    },
+    {
+     "t": "Parola aleasă la înregistrare",
+     "dx": 0,
+     "dy": 2.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 4.49
+  }
+ },
+ {
+  "role": "auth",
+  "route": "/forgot-password",
+  "id": "auth_forgot_password",
+  "reactUrl": "/forgot-password",
+  "totalPct": 3.41,
+  "outsideTextPct": 0.53,
+  "maskedPct": 17,
+  "text": {
+   "reactTexts": 9,
+   "flutterTexts": 8,
+   "matched": 6,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 2,
+   "worstShift": 6,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 3.98
+  }
+ },
+ {
+  "role": "public",
+  "route": "/",
+  "id": "public_home",
+  "reactUrl": "/",
+  "totalPct": 10.16,
+  "outsideTextPct": 4.89,
+  "maskedPct": 19.5,
+  "text": {
+   "reactTexts": 12,
+   "flutterTexts": 137,
+   "matched": 9,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 128,
+   "worstShift": 10.4,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "exemplu",
+     "dx": -0.5,
+     "dy": -3.2
+    },
+    {
+     "t": "Intră în CV: Voluntar, logistică",
+     "dx": 1.7,
+     "dy": -10.4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 48.05
+  }
+ },
+ {
+  "role": "public",
+  "route": "/about",
+  "id": "public_about",
+  "reactUrl": "/about",
+  "totalPct": 6.14,
+  "outsideTextPct": 1.8,
+  "maskedPct": 27.1,
+  "text": {
+   "reactTexts": 12,
+   "flutterTexts": 49,
+   "matched": 9,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 40,
+   "worstShift": 6,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Tu ești personajul principal. Noi suntem",
+     "dx": -5,
+     "dy": 0.6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 29.78
+  }
+ },
+ {
+  "role": "public",
+  "route": "/contact",
+  "id": "public_contact",
+  "reactUrl": "/contact",
+  "totalPct": 4.84,
+  "outsideTextPct": 0.77,
+  "maskedPct": 27.8,
+  "text": {
+   "reactTexts": 16,
+   "flutterTexts": 46,
+   "matched": 15,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 31,
+   "worstShift": 111.1,
+   "over2px": 8,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Contact",
+     "dx": -111.1,
+     "dy": 0.2
+    },
+    {
+     "t": "Scrie-ne pentru întrebări despre platfor",
+     "dx": -9.8,
+     "dy": 0.2
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 14.7
+  }
+ },
+ {
+  "role": "public",
+  "route": "/cookies",
+  "id": "public_cookies",
+  "reactUrl": "/cookies",
+  "totalPct": 10.31,
+  "outsideTextPct": 0.32,
+  "maskedPct": 55.2,
+  "text": {
+   "reactTexts": 10,
+   "flutterTexts": 44,
+   "matched": 8,
+   "unmatchedReact": 2,
+   "unmatchedFlutter": 36,
+   "worstShift": 39.7,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Cookies",
+     "dx": -39.7,
+     "dy": 0.4
+    },
+    {
+     "t": "Ultima actualizare: Octombrie 2026",
+     "dx": -39.7,
+     "dy": 0.7
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 12.84
+  }
+ },
+ {
+  "role": "public",
+  "route": "/gdpr",
+  "id": "public_gdpr",
+  "reactUrl": "/gdpr",
+  "totalPct": 11.23,
+  "outsideTextPct": 0.22,
+  "maskedPct": 60.7,
+  "text": {
+   "reactTexts": 8,
+   "flutterTexts": 55,
+   "matched": 6,
+   "unmatchedReact": 2,
+   "unmatchedFlutter": 49,
+   "worstShift": 6,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 9.72
+  }
+ },
+ {
+  "role": "public",
+  "route": "/termeni",
+  "id": "public_termeni",
+  "reactUrl": "/termeni",
+  "totalPct": 17.02,
+  "outsideTextPct": 0.22,
+  "maskedPct": 53.8,
+  "text": {
+   "reactTexts": 9,
+   "flutterTexts": 52,
+   "matched": 8,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 44,
+   "worstShift": 43.4,
+   "over2px": 7,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Termeni și Condiții",
+     "dx": -43.4,
+     "dy": 0.4
+    },
+    {
+     "t": "1. Acceptarea termenilor",
+     "dx": 0,
+     "dy": -16.8
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 10.22
+  }
+ },
+ {
+  "role": "public",
+  "route": "/studies",
+  "id": "public_studies",
+  "reactUrl": "/studies",
+  "totalPct": 16.75,
+  "outsideTextPct": 1.13,
+  "maskedPct": 58.4,
+  "text": {
+   "reactTexts": 12,
+   "flutterTexts": 57,
+   "matched": 9,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 48,
+   "worstShift": 82,
+   "over2px": 8,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Date publice despre învățământul superio",
+     "dx": -8.4,
+     "dy": -0.2
+    },
+    {
+     "t": "Învățământul superior în date",
+     "dx": 0,
+     "dy": -24.7
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 3.41
+  }
+ },
+ {
+  "role": "public",
+  "route": "/evenimente",
+  "id": "public_evenimente",
+  "reactUrl": "/evenimente",
+  "totalPct": 8.8,
+  "outsideTextPct": 0.72,
+  "maskedPct": 40.3,
+  "text": {
+   "reactTexts": 20,
+   "flutterTexts": 131,
+   "matched": 18,
+   "unmatchedReact": 2,
+   "unmatchedFlutter": 113,
+   "worstShift": 17.5,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Toate evenimentele",
+     "dx": -17.5,
+     "dy": 0.2
+    },
+    {
+     "t": "Petreceri, workshop-uri, recrutări și an",
+     "dx": -4.5,
+     "dy": 0.2
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 14.16
+  }
+ },
+ {
+  "role": "public",
+  "route": "/evenimente/iasi",
+  "id": "public_evenimente_iasi",
+  "reactUrl": "/evenimente/iasi",
+  "totalPct": 8.3,
+  "outsideTextPct": 0.62,
+  "maskedPct": 38.6,
+  "text": {
+   "reactTexts": 20,
+   "flutterTexts": 139,
+   "matched": 18,
+   "unmatchedReact": 2,
+   "unmatchedFlutter": 121,
+   "worstShift": 28.9,
+   "over2px": 6,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Evenimente în Iași",
+     "dx": -28.9,
+     "dy": 0.2
+    },
+    {
+     "t": "Workshop-uri, conferințe, petreceri și a",
+     "dx": -4,
+     "dy": 0.2
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 12.2
+  }
+ },
+ {
+  "role": "public",
+  "route": "/voluntariat/iasi",
+  "id": "public_voluntariat_iasi",
+  "reactUrl": "/voluntariat/iasi",
+  "totalPct": 6.82,
+  "outsideTextPct": 0.71,
+  "maskedPct": 32.7,
+  "text": {
+   "reactTexts": 15,
+   "flutterTexts": 47,
+   "matched": 14,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 33,
+   "worstShift": 6,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Evenimente în Iași",
+     "dx": 0,
+     "dy": 2.4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 28.29
+  }
+ },
+ {
+  "role": "public",
+  "route": "/parteneri",
+  "id": "public_parteneri",
+  "reactUrl": "/parteneri",
+  "totalPct": 10.09,
+  "outsideTextPct": 1.52,
+  "maskedPct": 44.2,
+  "text": {
+   "reactTexts": 15,
+   "flutterTexts": 50,
+   "matched": 12,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 38,
+   "worstShift": 14.2,
+   "over2px": 7,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Asociațiile, ONG-urile și instituțiile c",
+     "dx": -13.2,
+     "dy": -0.2
+    },
+    {
+     "t": "Asociații studențești · Iași",
+     "dx": 0,
+     "dy": -5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 6.85
+  }
+ },
+ {
+  "role": "public",
+  "route": "/partener",
+  "id": "public_partener",
+  "reactUrl": "/partener",
+  "totalPct": 6.05,
+  "outsideTextPct": 0.69,
+  "maskedPct": 32.9,
+  "text": {
+   "reactTexts": 16,
+   "flutterTexts": 25,
+   "matched": 16,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 9,
+   "worstShift": 26,
+   "over2px": 13,
+   "samples": [
+    {
+     "t": "Scanner recompense CVISOR",
+     "dx": -26,
+     "dy": 0
+    },
+    {
+     "t": "Deschide linkul de scanare primit de la ",
+     "dx": -5,
+     "dy": 0.4
+    },
+    {
+     "t": "Dovada ta. Tot ce se întâmplă în oraș și",
+     "dx": 0,
+     "dy": -5.9
+    },
+    {
+     "t": "Explorează",
+     "dx": 0,
+     "dy": -5.8
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 11.92
+  }
+ },
+ {
+  "role": "public",
+  "route": "/universitati",
+  "id": "public_universitati",
+  "reactUrl": "/universitati",
+  "totalPct": 7.36,
+  "outsideTextPct": 1.42,
+  "maskedPct": 37.3,
+  "text": {
+   "reactTexts": 18,
+   "flutterTexts": 68,
+   "matched": 14,
+   "unmatchedReact": 4,
+   "unmatchedFlutter": 54,
+   "worstShift": 7.2,
+   "over2px": 10,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Anunțurile oficiale ale universităților ",
+     "dx": -4,
+     "dy": -0.2
+    },
+    {
+     "t": "UAIC · Iași",
+     "dx": 0,
+     "dy": -5.2
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 7.19
+  }
+ },
+ {
+  "role": "public",
+  "route": "/universitati/student.uaic.ro",
+  "id": "public_universitati_student_uaic_ro",
+  "reactUrl": "/universitati/student.uaic.ro",
+  "totalPct": 5.69,
+  "outsideTextPct": 1.02,
+  "maskedPct": 21.1,
+  "text": {
+   "reactTexts": 19,
+   "flutterTexts": 46,
+   "matched": 15,
+   "unmatchedReact": 4,
+   "unmatchedFlutter": 31,
+   "worstShift": 6,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 8.04
+  }
+ },
+ {
+  "role": "public",
+  "route": "/oportunitati/8",
+  "id": "public_oportunitati_8",
+  "reactUrl": "/oportunitati/8",
+  "totalPct": 3.74,
+  "outsideTextPct": 0.19,
+  "maskedPct": 27.3,
+  "text": {
+   "reactTexts": 11,
+   "flutterTexts": 40,
+   "matched": 10,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 30,
+   "worstShift": 6,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 45.43
+  }
+ },
+ {
+  "role": "public",
+  "route": "/organizatii/9",
+  "id": "public_organizatii_9",
+  "reactUrl": "/organizatii/asociatia-studentilor-test-fii",
+  "totalPct": 7.92,
+  "outsideTextPct": 3.25,
+  "maskedPct": 22.2,
+  "text": {
+   "reactTexts": 17,
+   "flutterTexts": 50,
+   "matched": 14,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 36,
+   "worstShift": 6,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "Facultatea de Informatică • Universitate",
+     "dx": -2.4,
+     "dy": 0
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 8.23
+  }
+ },
+ {
+  "role": "public",
+  "route": "/cv/andrei-popescu",
+  "id": "public_cv_andrei_popescu",
+  "reactUrl": "/cv/andrei-popescu",
+  "totalPct": 17.55,
+  "outsideTextPct": 1.09,
+  "maskedPct": 57.1,
+  "text": {
+   "reactTexts": 39,
+   "flutterTexts": 155,
+   "matched": 29,
+   "unmatchedReact": 10,
+   "unmatchedFlutter": 126,
+   "worstShift": 27.5,
+   "over2px": 17,
+   "samples": [
+    {
+     "t": "Profil profesional",
+     "dx": 0,
+     "dy": -5.5
+    },
+    {
+     "t": "Anul II la FII. Voluntar în asociații st",
+     "dx": 0,
+     "dy": -7.3
+    },
+    {
+     "t": "Educație",
+     "dx": 0,
+     "dy": -6
+    },
+    {
+     "t": "Universitatea „Alexandru Ioan Cuza” din ",
+     "dx": 0,
+     "dy": -10.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 2.26
+  }
+ },
+ {
+  "role": "public",
+  "route": "/faculty-public/uaic-facultatea-de-informatica",
+  "id": "public_faculty_public_uaic_facultatea_de_informatica",
+  "reactUrl": "/faculty/uaic-facultatea-de-informatica",
+  "totalPct": 6.05,
+  "outsideTextPct": 0.17,
+  "maskedPct": 29.4,
+  "text": {
+   "reactTexts": 12,
+   "flutterTexts": 21,
+   "matched": 8,
+   "unmatchedReact": 4,
+   "unmatchedFlutter": 13,
+   "worstShift": 2.9,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "🏛️",
+     "dx": 2.9,
+     "dy": 0
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 34.7
+  }
+ },
+ {
+  "role": "public",
+  "route": "/verify/0372825e-b45f-4578-aaff-3a8c82ed96a2",
+  "id": "public_verify_0372825e_b45f_4578_aaff_3a8c82ed96a2",
+  "reactUrl": "/verify/0372825e-b45f-4578-aaff-3a8c82ed96a2",
+  "totalPct": 4,
+  "outsideTextPct": 0.31,
+  "maskedPct": 22.1,
+  "text": {
+   "reactTexts": 17,
+   "flutterTexts": 41,
+   "matched": 16,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 25,
+   "worstShift": 61.7,
+   "over2px": 8,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "ISOR",
+     "dx": 0,
+     "dy": 6
+    },
+    {
+     "t": "CV autentic",
+     "dx": -61.7,
+     "dy": 0.3
+    },
+    {
+     "t": "Acest CV a fost emis și este garantat de",
+     "dx": -4,
+     "dy": 1
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 9.87
+  }
+ },
+ {
+  "role": "public",
+  "route": "/certificat-voluntariat/0372825e-b45f-4578-aaff-3a8c82ed96a2",
+  "id": "public_certificat_voluntariat_0372825e_b45f_4578_aaff_3a8c82ed96a2",
+  "reactUrl": "/certificat-voluntariat/0372825e-b45f-4578-aaff-3a8c82ed96a2",
+  "totalPct": 2.71,
+  "outsideTextPct": 0.23,
+  "maskedPct": 10.7,
+  "text": {
+   "reactTexts": 3,
+   "flutterTexts": 3,
+   "matched": 3,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 14.4,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "❌",
+     "dx": 3.7,
+     "dy": 0.3
+    },
+    {
+     "t": "Nu există un certificat de voluntariat c",
+     "dx": -14.4,
+     "dy": -0.3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 16.24
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app",
+  "id": "student_app",
+  "reactUrl": "/app",
+  "totalPct": 5.15,
+  "outsideTextPct": 0.56,
+  "maskedPct": 28.2,
+  "text": {
+   "reactTexts": 37,
+   "flutterTexts": 57,
+   "matched": 28,
+   "unmatchedReact": 9,
+   "unmatchedFlutter": 29,
+   "worstShift": 9.8,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "Completează",
+     "dx": 0.2,
+     "dy": 9.8
+    },
+    {
+     "t": "Toate",
+     "dx": 0,
+     "dy": 2.1
+    },
+    {
+     "t": "Azi",
+     "dx": 0,
+     "dy": 2.1
+    },
+    {
+     "t": "Expiră curând",
+     "dx": 0,
+     "dy": 2.1
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 5.53
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/applications",
+  "id": "student_app_applications",
+  "reactUrl": "/app/applications",
+  "totalPct": 4.94,
+  "outsideTextPct": 1.17,
+  "maskedPct": 23.1,
+  "text": {
+   "reactTexts": 36,
+   "flutterTexts": 132,
+   "matched": 26,
+   "unmatchedReact": 10,
+   "unmatchedFlutter": 106,
+   "worstShift": 98,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "0",
+     "dx": -98,
+     "dy": 60.7
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 9.55
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/checkin",
+  "id": "student_app_checkin",
+  "reactUrl": "/app/checkin",
+  "totalPct": 14.48,
+  "outsideTextPct": 9.69,
+  "maskedPct": 27.3,
+  "text": {
+   "reactTexts": 11,
+   "flutterTexts": 9,
+   "matched": 8,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 1,
+   "worstShift": 7.6,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "Arată-l organizatorului la intrare. E pe",
+     "dx": -7.6,
+     "dy": 1.3
+    },
+    {
+     "t": "Program de mentorat (6 întâlniri)",
+     "dx": 0,
+     "dy": 2.5
+    },
+    {
+     "t": "Ține ecranul deschis și luminozitatea ma",
+     "dx": -2.9,
+     "dy": 1.9
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 9.31
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/contracte",
+  "id": "student_app_contracte",
+  "reactUrl": "/app/contracte",
+  "totalPct": 3.62,
+  "outsideTextPct": 0.27,
+  "maskedPct": 17.9,
+  "text": {
+   "reactTexts": 5,
+   "flutterTexts": 5,
+   "matched": 5,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 0.5,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 1.77
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/credits",
+  "id": "student_app_credits",
+  "reactUrl": "/app/credits",
+  "totalPct": 4.25,
+  "outsideTextPct": 0.77,
+  "maskedPct": 24.4,
+  "text": {
+   "reactTexts": 27,
+   "flutterTexts": 119,
+   "matched": 20,
+   "unmatchedReact": 7,
+   "unmatchedFlutter": 99,
+   "worstShift": 3.9,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "Nivelul 3",
+     "dx": 0,
+     "dy": 3.5
+    },
+    {
+     "t": "Cafeneaua Test",
+     "dx": 0,
+     "dy": -3.9
+    },
+    {
+     "t": "2 zile la rând",
+     "dx": 0,
+     "dy": 3.6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 9.83
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/credits/cum",
+  "id": "student_app_credits_cum",
+  "reactUrl": "/app/credits/cum",
+  "totalPct": 3.88,
+  "outsideTextPct": 1.42,
+  "maskedPct": 16.1,
+  "text": {
+   "reactTexts": 9,
+   "flutterTexts": 6,
+   "matched": 4,
+   "unmatchedReact": 5,
+   "unmatchedFlutter": 2,
+   "worstShift": 1,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 59.97
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/cv",
+  "id": "student_app_cv",
+  "reactUrl": "/app/cv",
+  "totalPct": 6.41,
+  "outsideTextPct": 1.55,
+  "maskedPct": 36.9,
+  "text": {
+   "reactTexts": 44,
+   "flutterTexts": 68,
+   "matched": 31,
+   "unmatchedReact": 13,
+   "unmatchedFlutter": 37,
+   "worstShift": 66.4,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "AP",
+     "dx": -0.5,
+     "dy": 4.5
+    },
+    {
+     "t": "Student verificat · Universitatea „Alexa",
+     "dx": 0,
+     "dy": -3.4
+    },
+    {
+     "t": "Editează",
+     "dx": 0.2,
+     "dy": 9.3
+    },
+    {
+     "t": "Evenimente",
+     "dx": -55.1,
+     "dy": 66.4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 12.64
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/cv/preview",
+  "id": "student_app_cv_preview",
+  "reactUrl": "/app/cv/preview",
+  "totalPct": 14.62,
+  "outsideTextPct": 1.18,
+  "maskedPct": 48.6,
+  "text": {
+   "reactTexts": 33,
+   "flutterTexts": 154,
+   "matched": 23,
+   "unmatchedReact": 10,
+   "unmatchedFlutter": 131,
+   "worstShift": 19.8,
+   "over2px": 13,
+   "samples": [
+    {
+     "t": "PDF-ul se salvează din fereastra de tipă",
+     "dx": -4.4,
+     "dy": 0.4
+    },
+    {
+     "t": "Profil profesional",
+     "dx": 0,
+     "dy": -5.8
+    },
+    {
+     "t": "Anul II la FII. Voluntar în asociații st",
+     "dx": 0,
+     "dy": -7
+    },
+    {
+     "t": "Educație",
+     "dx": 0,
+     "dy": -6.3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 14.47
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/discovery",
+  "id": "student_app_discovery",
+  "reactUrl": "/app/discovery",
+  "totalPct": 4.89,
+  "outsideTextPct": 1.11,
+  "maskedPct": 20.9,
+  "text": {
+   "reactTexts": 17,
+   "flutterTexts": 140,
+   "matched": 17,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 123,
+   "worstShift": 1.6,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 0.98
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/invite",
+  "id": "student_app_invite",
+  "reactUrl": "/app/invite",
+  "totalPct": 7.56,
+  "outsideTextPct": 0.69,
+  "maskedPct": 35.4,
+  "text": {
+   "reactTexts": 14,
+   "flutterTexts": 14,
+   "matched": 14,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 14.8,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Doar studenții verificați pot invita. Pr",
+     "dx": -14.8,
+     "dy": 0.7
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 0.62
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/notifications",
+  "id": "student_app_notifications",
+  "reactUrl": "/app/notifications",
+  "totalPct": 9.26,
+  "outsideTextPct": 1.44,
+  "maskedPct": 35.7,
+  "text": {
+   "reactTexts": 17,
+   "flutterTexts": 111,
+   "matched": 17,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 94,
+   "worstShift": 4,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "Eveniment de moderat - Asociația Studenț",
+     "dx": 0,
+     "dy": 2.1
+    },
+    {
+     "t": "Asociația Studenților Test FII a postat:",
+     "dx": 0,
+     "dy": 2.4
+    },
+    {
+     "t": "Vezi detaliile și aplică acum în platfor",
+     "dx": 0,
+     "dy": 3.7
+    },
+    {
+     "t": "joi, 12 nov.",
+     "dx": 0,
+     "dy": 3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 10.04
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/opportunities",
+  "id": "student_app_opportunities",
+  "reactUrl": "/app/opportunities",
+  "totalPct": 4.53,
+  "outsideTextPct": 1.01,
+  "maskedPct": 18.1,
+  "text": {
+   "reactTexts": 25,
+   "flutterTexts": 84,
+   "matched": 24,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 60,
+   "worstShift": 13.9,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Doar azi",
+     "dx": -13.9,
+     "dy": 1
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.1
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/opportunities/8",
+  "id": "student_app_opportunities_8",
+  "reactUrl": "/app/opportunities/8",
+  "totalPct": 7.31,
+  "outsideTextPct": 1.7,
+  "maskedPct": 32.3,
+  "text": {
+   "reactTexts": 24,
+   "flutterTexts": 20,
+   "matched": 18,
+   "unmatchedReact": 6,
+   "unmatchedFlutter": 2,
+   "worstShift": 0.9,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 1.65
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/organizations",
+  "id": "student_app_organizations",
+  "reactUrl": "/app/opportunities?view=orgs",
+  "totalPct": 3.91,
+  "outsideTextPct": 0.59,
+  "maskedPct": 20.7,
+  "text": {
+   "reactTexts": 24,
+   "flutterTexts": 24,
+   "matched": 21,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 3,
+   "worstShift": 1.5,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 0.59
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/organizations/9",
+  "id": "student_app_organizations_9",
+  "reactUrl": "/app/organizations/9",
+  "totalPct": 5.55,
+  "outsideTextPct": 0.77,
+  "maskedPct": 24.2,
+  "text": {
+   "reactTexts": 23,
+   "flutterTexts": 19,
+   "matched": 18,
+   "unmatchedReact": 5,
+   "unmatchedFlutter": 1,
+   "worstShift": 53.9,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "AS",
+     "dx": 4.9,
+     "dy": 8
+    },
+    {
+     "t": "Nivel 2",
+     "dx": 0,
+     "dy": 3.4
+    },
+    {
+     "t": "evenimente",
+     "dx": -8.8,
+     "dy": 53.9
+    },
+    {
+     "t": "Raportează",
+     "dx": 9.6,
+     "dy": -6.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.5
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/parcurs",
+  "id": "student_app_parcurs",
+  "reactUrl": "/app/parcurs",
+  "totalPct": 9.58,
+  "outsideTextPct": 1.78,
+  "maskedPct": 40.7,
+  "text": {
+   "reactTexts": 24,
+   "flutterTexts": 24,
+   "matched": 24,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 7.2,
+   "over2px": 13,
+   "samples": [
+    {
+     "t": "VP",
+     "dx": 2.2,
+     "dy": 3.3
+    },
+    {
+     "t": "Voluntar",
+     "dx": 0,
+     "dy": -5.1
+    },
+    {
+     "t": "AS",
+     "dx": 2.6,
+     "dy": 2.1
+    },
+    {
+     "t": "Vicepreședinte · plecat Nov. 2026",
+     "dx": 0,
+     "dy": -6.6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 5.17
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/partners/1",
+  "id": "student_app_partners_1",
+  "reactUrl": "/app/partners/1",
+  "totalPct": 7.58,
+  "outsideTextPct": 2.46,
+  "maskedPct": 26.1,
+  "text": {
+   "reactTexts": 19,
+   "flutterTexts": 13,
+   "matched": 10,
+   "unmatchedReact": 9,
+   "unmatchedFlutter": 3,
+   "worstShift": 7.5,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "CT",
+     "dx": 0,
+     "dy": 7.5
+    },
+    {
+     "t": "De la nivelul 1: 30% · De la nivelul 2: ",
+     "dx": 0,
+     "dy": -2.9
+    },
+    {
+     "t": "o folosire pe card · 50 credite",
+     "dx": 0,
+     "dy": -3.1
+    },
+    {
+     "t": "Detalii",
+     "dx": 0,
+     "dy": -3.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 15.13
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/profile",
+  "id": "student_app_profile",
+  "reactUrl": "/app/profile",
+  "totalPct": 7.24,
+  "outsideTextPct": 1.39,
+  "maskedPct": 32.1,
+  "text": {
+   "reactTexts": 27,
+   "flutterTexts": 69,
+   "matched": 18,
+   "unmatchedReact": 9,
+   "unmatchedFlutter": 51,
+   "worstShift": 22.2,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "Andrei Popescu",
+     "dx": -22.2,
+     "dy": -0.2
+    },
+    {
+     "t": "Student la Informatică, pasionat de prod",
+     "dx": -6.1,
+     "dy": 1.1
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 17.05
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/rewards",
+  "id": "student_app_rewards",
+  "reactUrl": "/app/credits",
+  "totalPct": 4.25,
+  "outsideTextPct": 0.77,
+  "maskedPct": 24.4,
+  "text": {
+   "reactTexts": 27,
+   "flutterTexts": 119,
+   "matched": 20,
+   "unmatchedReact": 7,
+   "unmatchedFlutter": 99,
+   "worstShift": 3.9,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "Nivelul 3",
+     "dx": 0,
+     "dy": 3.5
+    },
+    {
+     "t": "Cafeneaua Test",
+     "dx": 0,
+     "dy": -3.9
+    },
+    {
+     "t": "2 zile la rând",
+     "dx": 0,
+     "dy": 3.6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 9.84
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/sedinte",
+  "id": "student_app_sedinte",
+  "reactUrl": "/app/sedinte",
+  "totalPct": 2.67,
+  "outsideTextPct": 0.27,
+  "maskedPct": 12.4,
+  "text": {
+   "reactTexts": 9,
+   "flutterTexts": 9,
+   "matched": 9,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 6.5,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "14",
+     "dx": 0,
+     "dy": 6.5
+    },
+    {
+     "t": "Nov.",
+     "dx": 0,
+     "dy": -4.5
+    },
+    {
+     "t": "Ședința voluntarilor",
+     "dx": 0,
+     "dy": 4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 0.2
+  }
+ },
+ {
+  "role": "student",
+  "route": "/app/validate/9/76480711",
+  "id": "student_app_validate_9_76480711",
+  "reactUrl": "/app/validate/9/76480711",
+  "totalPct": 2.84,
+  "outsideTextPct": 0.68,
+  "maskedPct": 9.8,
+  "text": {
+   "reactTexts": 8,
+   "flutterTexts": 8,
+   "matched": 8,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 1.8,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 6.82
+  }
+ },
+ {
+  "role": "student",
+  "route": "/settings",
+  "id": "student_settings",
+  "reactUrl": "/settings",
+  "totalPct": 6.08,
+  "outsideTextPct": 0.87,
+  "maskedPct": 31.4,
+  "text": {
+   "reactTexts": 21,
+   "flutterTexts": 30,
+   "matched": 21,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 9,
+   "worstShift": 1.5,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 7.41
+  }
+ },
+ {
+  "role": "student",
+  "route": "/settings/change-password",
+  "id": "student_settings_change_password",
+  "reactUrl": "/settings/change-password",
+  "totalPct": 3.97,
+  "outsideTextPct": 0.71,
+  "maskedPct": 33.3,
+  "text": {
+   "reactTexts": 10,
+   "flutterTexts": 10,
+   "matched": 10,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 3,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Actualizează parola",
+     "dx": 0.1,
+     "dy": 3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 5.81
+  }
+ },
+ {
+  "role": "student",
+  "route": "/settings/cookies",
+  "id": "student_settings_cookies",
+  "reactUrl": "/settings/cookies",
+  "totalPct": 8.8,
+  "outsideTextPct": 1.48,
+  "maskedPct": 37.8,
+  "text": {
+   "reactTexts": 16,
+   "flutterTexts": 14,
+   "matched": 13,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 1,
+   "worstShift": 3,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "Salvează preferințele",
+     "dx": 0,
+     "dy": 3
+    },
+    {
+     "t": "Acceptă tot",
+     "dx": -1,
+     "dy": 3
+    },
+    {
+     "t": "Doar necesare",
+     "dx": 0,
+     "dy": 3
+    },
+    {
+     "t": "Deschide banner",
+     "dx": 0,
+     "dy": 3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 6.52
+  }
+ },
+ {
+  "role": "student",
+  "route": "/settings/export",
+  "id": "student_settings_export",
+  "reactUrl": "/settings/export",
+  "totalPct": 3.63,
+  "outsideTextPct": 0.67,
+  "maskedPct": 19.2,
+  "text": {
+   "reactTexts": 7,
+   "flutterTexts": 7,
+   "matched": 7,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 4,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "Descarcă PDF",
+     "dx": 0,
+     "dy": 4
+    },
+    {
+     "t": "Descarcă JSON",
+     "dx": 0,
+     "dy": 4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 3.63
+  }
+ },
+ {
+  "role": "student",
+  "route": "/settings/sessions",
+  "id": "student_settings_sessions",
+  "reactUrl": "/settings/sessions",
+  "totalPct": 7.25,
+  "outsideTextPct": 1.28,
+  "maskedPct": 33.9,
+  "text": {
+   "reactTexts": 29,
+   "flutterTexts": 1441,
+   "matched": 11,
+   "unmatchedReact": 18,
+   "unmatchedFlutter": 1430,
+   "worstShift": 1.7,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 1.83
+  }
+ },
+ {
+  "role": "student",
+  "route": "/settings/terms",
+  "id": "student_settings_terms",
+  "reactUrl": "/settings/terms",
+  "totalPct": 11.31,
+  "outsideTextPct": 1.04,
+  "maskedPct": 47.2,
+  "text": {
+   "reactTexts": 9,
+   "flutterTexts": 26,
+   "matched": 9,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 17,
+   "worstShift": 4.3,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "2. Descrierea serviciului",
+     "dx": 0,
+     "dy": 2.3
+    },
+    {
+     "t": "CVISOR este o platformă digitală care fa",
+     "dx": 0,
+     "dy": 2.1
+    },
+    {
+     "t": "3. Eligibilitate și cont de utilizator",
+     "dx": 0,
+     "dy": 4.3
+    },
+    {
+     "t": "Pentru a utiliza CVISOR, trebuie să ai c",
+     "dx": 0,
+     "dy": 4.1
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.45
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization",
+  "id": "organization_organization",
+  "reactUrl": "/organization",
+  "totalPct": 5.09,
+  "outsideTextPct": 1.33,
+  "maskedPct": 28.3,
+  "text": {
+   "reactTexts": 31,
+   "flutterTexts": 95,
+   "matched": 26,
+   "unmatchedReact": 5,
+   "unmatchedFlutter": 69,
+   "worstShift": 10.4,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "Nivel 2",
+     "dx": 0,
+     "dy": 3
+    },
+    {
+     "t": "Toate",
+     "dx": 0,
+     "dy": 9.5
+    },
+    {
+     "t": "Toate",
+     "dx": 0,
+     "dy": 10.4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 5.85
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/applications",
+  "id": "organization_organization_applications",
+  "reactUrl": "/organization/opportunities",
+  "totalPct": 4.44,
+  "outsideTextPct": 1.44,
+  "maskedPct": 17.6,
+  "text": {
+   "reactTexts": 23,
+   "flutterTexts": 77,
+   "matched": 19,
+   "unmatchedReact": 4,
+   "unmatchedFlutter": 58,
+   "worstShift": 1.7,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 1.6
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/explore",
+  "id": "organization_organization_explore",
+  "reactUrl": "/organization/opportunities?view=explore",
+  "totalPct": 5.25,
+  "outsideTextPct": 0.77,
+  "maskedPct": 24,
+  "text": {
+   "reactTexts": 20,
+   "flutterTexts": 37,
+   "matched": 16,
+   "unmatchedReact": 4,
+   "unmatchedFlutter": 21,
+   "worstShift": 0.9,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 0.91
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/explore/14",
+  "id": "organization_organization_explore_14",
+  "reactUrl": "/organization/explore/14",
+  "totalPct": 4.04,
+  "outsideTextPct": 0.6,
+  "maskedPct": 24.9,
+  "text": {
+   "reactTexts": 18,
+   "flutterTexts": 18,
+   "matched": 17,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 1,
+   "worstShift": 1,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 0.54
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/notifications",
+  "id": "organization_organization_notifications",
+  "reactUrl": "/organization/notifications",
+  "totalPct": 8.05,
+  "outsideTextPct": 0.66,
+  "maskedPct": 35.8,
+  "text": {
+   "reactTexts": 17,
+   "flutterTexts": 79,
+   "matched": 17,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 62,
+   "worstShift": 2.2,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Oportunitatea \"Workshop React pentru înc",
+     "dx": 0,
+     "dy": 2.2
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 9.95
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/opportunities",
+  "id": "organization_organization_opportunities",
+  "reactUrl": "/organization/opportunities",
+  "totalPct": 4.44,
+  "outsideTextPct": 1.44,
+  "maskedPct": 17.6,
+  "text": {
+   "reactTexts": 23,
+   "flutterTexts": 77,
+   "matched": 19,
+   "unmatchedReact": 4,
+   "unmatchedFlutter": 58,
+   "worstShift": 1.7,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 1.63
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/opportunities/8",
+  "id": "organization_organization_opportunities_8",
+  "reactUrl": "/organization/opportunities/8",
+  "totalPct": 5.39,
+  "outsideTextPct": 1.42,
+  "maskedPct": 28.6,
+  "text": {
+   "reactTexts": 27,
+   "flutterTexts": 43,
+   "matched": 27,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 16,
+   "worstShift": 17.5,
+   "over2px": 6,
+   "samples": [
+    {
+     "t": "Total",
+     "dx": -17.5,
+     "dy": -0.9
+    },
+    {
+     "t": "7 zile",
+     "dx": -5.1,
+     "dy": -0.9
+    },
+    {
+     "t": "0",
+     "dx": 0.2,
+     "dy": 9.6
+    },
+    {
+     "t": "distribuiri",
+     "dx": 0,
+     "dy": 9.7
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.46
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/opportunities/8/confirmare",
+  "id": "organization_organization_opportunities_8_confirmare",
+  "reactUrl": "/organization/opportunities/8/confirmare",
+  "totalPct": 2.86,
+  "outsideTextPct": 0.28,
+  "maskedPct": 11,
+  "text": {
+   "reactTexts": 8,
+   "flutterTexts": 8,
+   "matched": 8,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 3.8,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "AP",
+     "dx": 2.1,
+     "dy": 3.8
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 0.23
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/opportunities/8/participants",
+  "id": "organization_organization_opportunities_8_participants",
+  "reactUrl": "/organization/opportunities/8/participants",
+  "totalPct": 4.81,
+  "outsideTextPct": 1.2,
+  "maskedPct": 16.4,
+  "text": {
+   "reactTexts": 16,
+   "flutterTexts": 16,
+   "matched": 16,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 28,
+   "over2px": 8,
+   "samples": [
+    {
+     "t": "Caută după nume sau email",
+     "dx": 28,
+     "dy": -7.5
+    },
+    {
+     "t": "Noi",
+     "dx": 0,
+     "dy": 3
+    },
+    {
+     "t": "1",
+     "dx": -2.7,
+     "dy": 3
+    },
+    {
+     "t": "Acceptați",
+     "dx": -2.7,
+     "dy": 3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.26
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/profile",
+  "id": "organization_organization_profile",
+  "reactUrl": "/organization/profile",
+  "totalPct": 6.12,
+  "outsideTextPct": 0.66,
+  "maskedPct": 28.4,
+  "text": {
+   "reactTexts": 28,
+   "flutterTexts": 45,
+   "matched": 23,
+   "unmatchedReact": 5,
+   "unmatchedFlutter": 22,
+   "worstShift": 75.2,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "AS",
+     "dx": 4.9,
+     "dy": 7.8
+    },
+    {
+     "t": "Nivel 2",
+     "dx": 0,
+     "dy": 3.2
+    },
+    {
+     "t": "evenimente",
+     "dx": -8.8,
+     "dy": 53.7
+    },
+    {
+     "t": "Evenimente",
+     "dx": -19.9,
+     "dy": 75.2
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 2.55
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/profile/edit",
+  "id": "organization_organization_profile_edit",
+  "reactUrl": "/organization/profile",
+  "totalPct": 6.49,
+  "outsideTextPct": 0.91,
+  "maskedPct": 28.4,
+  "text": {
+   "reactTexts": 28,
+   "flutterTexts": 45,
+   "matched": 23,
+   "unmatchedReact": 5,
+   "unmatchedFlutter": 22,
+   "worstShift": 75.2,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "AS",
+     "dx": 4.9,
+     "dy": 7.8
+    },
+    {
+     "t": "Nivel 2",
+     "dx": 0,
+     "dy": 3.2
+    },
+    {
+     "t": "evenimente",
+     "dx": -8.8,
+     "dy": 53.7
+    },
+    {
+     "t": "Evenimente",
+     "dx": -19.9,
+     "dy": 75.2
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 2.62
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/raport",
+  "id": "organization_organization_raport",
+  "reactUrl": "/organization/raport",
+  "totalPct": 9.84,
+  "outsideTextPct": 1.51,
+  "maskedPct": 50.9,
+  "text": {
+   "reactTexts": 37,
+   "flutterTexts": 206,
+   "matched": 35,
+   "unmatchedReact": 2,
+   "unmatchedFlutter": 171,
+   "worstShift": 221.5,
+   "over2px": 26,
+   "samples": [
+    {
+     "t": "Luna trecută",
+     "dx": -12.4,
+     "dy": 1
+    },
+    {
+     "t": "Trimestrul trecut",
+     "dx": -3.2,
+     "dy": 1
+    },
+    {
+     "t": "Altă perioadă",
+     "dx": -7.8,
+     "dy": 1
+    },
+    {
+     "t": "De la",
+     "dx": 0,
+     "dy": 2.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 10.75
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/registru-voluntari",
+  "id": "organization_organization_registru_voluntari",
+  "reactUrl": "/organization/registru-voluntari",
+  "totalPct": 8.12,
+  "outsideTextPct": 0.65,
+  "maskedPct": 41.2,
+  "text": {
+   "reactTexts": 11,
+   "flutterTexts": 11,
+   "matched": 11,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 4.4,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Din Organizația › Date legale pentru con",
+     "dx": 0,
+     "dy": -4.4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 5
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/sezon",
+  "id": "organization_organization_sezon",
+  "reactUrl": "/organization/sezon",
+  "totalPct": 7.38,
+  "outsideTextPct": 1.32,
+  "maskedPct": 30.3,
+  "text": {
+   "reactTexts": 33,
+   "flutterTexts": 45,
+   "matched": 31,
+   "unmatchedReact": 2,
+   "unmatchedFlutter": 14,
+   "worstShift": 9.5,
+   "over2px": 9,
+   "samples": [
+    {
+     "t": "#1",
+     "dx": 0,
+     "dy": 9.5
+    },
+    {
+     "t": "locul vostru",
+     "dx": 0,
+     "dy": 9
+    },
+    {
+     "t": "79",
+     "dx": 0,
+     "dy": 9.5
+    },
+    {
+     "t": "credite",
+     "dx": 0,
+     "dy": 9
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 5.44
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/students",
+  "id": "organization_organization_students",
+  "reactUrl": "/organization/students",
+  "totalPct": 2.53,
+  "outsideTextPct": 0.6,
+  "maskedPct": 11.8,
+  "text": {
+   "reactTexts": 22,
+   "flutterTexts": 22,
+   "matched": 22,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 127.3,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Nimeni aici încă.",
+     "dx": -127.3,
+     "dy": 0.3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.03
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/organization/students/13",
+  "id": "organization_organization_students_13",
+  "reactUrl": "/organization/students/13",
+  "totalPct": 5.93,
+  "outsideTextPct": 1.86,
+  "maskedPct": 19.4,
+  "text": {
+   "reactTexts": 17,
+   "flutterTexts": 60,
+   "matched": 17,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 43,
+   "worstShift": 5.6,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "Se deschide într-o filă nouă",
+     "dx": 0,
+     "dy": -3.9
+    },
+    {
+     "t": "din 12 nov. 2026",
+     "dx": 0,
+     "dy": -4.4
+    },
+    {
+     "t": "Ședințe, evenimente, roluri și contract",
+     "dx": 0,
+     "dy": -5.1
+    },
+    {
+     "t": "Din pagina participanților evenimentului",
+     "dx": 0,
+     "dy": -5.6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 6.77
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/settings",
+  "id": "organization_settings",
+  "reactUrl": "/settings",
+  "totalPct": 5.74,
+  "outsideTextPct": 1.28,
+  "maskedPct": 29.6,
+  "text": {
+   "reactTexts": 20,
+   "flutterTexts": 28,
+   "matched": 20,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 8,
+   "worstShift": 1.9,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 6.14
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/settings/change-password",
+  "id": "organization_settings_change_password",
+  "reactUrl": "/settings/change-password",
+  "totalPct": 3.97,
+  "outsideTextPct": 0.71,
+  "maskedPct": 33.3,
+  "text": {
+   "reactTexts": 10,
+   "flutterTexts": 10,
+   "matched": 10,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 3,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Actualizează parola",
+     "dx": 0.1,
+     "dy": 3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 5.82
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/settings/cookies",
+  "id": "organization_settings_cookies",
+  "reactUrl": "/settings/cookies",
+  "totalPct": 8.8,
+  "outsideTextPct": 1.48,
+  "maskedPct": 37.8,
+  "text": {
+   "reactTexts": 16,
+   "flutterTexts": 14,
+   "matched": 13,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 1,
+   "worstShift": 3,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "Salvează preferințele",
+     "dx": 0,
+     "dy": 3
+    },
+    {
+     "t": "Acceptă tot",
+     "dx": -1,
+     "dy": 3
+    },
+    {
+     "t": "Doar necesare",
+     "dx": 0,
+     "dy": 3
+    },
+    {
+     "t": "Deschide banner",
+     "dx": 0,
+     "dy": 3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 6.54
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/settings/export",
+  "id": "organization_settings_export",
+  "reactUrl": "/settings/export",
+  "totalPct": 3.63,
+  "outsideTextPct": 0.67,
+  "maskedPct": 19.2,
+  "text": {
+   "reactTexts": 7,
+   "flutterTexts": 7,
+   "matched": 7,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 4,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "Descarcă PDF",
+     "dx": 0,
+     "dy": 4
+    },
+    {
+     "t": "Descarcă JSON",
+     "dx": 0,
+     "dy": 4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 3.64
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/settings/sessions",
+  "id": "organization_settings_sessions",
+  "reactUrl": "/settings/sessions",
+  "totalPct": 7.48,
+  "outsideTextPct": 1.28,
+  "maskedPct": 33.9,
+  "text": {
+   "reactTexts": 29,
+   "flutterTexts": 571,
+   "matched": 11,
+   "unmatchedReact": 18,
+   "unmatchedFlutter": 560,
+   "worstShift": 1.7,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 1.79
+  }
+ },
+ {
+  "role": "organization",
+  "route": "/settings/terms",
+  "id": "organization_settings_terms",
+  "reactUrl": "/settings/terms",
+  "totalPct": 11,
+  "outsideTextPct": 1,
+  "maskedPct": 47.2,
+  "text": {
+   "reactTexts": 9,
+   "flutterTexts": 26,
+   "matched": 9,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 17,
+   "worstShift": 4.3,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "2. Descrierea serviciului",
+     "dx": 0,
+     "dy": 2.3
+    },
+    {
+     "t": "CVISOR este o platformă digitală care fa",
+     "dx": 0,
+     "dy": 2.1
+    },
+    {
+     "t": "3. Eligibilitate și cont de utilizator",
+     "dx": 0,
+     "dy": 4.3
+    },
+    {
+     "t": "Pentru a utiliza CVISOR, trebuie să ai c",
+     "dx": 0,
+     "dy": 4.1
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.4
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/faculty",
+  "id": "faculty_faculty",
+  "reactUrl": "/faculty",
+  "totalPct": 5.97,
+  "outsideTextPct": 1.78,
+  "maskedPct": 30.1,
+  "text": {
+   "reactTexts": 52,
+   "flutterTexts": 38,
+   "matched": 26,
+   "unmatchedReact": 26,
+   "unmatchedFlutter": 12,
+   "worstShift": 5,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "AP",
+     "dx": 2.1,
+     "dy": 5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 3
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/faculty/badges",
+  "id": "faculty_faculty_badges",
+  "reactUrl": "/faculty/badges",
+  "totalPct": 10.62,
+  "outsideTextPct": 2.42,
+  "maskedPct": 43.1,
+  "text": {
+   "reactTexts": 21,
+   "flutterTexts": 32,
+   "matched": 15,
+   "unmatchedReact": 6,
+   "unmatchedFlutter": 17,
+   "worstShift": 2.4,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "Email instituțional student *",
+     "dx": 0,
+     "dy": -2.3
+    },
+    {
+     "t": "Adresa pe care studentul și-a verificat-",
+     "dx": 0,
+     "dy": -2.4
+    },
+    {
+     "t": "Selectează o insignă din lista de mai su",
+     "dx": 0,
+     "dy": -2
+    },
+    {
+     "t": "Acordă o insignă",
+     "dx": 0.2,
+     "dy": -2.2
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 5.78
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/faculty/leaderboard",
+  "id": "faculty_faculty_leaderboard",
+  "reactUrl": "/faculty/leaderboard",
+  "totalPct": 3.57,
+  "outsideTextPct": 0.54,
+  "maskedPct": 18.2,
+  "text": {
+   "reactTexts": 19,
+   "flutterTexts": 16,
+   "matched": 13,
+   "unmatchedReact": 6,
+   "unmatchedFlutter": 3,
+   "worstShift": 50.3,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "AP",
+     "dx": 2.1,
+     "dy": 2.6
+    },
+    {
+     "t": "Pagina 1 din 1",
+     "dx": -50.3,
+     "dy": -0.6
+    },
+    {
+     "t": "Următor →",
+     "dx": 4,
+     "dy": -0.9
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 0.68
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/faculty/notifications",
+  "id": "faculty_faculty_notifications",
+  "reactUrl": "/faculty/notifications",
+  "totalPct": 9.67,
+  "outsideTextPct": 1.05,
+  "maskedPct": 35.3,
+  "text": {
+   "reactTexts": 18,
+   "flutterTexts": 21,
+   "matched": 18,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 3,
+   "worstShift": 5.9,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "Felicitări! Ai primit prima aplicație la",
+     "dx": 0,
+     "dy": 3.7
+    },
+    {
+     "t": "joi, 12 nov.",
+     "dx": 0,
+     "dy": 3
+    },
+    {
+     "t": "Prima aplicație primită! 📋",
+     "dx": 0,
+     "dy": 3.5
+    },
+    {
+     "t": "Felicitări! Ai primit prima aplicație la",
+     "dx": 0,
+     "dy": 5.9
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 9.45
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/faculty/organizations",
+  "id": "faculty_faculty_organizations",
+  "reactUrl": "/faculty/organizations",
+  "totalPct": 5.4,
+  "outsideTextPct": 0.91,
+  "maskedPct": 28.2,
+  "text": {
+   "reactTexts": 18,
+   "flutterTexts": 18,
+   "matched": 18,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 4.8,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "AS",
+     "dx": 2.3,
+     "dy": 4.3
+    },
+    {
+     "t": "VP",
+     "dx": 2,
+     "dy": 4.8
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 0.85
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/faculty/posts",
+  "id": "faculty_faculty_posts",
+  "reactUrl": "/faculty/posts",
+  "totalPct": 4.86,
+  "outsideTextPct": 0.98,
+  "maskedPct": 20.3,
+  "text": {
+   "reactTexts": 20,
+   "flutterTexts": 19,
+   "matched": 18,
+   "unmatchedReact": 2,
+   "unmatchedFlutter": 1,
+   "worstShift": 1.6,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 1.17
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/faculty/posts/19",
+  "id": "faculty_faculty_posts_19",
+  "reactUrl": "/faculty/posts/19",
+  "totalPct": 5.77,
+  "outsideTextPct": 1.28,
+  "maskedPct": 21.6,
+  "text": {
+   "reactTexts": 22,
+   "flutterTexts": 22,
+   "matched": 22,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 1.7,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 1.41
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/faculty/posts/19/confirmare",
+  "id": "faculty_faculty_posts_19_confirmare",
+  "reactUrl": "/faculty/posts/19/confirmare",
+  "totalPct": 2.75,
+  "outsideTextPct": 0.28,
+  "maskedPct": 10.6,
+  "text": {
+   "reactTexts": 8,
+   "flutterTexts": 8,
+   "matched": 8,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 3.8,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "AP",
+     "dx": 2.1,
+     "dy": 3.8
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 0.21
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/faculty/profile",
+  "id": "faculty_faculty_profile",
+  "reactUrl": "/faculty/profile",
+  "totalPct": 7.19,
+  "outsideTextPct": 1.47,
+  "maskedPct": 30.5,
+  "text": {
+   "reactTexts": 25,
+   "flutterTexts": 38,
+   "matched": 25,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 13,
+   "worstShift": 5.9,
+   "over2px": 15,
+   "samples": [
+    {
+     "t": "FII",
+     "dx": 3,
+     "dy": 5.9
+    },
+    {
+     "t": "ZP",
+     "dx": 1.8,
+     "dy": 5.3
+    },
+    {
+     "t": "Ziua porților deschise FII (editat)",
+     "dx": 0,
+     "dy": 2.4
+    },
+    {
+     "t": "Eveniment · cu înscriere",
+     "dx": 0,
+     "dy": 2.3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 4.38
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/settings",
+  "id": "faculty_settings",
+  "reactUrl": "/settings",
+  "totalPct": 5.61,
+  "outsideTextPct": 1.06,
+  "maskedPct": 29.5,
+  "text": {
+   "reactTexts": 20,
+   "flutterTexts": 28,
+   "matched": 20,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 8,
+   "worstShift": 1.9,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 5.62
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/settings/change-password",
+  "id": "faculty_settings_change_password",
+  "reactUrl": "/settings/change-password",
+  "totalPct": 3.97,
+  "outsideTextPct": 0.71,
+  "maskedPct": 33.3,
+  "text": {
+   "reactTexts": 10,
+   "flutterTexts": 10,
+   "matched": 10,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 3,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Actualizează parola",
+     "dx": 0.1,
+     "dy": 3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 5.8
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/settings/cookies",
+  "id": "faculty_settings_cookies",
+  "reactUrl": "/settings/cookies",
+  "totalPct": 8.8,
+  "outsideTextPct": 1.48,
+  "maskedPct": 37.8,
+  "text": {
+   "reactTexts": 16,
+   "flutterTexts": 14,
+   "matched": 13,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 1,
+   "worstShift": 3,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "Salvează preferințele",
+     "dx": 0,
+     "dy": 3
+    },
+    {
+     "t": "Acceptă tot",
+     "dx": -1,
+     "dy": 3
+    },
+    {
+     "t": "Doar necesare",
+     "dx": 0,
+     "dy": 3
+    },
+    {
+     "t": "Deschide banner",
+     "dx": 0,
+     "dy": 3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 6.54
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/settings/export",
+  "id": "faculty_settings_export",
+  "reactUrl": "/settings/export",
+  "totalPct": 3.63,
+  "outsideTextPct": 0.67,
+  "maskedPct": 19.2,
+  "text": {
+   "reactTexts": 7,
+   "flutterTexts": 7,
+   "matched": 7,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 4,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "Descarcă PDF",
+     "dx": 0,
+     "dy": 4
+    },
+    {
+     "t": "Descarcă JSON",
+     "dx": 0,
+     "dy": 4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 3.66
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/settings/sessions",
+  "id": "faculty_settings_sessions",
+  "reactUrl": "/settings/sessions",
+  "totalPct": 7.25,
+  "outsideTextPct": 1.28,
+  "maskedPct": 33.9,
+  "text": {
+   "reactTexts": 29,
+   "flutterTexts": 351,
+   "matched": 11,
+   "unmatchedReact": 18,
+   "unmatchedFlutter": 340,
+   "worstShift": 1.7,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 1.76
+  }
+ },
+ {
+  "role": "faculty",
+  "route": "/settings/terms",
+  "id": "faculty_settings_terms",
+  "reactUrl": "/settings/terms",
+  "totalPct": 11.31,
+  "outsideTextPct": 1.04,
+  "maskedPct": 47.2,
+  "text": {
+   "reactTexts": 9,
+   "flutterTexts": 26,
+   "matched": 9,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 17,
+   "worstShift": 4.3,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "2. Descrierea serviciului",
+     "dx": 0,
+     "dy": 2.3
+    },
+    {
+     "t": "CVISOR este o platformă digitală care fa",
+     "dx": 0,
+     "dy": 2.1
+    },
+    {
+     "t": "3. Eligibilitate și cont de utilizator",
+     "dx": 0,
+     "dy": 4.3
+    },
+    {
+     "t": "Pentru a utiliza CVISOR, trebuie să ai c",
+     "dx": 0,
+     "dy": 4.1
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.41
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin",
+  "id": "admin_admin",
+  "reactUrl": "/admin",
+  "totalPct": 2.95,
+  "outsideTextPct": 0.7,
+  "maskedPct": 19.1,
+  "text": {
+   "reactTexts": 40,
+   "flutterTexts": 72,
+   "matched": 33,
+   "unmatchedReact": 7,
+   "unmatchedFlutter": 39,
+   "worstShift": 410.4,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "conturi noi",
+     "dx": -26.5,
+     "dy": 410.4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 0.8
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/create",
+  "id": "admin_admin_create",
+  "reactUrl": "/admin/create",
+  "totalPct": 5.81,
+  "outsideTextPct": 1.27,
+  "maskedPct": 32.7,
+  "text": {
+   "reactTexts": 23,
+   "flutterTexts": 23,
+   "matched": 23,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 3.3,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "Workshop, conferință sau program",
+     "dx": 0,
+     "dy": -3.3
+    },
+    {
+     "t": "Cu înscriere sau bilete",
+     "dx": 0,
+     "dy": -3.3
+    },
+    {
+     "t": "Voluntari pentru echipa CVISOR",
+     "dx": 0,
+     "dy": -3.3
+    },
+    {
+     "t": "Informare pentru toată platforma",
+     "dx": 0,
+     "dy": -3.3
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 3.76
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/leadership",
+  "id": "admin_admin_leadership",
+  "reactUrl": "/admin/leadership",
+  "totalPct": 5.21,
+  "outsideTextPct": 0.96,
+  "maskedPct": 27.9,
+  "text": {
+   "reactTexts": 35,
+   "flutterTexts": 23,
+   "matched": 19,
+   "unmatchedReact": 16,
+   "unmatchedFlutter": 4,
+   "worstShift": 2.1,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Niciun alt sezon încă.",
+     "dx": -0.2,
+     "dy": 2.1
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.39
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/opportunities",
+  "id": "admin_admin_opportunities",
+  "reactUrl": "/admin/opportunities",
+  "totalPct": 8.2,
+  "outsideTextPct": 2.96,
+  "maskedPct": 29.8,
+  "text": {
+   "reactTexts": 47,
+   "flutterTexts": 138,
+   "matched": 28,
+   "unmatchedReact": 19,
+   "unmatchedFlutter": 110,
+   "worstShift": 2.5,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "Ședința echipei (scenariu)",
+     "dx": 0,
+     "dy": 2.5
+    },
+    {
+     "t": "Vezi",
+     "dx": 0,
+     "dy": 2.5
+    },
+    {
+     "t": "Fixează",
+     "dx": 0,
+     "dy": 2.5
+    },
+    {
+     "t": "Arhivează",
+     "dx": -0.3,
+     "dy": 2.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 10.51
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/platform",
+  "id": "admin_admin_platform",
+  "reactUrl": "/admin/platform",
+  "totalPct": 4.13,
+  "outsideTextPct": 0.74,
+  "maskedPct": 19.7,
+  "text": {
+   "reactTexts": 20,
+   "flutterTexts": 20,
+   "matched": 20,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 1,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 4.07
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/profile",
+  "id": "admin_admin_profile",
+  "reactUrl": "/admin/profile",
+  "totalPct": 8.61,
+  "outsideTextPct": 2.54,
+  "maskedPct": 31.6,
+  "text": {
+   "reactTexts": 25,
+   "flutterTexts": 31,
+   "matched": 20,
+   "unmatchedReact": 5,
+   "unmatchedFlutter": 11,
+   "worstShift": 8.5,
+   "over2px": 11,
+   "samples": [
+    {
+     "t": "CV",
+     "dx": 4,
+     "dy": 6
+    },
+    {
+     "t": "Admin Test",
+     "dx": 0,
+     "dy": 8.5
+    },
+    {
+     "t": "Cont oficial",
+     "dx": -1.5,
+     "dy": 3.5
+    },
+    {
+     "t": "Identitate",
+     "dx": 0,
+     "dy": -5.6
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 25.75
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/publish",
+  "id": "admin_admin_publish",
+  "reactUrl": "/admin/publish",
+  "totalPct": 5.71,
+  "outsideTextPct": 2.2,
+  "maskedPct": 22.8,
+  "text": {
+   "reactTexts": 20,
+   "flutterTexts": 18,
+   "matched": 17,
+   "unmatchedReact": 3,
+   "unmatchedFlutter": 1,
+   "worstShift": 1.1,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 13.98
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/reports",
+  "id": "admin_admin_reports",
+  "reactUrl": "/admin/reports",
+  "totalPct": 2.42,
+  "outsideTextPct": 0.64,
+  "maskedPct": 14,
+  "text": {
+   "reactTexts": 17,
+   "flutterTexts": 16,
+   "matched": 15,
+   "unmatchedReact": 2,
+   "unmatchedFlutter": 1,
+   "worstShift": 0.7,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 0.75
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/rewards",
+  "id": "admin_admin_rewards",
+  "reactUrl": "/admin/rewards",
+  "totalPct": 4.48,
+  "outsideTextPct": 1.47,
+  "maskedPct": 17.5,
+  "text": {
+   "reactTexts": 41,
+   "flutterTexts": 28,
+   "matched": 21,
+   "unmatchedReact": 20,
+   "unmatchedFlutter": 7,
+   "worstShift": 3.2,
+   "over2px": 5,
+   "samples": [
+    {
+     "t": "30%",
+     "dx": 3.1,
+     "dy": 1.8
+    },
+    {
+     "t": "40%",
+     "dx": 3,
+     "dy": 1.8
+    },
+    {
+     "t": "50%",
+     "dx": 2.9,
+     "dy": 1.8
+    },
+    {
+     "t": "60%",
+     "dx": 3.2,
+     "dy": 1.8
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 1.6
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/universities",
+  "id": "admin_admin_universities",
+  "reactUrl": "/admin/universities",
+  "totalPct": 7.9,
+  "outsideTextPct": 2.56,
+  "maskedPct": 31.6,
+  "text": {
+   "reactTexts": 81,
+   "flutterTexts": 41,
+   "matched": 33,
+   "unmatchedReact": 48,
+   "unmatchedFlutter": 8,
+   "worstShift": 1.5,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 5.15
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/users",
+  "id": "admin_admin_users",
+  "reactUrl": "/admin/users",
+  "totalPct": 6.08,
+  "outsideTextPct": 1.35,
+  "maskedPct": 31.9,
+  "text": {
+   "reactTexts": 47,
+   "flutterTexts": 48,
+   "matched": 46,
+   "unmatchedReact": 1,
+   "unmatchedFlutter": 2,
+   "worstShift": 1.5,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 3.63
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/users/13",
+  "id": "admin_admin_users_13",
+  "reactUrl": "/admin/users/13",
+  "totalPct": 5.49,
+  "outsideTextPct": 2.05,
+  "maskedPct": 34,
+  "text": {
+   "reactTexts": 30,
+   "flutterTexts": 38,
+   "matched": 30,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 8,
+   "worstShift": 242.1,
+   "over2px": 8,
+   "samples": [
+    {
+     "t": "AP",
+     "dx": 0,
+     "dy": 2
+    },
+    {
+     "t": "Student",
+     "dx": -237,
+     "dy": 2.5
+    },
+    {
+     "t": "Da",
+     "dx": -202.1,
+     "dy": 2.5
+    },
+    {
+     "t": "student.uaic.ro",
+     "dx": -87.8,
+     "dy": 2.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 3.75
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/admin/users/13/profile",
+  "id": "admin_admin_users_13_profile",
+  "reactUrl": "/admin/users/13/profile",
+  "totalPct": 1.45,
+  "outsideTextPct": 0.61,
+  "maskedPct": 5.1,
+  "text": {
+   "reactTexts": 8,
+   "flutterTexts": 8,
+   "matched": 8,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 0.8,
+   "over2px": 0,
+   "samples": []
+  },
+  "before": {
+   "outsideTextPct": 0.73
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/settings",
+  "id": "admin_settings",
+  "reactUrl": "/settings",
+  "totalPct": 5.62,
+  "outsideTextPct": 1.3,
+  "maskedPct": 31.5,
+  "text": {
+   "reactTexts": 26,
+   "flutterTexts": 31,
+   "matched": 26,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 5,
+   "worstShift": 2,
+   "over2px": 1,
+   "samples": [
+    {
+     "t": "Descarcă datele mele",
+     "dx": 0,
+     "dy": 2
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 4.2
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/settings/change-password",
+  "id": "admin_settings_change_password",
+  "reactUrl": "/settings/change-password",
+  "totalPct": 3.94,
+  "outsideTextPct": 0.92,
+  "maskedPct": 34.5,
+  "text": {
+   "reactTexts": 16,
+   "flutterTexts": 16,
+   "matched": 16,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 10,
+   "over2px": 2,
+   "samples": [
+    {
+     "t": "Înapoi",
+     "dx": -10,
+     "dy": 0
+    },
+    {
+     "t": "Actualizează parola",
+     "dx": 0.1,
+     "dy": 3.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 20.98
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/settings/cookies",
+  "id": "admin_settings_cookies",
+  "reactUrl": "/settings/cookies",
+  "totalPct": 6.71,
+  "outsideTextPct": 1.76,
+  "maskedPct": 31.2,
+  "text": {
+   "reactTexts": 17,
+   "flutterTexts": 20,
+   "matched": 17,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 3,
+   "worstShift": 10,
+   "over2px": 4,
+   "samples": [
+    {
+     "t": "Înapoi",
+     "dx": -10,
+     "dy": 0
+    },
+    {
+     "t": "Salvează preferințele",
+     "dx": 0,
+     "dy": 4
+    },
+    {
+     "t": "Acceptă tot",
+     "dx": 0,
+     "dy": 4
+    },
+    {
+     "t": "Doar necesare",
+     "dx": -0.1,
+     "dy": 4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 17.58
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/settings/export",
+  "id": "admin_settings_export",
+  "reactUrl": "/settings/export",
+  "totalPct": 3.98,
+  "outsideTextPct": 1.26,
+  "maskedPct": 21.8,
+  "text": {
+   "reactTexts": 13,
+   "flutterTexts": 13,
+   "matched": 13,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 0,
+   "worstShift": 10,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "Înapoi",
+     "dx": -10,
+     "dy": 0
+    },
+    {
+     "t": "Descarcă PDF",
+     "dx": 0,
+     "dy": 4.5
+    },
+    {
+     "t": "Descarcă JSON",
+     "dx": 0,
+     "dy": 4.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 19.67
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/settings/sessions",
+  "id": "admin_settings_sessions",
+  "reactUrl": "/settings/sessions",
+  "totalPct": 5.21,
+  "outsideTextPct": 1.21,
+  "maskedPct": 29.7,
+  "text": {
+   "reactTexts": 25,
+   "flutterTexts": 677,
+   "matched": 15,
+   "unmatchedReact": 10,
+   "unmatchedFlutter": 662,
+   "worstShift": 10,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "Înapoi",
+     "dx": -10,
+     "dy": 0
+    },
+    {
+     "t": "Chrome on Windows",
+     "dx": 5,
+     "dy": -0.5
+    },
+    {
+     "t": "Chrome on Windows",
+     "dx": 5,
+     "dy": -0.5
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 16.21
+  }
+ },
+ {
+  "role": "admin",
+  "route": "/settings/terms",
+  "id": "admin_settings_terms",
+  "reactUrl": "/settings/terms",
+  "totalPct": 8.39,
+  "outsideTextPct": 1.3,
+  "maskedPct": 41.2,
+  "text": {
+   "reactTexts": 13,
+   "flutterTexts": 32,
+   "matched": 13,
+   "unmatchedReact": 0,
+   "unmatchedFlutter": 19,
+   "worstShift": 10,
+   "over2px": 3,
+   "samples": [
+    {
+     "t": "Înapoi",
+     "dx": -10,
+     "dy": 0
+    },
+    {
+     "t": "2. Descrierea serviciului",
+     "dx": 0,
+     "dy": 3.5
+    },
+    {
+     "t": "CVISOR este o platformă digitală care fa",
+     "dx": 0,
+     "dy": 3.4
+    }
+   ]
+  },
+  "before": {
+   "outsideTextPct": 13.67
+  }
+ }
+]

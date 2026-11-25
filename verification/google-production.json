@@ -1,0 +1,9 @@
+{
+  "checkedAt": "2026-11-16T13:08:58.095Z",
+  "origin": "https://api.cvisor.ro",
+  "google": true,
+  "googleNative": false,
+  "serverClientIdExposed": false,
+  "deployedNativeEndpointVerified": false,
+  "scope": "Public providers endpoint only; current native integration is verified locally"
+}

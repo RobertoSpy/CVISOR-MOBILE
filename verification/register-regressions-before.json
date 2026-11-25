@@ -1,0 +1,310 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "register.spec.mjs",
+      "-g",
+      "recovers|preserves its role|issues a certificate"
+    ],
+    "configFile": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\playwright.config.mjs",
+    "rootDir": "C:/Users/radum/Desktop/CVisor/mobile/tests/ui",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/radum/Desktop/CVisor/mobile/tests/ui/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "C:/Users/radum/Desktop/CVisor/mobile/tests/ui",
+        "testIgnore": [],
+        "testMatch": [
+          "/.*\\.spec\\.mjs$/"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "test-results/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.63.0",
+    "workers": 4,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "register.spec.mjs",
+      "file": "register.spec.mjs",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "register recovers the draft form after loading clauses initially fails",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 8027,
+                  "error": {
+                    "message": "Error: Could not scroll to \"Activitățile convenite\". Candidates: []",
+                    "stack": "Error: Could not scroll to \"Activitățile convenite\". Candidates: []\n    at revealText (C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\helpers.mjs:72:9)\n    at field (C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs:42:3)\n    at C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs:78:3",
+                    "location": {
+                      "file": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\helpers.mjs",
+                      "column": 9,
+                      "line": 72
+                    },
+                    "snippet": "\u001b[90m   at \u001b[39mhelpers.mjs:72\n\n  70 |     await page.waitForTimeout(200);\n  71 |   }\n> 72 |   throw new Error(`Could not scroll to \"${text}\". Candidates: ${JSON.stringify((await texts(page)).filter(t => t.t.includes(text)))}`);\n     |         ^\n  73 | }\n  74 |\n  75 | /** Taps the middle of a painted text. */"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\helpers.mjs",
+                        "column": 9,
+                        "line": 72
+                      },
+                      "message": "Error: Could not scroll to \"Activitățile convenite\". Candidates: []\n\n   at helpers.mjs:72\n\n  70 |     await page.waitForTimeout(200);\n  71 |   }\n> 72 |   throw new Error(`Could not scroll to \"${text}\". Candidates: ${JSON.stringify((await texts(page)).filter(t => t.t.includes(text)))}`);\n     |         ^\n  73 | }\n  74 |\n  75 | /** Taps the middle of a painted text. */\n    at revealText (C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\helpers.mjs:72:9)\n    at field (C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs:42:3)\n    at C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs:78:3"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-15T13:15:48.836Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\test-results\\register-register-recovers-db1b0-ing-clauses-initially-fails\\test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\test-results\\register-register-recovers-db1b0-ing-clauses-initially-fails\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\test-results\\register-register-recovers-db1b0-ing-clauses-initially-fails\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\helpers.mjs",
+                    "column": 9,
+                    "line": 72
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "088989f7ee452149ddfc-5c634e26259bc556fb2a",
+          "file": "register.spec.mjs",
+          "line": 73,
+          "column": 1
+        },
+        {
+          "title": "editing a draft preserves its role and department when one other volunteer is eligible",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 4640,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Coordonator proiect\"\u001b[39m\nReceived: \u001b[31m\"Voluntar marketing\"\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Coordonator proiect\"\u001b[39m\nReceived: \u001b[31m\"Voluntar marketing\"\u001b[39m\n    at C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs:92:27",
+                    "location": {
+                      "file": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs",
+                      "column": 27,
+                      "line": 92
+                    },
+                    "snippet": "  90 |   await expect.poll(()=>state.writes.filter(x=>x.method==='PATCH').length).toBe(1);\n  91 |   const saved=state.writes.find(x=>x.method==='PATCH').body;\n> 92 |   expect(saved.role_name).toBe('Coordonator proiect');expect(saved.department_name).toBe('Design');\n     |                           ^\n  93 | });\n  94 | test('register keeps draft fields after a failed save and allows retry',async({page,context,request})=>{\n  95 |   const state=await setup(page,context,request,{failCreateOnce:true});"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs",
+                        "column": 27,
+                        "line": 92
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Coordonator proiect\"\u001b[39m\nReceived: \u001b[31m\"Voluntar marketing\"\u001b[39m\n\n  90 |   await expect.poll(()=>state.writes.filter(x=>x.method==='PATCH').length).toBe(1);\n  91 |   const saved=state.writes.find(x=>x.method==='PATCH').body;\n> 92 |   expect(saved.role_name).toBe('Coordonator proiect');expect(saved.department_name).toBe('Design');\n     |                           ^\n  93 | });\n  94 | test('register keeps draft fields after a failed save and allows retry',async({page,context,request})=>{\n  95 |   const state=await setup(page,context,request,{failCreateOnce:true});\n    at C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs:92:27"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-15T13:16:00.156Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\test-results\\register-editing-a-draft-p-773eb-other-volunteer-is-eligible\\test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\test-results\\register-editing-a-draft-p-773eb-other-volunteer-is-eligible\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\test-results\\register-editing-a-draft-p-773eb-other-volunteer-is-eligible\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs",
+                    "column": 27,
+                    "line": 92
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "088989f7ee452149ddfc-50c1b97931b31864df43",
+          "file": "register.spec.mjs",
+          "line": 83,
+          "column": 1
+        },
+        {
+          "title": "register issues a certificate without preview-only fields, then ends a contract",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 25435,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\nCall Log:\n- Timeout 20000ms exceeded while waiting on the predicate",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\nCall Log:\n- Timeout 20000ms exceeded while waiting on the predicate\n    at C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs:118:87",
+                    "location": {
+                      "file": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs",
+                      "column": 87,
+                      "line": 118
+                    },
+                    "snippet": "  116 |   await field(page,'Ore de voluntariat','12,5');\n  117 |   await click(page,'Eliberează certificatul');\n> 118 |   await expect.poll(()=>state.writes.filter(x=>x.p.endsWith('/certificates')).length).toBe(1);\n      |                                                                                       ^\n  119 |   expect(state.writes.find(x=>x.p.endsWith('/certificates')).body.meetings_attended).toBeUndefined();\n  120 |   expect(state.writes.find(x=>x.p.endsWith('/certificates')).body.hours).toBe(12.5);\n  121 |   await expectText(page,'Descarcă PDF');"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs",
+                        "column": 87,
+                        "line": 118
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\nCall Log:\n- Timeout 20000ms exceeded while waiting on the predicate\n\n  116 |   await field(page,'Ore de voluntariat','12,5');\n  117 |   await click(page,'Eliberează certificatul');\n> 118 |   await expect.poll(()=>state.writes.filter(x=>x.p.endsWith('/certificates')).length).toBe(1);\n      |                                                                                       ^\n  119 |   expect(state.writes.find(x=>x.p.endsWith('/certificates')).body.meetings_attended).toBeUndefined();\n  120 |   expect(state.writes.find(x=>x.p.endsWith('/certificates')).body.hours).toBe(12.5);\n  121 |   await expectText(page,'Descarcă PDF');\n    at C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs:118:87"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-15T13:16:06.611Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\test-results\\register-register-issues-a-f60c2-fields-then-ends-a-contract\\test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\test-results\\register-register-issues-a-f60c2-fields-then-ends-a-contract\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\test-results\\register-register-issues-a-f60c2-fields-then-ends-a-contract\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\radum\\Desktop\\CVisor\\mobile\\tests\\ui\\register.spec.mjs",
+                    "column": 87,
+                    "line": 118
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "088989f7ee452149ddfc-02ecccfa07079892ced6",
+          "file": "register.spec.mjs",
+          "line": 113,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-15T13:15:48.141Z",
+    "duration": 45391.625,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 3,
+    "flaky": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "CVISOR (Android emulator, local backend)", "request": "launch", "type": "dart", "program": "lib/main.dart",
+      "args": ["--dart-define=API_BASE=http://10.0.2.2:5000", "--dart-define=SITE_BASE=http://10.0.2.2:3000"] },
+    { "name": "CVISOR (phone on the same Wi-Fi: set your PC's IP)", "request": "launch", "type": "dart", "program": "lib/main.dart",
+      "args": ["--dart-define=API_BASE=http://192.168.1.10:5000", "--dart-define=SITE_BASE=http://192.168.1.10:3000"] },
+    { "name": "CVISOR (production API)", "request": "launch", "type": "dart", "program": "lib/main.dart",
+      "args": ["--dart-define-from-file=config/production.json"] },
+    { "name": "CVISOR (web, development)", "request": "launch", "type": "dart", "program": "lib/main.dart",
+      "deviceId": "chrome", "args": ["--dart-define-from-file=config/development-web.json"] }
+  ]
+}

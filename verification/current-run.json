@@ -1,0 +1,42 @@
+{
+  "steps": [
+    {
+      "finishedAt": "2026-11-16T13:06:50.4731570Z",
+      "startedAt": "2026-11-16T13:05:26.9623726Z",
+      "log": "analyze-current.log",
+      "name": "analyze",
+      "exitCode": 0
+    },
+    {
+      "finishedAt": "2026-11-16T13:07:03.5394382Z",
+      "startedAt": "2026-11-16T13:06:50.4895081Z",
+      "log": "flutter-tests.log",
+      "name": "tests",
+      "exitCode": 0
+    },
+    {
+      "finishedAt": "2026-11-16T13:07:19.2729265Z",
+      "startedAt": "2026-11-16T13:07:03.5425739Z",
+      "log": "web-build-current.log",
+      "name": "web",
+      "exitCode": 0
+    },
+    {
+      "finishedAt": "2026-11-16T13:07:37.1104800Z",
+      "startedAt": "2026-11-16T13:07:19.2744631Z",
+      "log": "android-build-current.log",
+      "name": "android",
+      "exitCode": 0
+    },
+    {
+      "finishedAt": "2026-11-16T13:07:51.7346561Z",
+      "startedAt": "2026-11-16T13:07:37.1119858Z",
+      "log": "production-web-build-current.log",
+      "name": "production-web",
+      "exitCode": 0
+    }
+  ],
+  "sourceFingerprint": "c3530101d2fc0c9e8b6d60f2999221ef1efec9e5370b8eed33f6e3b7f3d98c9e",
+  "checkedAt": "2026-11-16T13:07:51.8841815Z",
+  "complete": true
+}

@@ -1,0 +1,10 @@
+{
+  "checkedAt": "2026-11-25T18:13:37.7327730Z",
+  "dockerBuildExitCode": 0,
+  "flutter": "3.47.9",
+  "imageId": "sha256:7346d4161a18bc0891879b9206ccd2efbaf2a19226b79ccba76330a11fb3c7e2",
+  "currentProductionImageVerified": true,
+  "deployed": false,
+  "report": "production-web.json",
+  "sourceFingerprint": "4d0bab28748b2a76020324d92dcde327461418dc1cbced3242c738c0188476ed"
+}

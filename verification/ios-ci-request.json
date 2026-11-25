@@ -1,0 +1,1249 @@
+{
+  "checkedAt": "2026-11-16T12:14:42.381Z",
+  "branch": "codex/ios-validation-20261116",
+  "commit": "54b802f536d03235e439401275341a2e403a24bd",
+  "snapshot": "755d3b3e409c82e241bd54c142d4a350b97472873eae839ff2dc01e0470e87b1",
+  "files": [
+    {
+      "file": ".github/workflows/mobile-ios.yml",
+      "bytes": 2937,
+      "sha256": "2999cfaa00314c49ba74512bc024301d4b0c2493d9633f614621bb1ec974d043"
+    },
+    {
+      "file": "mobile/.fvmrc",
+      "bytes": 21,
+      "sha256": "b9d241fae147c4193c05c51057198928c9eaa6ec311ad5f235c3a017cd3ca19a"
+    },
+    {
+      "file": "mobile/.gitignore",
+      "bytes": 868,
+      "sha256": "5df14e8d3d88f576a7a662656961007e34c00cfee8b4e74cd0d5c9a5d5b20877"
+    },
+    {
+      "file": "mobile/.metadata",
+      "bytes": 1260,
+      "sha256": "b3cf6fe8bc075d01439e65ca6df0563d740202b9ed382301fe69d6b3a0daff10"
+    },
+    {
+      "file": "mobile/analysis_options.yaml",
+      "bytes": 1535,
+      "sha256": "1f229aabbb10b67e0a4b18a772d8436d36fc0a7eec46ab567c6918549ec442bd"
+    },
+    {
+      "file": "mobile/assets/fonts/BricolageGrotesque-Variable.ttf",
+      "bytes": 408496,
+      "sha256": "413e7357809ddd12fd80a96a8a396de0e401638d4acd3cb3e37532f0472ac682"
+    },
+    {
+      "file": "mobile/assets/fonts/Geist-Variable.ttf",
+      "bytes": 169056,
+      "sha256": "73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659"
+    },
+    {
+      "file": "mobile/assets/fonts/GeistMono-Variable.ttf",
+      "bytes": 171948,
+      "sha256": "d00e590b8eb3a59acc329b2d044fd143ae935090b7da33199ebee27cc7de8196"
+    },
+    {
+      "file": "mobile/assets/fonts/export/LICENSE",
+      "bytes": 4377,
+      "sha256": "0dab92d0544f7b233403f14b84a663bdbfa746982eda629e7f4f9ffe1b036feb"
+    },
+    {
+      "file": "mobile/assets/fonts/export/NotoSans-Bold.ttf",
+      "bytes": 575740,
+      "sha256": "c976e4b1b99edc88775377fcc21692ca4bfa46b6d6ca6522bfda505b28ff9d6a"
+    },
+    {
+      "file": "mobile/assets/fonts/export/NotoSans-BoldItalic.ttf",
+      "bytes": 555292,
+      "sha256": "6edf4227ef0fa846aca70e86a307804ca4401741830f5b3af0f2554abe2b8466"
+    },
+    {
+      "file": "mobile/assets/fonts/export/NotoSans-Italic.ttf",
+      "bytes": 552776,
+      "sha256": "36cff144df01309dab648bea71baff9bb074026914afe63aeacc8bc90b67a28b"
+    },
+    {
+      "file": "mobile/assets/fonts/export/NotoSans-Regular.ttf",
+      "bytes": 569208,
+      "sha256": "b85c38ecea8a7cfb39c24e395a4007474fa5a4fc864f6ee33309eb4948d232d5"
+    },
+    {
+      "file": "mobile/assets/fonts/export/NotoSerif-Bold.ttf",
+      "bytes": 638164,
+      "sha256": "3b2086a869bcded2aeb4416fc281ceec9d6ce3c06756cda19f8f763636204e7d"
+    },
+    {
+      "file": "mobile/assets/fonts/export/NotoSerif-BoldItalic.ttf",
+      "bytes": 675428,
+      "sha256": "4fb8737145b4a503d548af4b517afdfc532e44a96ac15378257e825741334eec"
+    },
+    {
+      "file": "mobile/assets/fonts/export/NotoSerif-Italic.ttf",
+      "bytes": 657092,
+      "sha256": "0ea81d6b54fc8aa5dff0fd6ebe7cfa431e9e6cf747a8d4aa33581fa0aaccffea"
+    },
+    {
+      "file": "mobile/assets/fonts/export/NotoSerif-Regular.ttf",
+      "bytes": 616196,
+      "sha256": "c8f669ceb2c9c60ccf55198b305e08a997ffca79a38cc7eeb551e643cbe66505"
+    },
+    {
+      "file": "mobile/assets/i18n/en.json",
+      "bytes": 199967,
+      "sha256": "5ab74f019f63532d67d03b77e1b2492f6237c8882b6f45026b3edb8639e619e4"
+    },
+    {
+      "file": "mobile/assets/i18n/ro.json",
+      "bytes": 211610,
+      "sha256": "01fa247a45b3d6f58019dfd3d49d42de05d4df25852948fe657bfd018d4581a6"
+    },
+    {
+      "file": "mobile/assets/i18n/student_en.json",
+      "bytes": 37306,
+      "sha256": "56a622785a53df28c1ddd185b7e89acfc2503a9a92d8c4330ba1ec3bcc361961"
+    },
+    {
+      "file": "mobile/assets/i18n/student_ro.json",
+      "bytes": 39303,
+      "sha256": "b8cfa0c71014c2af8a56d593850537814d87a1c742a1c74f548fea2be6065c3f"
+    },
+    {
+      "file": "mobile/assets/images/about-team-hero.jpg",
+      "bytes": 65665,
+      "sha256": "e0f9e59c6d5bd03bac6e6e8132584aa260ba0bf51708a315cf6034fd48b6358c"
+    },
+    {
+      "file": "mobile/assets/images/about-team-story.jpg",
+      "bytes": 181679,
+      "sha256": "8f653549dfbc33ca2d12171df4edfecce88f85fab5b2a366bde731e60a3c2758"
+    },
+    {
+      "file": "mobile/assets/images/examplu.svg",
+      "bytes": 790,
+      "sha256": "c34ba7586cf3bcef29ae46fe85449d5fa7b3fa3ee5eb44c317630064c40479bd"
+    },
+    {
+      "file": "mobile/assets/images/google-mark.svg",
+      "bytes": 698,
+      "sha256": "fc6f20c2f91e7da3ebf423a4ed710cc6ca05c0f5cc0f1b6382774b5409b5f541"
+    },
+    {
+      "file": "mobile/assets/images/landing-crew.svg",
+      "bytes": 4111,
+      "sha256": "438609c8b64f5ea035d49872d75dfd76d9d508dfe27f72a6a32ec4d424ccda15"
+    },
+    {
+      "file": "mobile/assets/images/landing-faculty-0.svg",
+      "bytes": 149,
+      "sha256": "2ec2c08d31f25c9fd283f677b6c657d561e13193b4c60b43b9fc2444a9120c62"
+    },
+    {
+      "file": "mobile/assets/images/landing-faculty-1.svg",
+      "bytes": 263,
+      "sha256": "5509f891ac4c580d07a10f4ef64925ad135c38a338fd6de449f84b7942857c6f"
+    },
+    {
+      "file": "mobile/assets/images/landing-faculty-2.svg",
+      "bytes": 579,
+      "sha256": "f5aff571de86586acc0ec8ef75b5df978c133aaad96989874352311857170af5"
+    },
+    {
+      "file": "mobile/assets/images/landing-faculty-3.svg",
+      "bytes": 430,
+      "sha256": "c5c6e392f51b022e4e942182b8d7dc38c9ecd9a7644892454959286b0398a11b"
+    },
+    {
+      "file": "mobile/assets/images/landing-layer-0.svg",
+      "bytes": 2853,
+      "sha256": "b2ea01b85d19cd804aa8080c104b01453a059fb07452008e8f4a381123f90db9"
+    },
+    {
+      "file": "mobile/assets/images/landing-layer-1.svg",
+      "bytes": 2757,
+      "sha256": "24ba4abf90ee9af43cb25af3f65c6b2e1025f0be853c5308de1987e130189609"
+    },
+    {
+      "file": "mobile/assets/images/landing-layer-2.svg",
+      "bytes": 2687,
+      "sha256": "50254fbd46c06867050bfd9d848230d8efa0e29468beaac2b794489e6fe534bd"
+    },
+    {
+      "file": "mobile/assets/images/landing-layer-3.svg",
+      "bytes": 2683,
+      "sha256": "be32944d3e2b65fe03d80767623ca05a86ecb9ea9c3d76ecdfac8dec6305180a"
+    },
+    {
+      "file": "mobile/assets/images/landing-layer-4.svg",
+      "bytes": 2765,
+      "sha256": "883e7670ebaf49a1b73a4f2003e9a1d462b7493d2fc8b62b98ba5fb86453d9c6"
+    },
+    {
+      "file": "mobile/assets/images/landing-layer-5.svg",
+      "bytes": 2775,
+      "sha256": "08900a71bf10f4626b0857ccec6ae5270fa56fa35994fc86e5d646dd93bb66e1"
+    },
+    {
+      "file": "mobile/assets/images/landing-layer-6.svg",
+      "bytes": 2783,
+      "sha256": "eb60c4a32a4a13f19a1c00112533e0b96c278321667154f2c67f163e0ad9ac8a"
+    },
+    {
+      "file": "mobile/assets/images/landing-layer-7.svg",
+      "bytes": 2801,
+      "sha256": "560101f4a08e0d7a64ff25b0ee7d0ee57b2dbb9675320c70ddf89ab63913015e"
+    },
+    {
+      "file": "mobile/assets/images/landing-layer-8.svg",
+      "bytes": 2841,
+      "sha256": "eacf98b63bd4228b479d24b95b6ea3970a2421a75bef1e0e9d9dc0cb325cf368"
+    },
+    {
+      "file": "mobile/assets/images/landing-tunnel.svg",
+      "bytes": 28841,
+      "sha256": "23431c3a762b5df5173c7c667e0798196fcd268181d357ec780bb8775b44e287"
+    },
+    {
+      "file": "mobile/assets/images/loading-grid.svg",
+      "bytes": 216,
+      "sha256": "c32025765718fe07f31654f44668546b2a71992def4c1b0a3f09c5b0154a263b"
+    },
+    {
+      "file": "mobile/assets/images/logo-bulb.png",
+      "bytes": 245246,
+      "sha256": "348219060a218d840c1c81c73d8f6f6f80cf897ca0747ac6fed6d701a0ee40c7"
+    },
+    {
+      "file": "mobile/assets/images/logo.svg",
+      "bytes": 23928,
+      "sha256": "67e12e3aec24ae5656535e16f5163c0d7d0b413ec253f1d7cef39c44a39b52c5"
+    },
+    {
+      "file": "mobile/assets/images/pwa-icon-512.png",
+      "bytes": 54545,
+      "sha256": "ce4dccdf63e1414bd9468a5bc584e0ca40c2d704b28e169bded4b0a90a1168b8"
+    },
+    {
+      "file": "mobile/config/production.json",
+      "bytes": 205,
+      "sha256": "28ae84e6f04e16f8c889468e0b98a11f806e3b9b2d7cbffb0368398107fdedd7"
+    },
+    {
+      "file": "mobile/integration_test/ios_smoke_test.dart",
+      "bytes": 2275,
+      "sha256": "4be52dd0e0f5a81ed23df86b22c0a103dc4ae583bae05de2c0a8449cef00b7f4"
+    },
+    {
+      "file": "mobile/ios/.gitignore",
+      "bytes": 603,
+      "sha256": "e85b4db8ba6ed14708e5f7d3c60336e5a3067ce11329b84aa8ba5d98603ee253"
+    },
+    {
+      "file": "mobile/ios/Flutter/AppFrameworkInfo.plist",
+      "bytes": 744,
+      "sha256": "e51cfa76fca1ae586244b43bf97423577315d2906394c1e7768ef43b8d23e161"
+    },
+    {
+      "file": "mobile/ios/Flutter/Debug.xcconfig",
+      "bytes": 61,
+      "sha256": "1bf51aeab661badbb4894470c59dad0ec33e783a33b15c8941241ec7aaf07a31"
+    },
+    {
+      "file": "mobile/ios/Flutter/Release.xcconfig",
+      "bytes": 61,
+      "sha256": "1bf51aeab661badbb4894470c59dad0ec33e783a33b15c8941241ec7aaf07a31"
+    },
+    {
+      "file": "mobile/ios/Flutter/Signing.xcconfig.example",
+      "bytes": 415,
+      "sha256": "9059b16807e93da39d4ad0b3229cb7ac00dbac4094afc2bc048641de81a769a2"
+    },
+    {
+      "file": "mobile/ios/Runner.xcodeproj/project.pbxproj",
+      "bytes": 26531,
+      "sha256": "4262bcf54ba799d3c52cdbe886e1563d2e9674c19484618d9ac04e17fae388fd"
+    },
+    {
+      "file": "mobile/ios/Runner.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
+      "bytes": 142,
+      "sha256": "ac28b35c2b940210bec0fff8e424b07fd0efe9112ab178a10533583f251a386c"
+    },
+    {
+      "file": "mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist",
+      "bytes": 246,
+      "sha256": "d557c2c32fc6258ec28981fa45dc847b76c9968beb90a2e26d13ef9c4ea45c30"
+    },
+    {
+      "file": "mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings",
+      "bytes": 234,
+      "sha256": "dd64c0308ab2971c456871b990b24a008bdc3ece09833e8dbe9675e33a496e74"
+    },
+    {
+      "file": "mobile/ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme",
+      "bytes": 4836,
+      "sha256": "a46c0d064503db8bf9f452b492c61fdf76f9febb8894005fe30b2facec21e550"
+    },
+    {
+      "file": "mobile/ios/Runner.xcworkspace/contents.xcworkspacedata",
+      "bytes": 159,
+      "sha256": "706a4c812f2a1e220e6785c27580020d58048e2ae4d30d1280f3c43344ce6b38"
+    },
+    {
+      "file": "mobile/ios/Runner.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist",
+      "bytes": 246,
+      "sha256": "d557c2c32fc6258ec28981fa45dc847b76c9968beb90a2e26d13ef9c4ea45c30"
+    },
+    {
+      "file": "mobile/ios/Runner.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings",
+      "bytes": 234,
+      "sha256": "dd64c0308ab2971c456871b990b24a008bdc3ece09833e8dbe9675e33a496e74"
+    },
+    {
+      "file": "mobile/ios/Runner/AppDelegate.swift",
+      "bytes": 555,
+      "sha256": "54a5e98d6c3e8a79413ad50607b83aac8ded8828bc913eda1fe86bb33a66cd5d"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "bytes": 2641,
+      "sha256": "5f8b941b774bde4496d73347c1f79cbdd786bb76fbdab9ed1f3f0cb78a0fb0d3"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png",
+      "bytes": 10932,
+      "sha256": "7770183009e914112de7d8ef1d235a6a30c5834424858e0d2f8253f6b8d31926"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@1x.png",
+      "bytes": 295,
+      "sha256": "cab10a0d391ec5bc09ef50ce49e8ad401cee7ef03707ec0923a222c5c2b3d212"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@2x.png",
+      "bytes": 406,
+      "sha256": "b9ad02cf6576a04d1b6806ac02a2431481b448dd0c2e505ce25842d1f7c4730b"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@3x.png",
+      "bytes": 450,
+      "sha256": "c6e6d3b215ae744a9c391f4c4d44157eff5e739d6ad6c39f9bfa5df66dddd267"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@1x.png",
+      "bytes": 282,
+      "sha256": "5dee24dc104ac76dc162e42ae0beb163d426bf365562ee28ba7b3ad368559a60"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@2x.png",
+      "bytes": 462,
+      "sha256": "a9b21eb6f4271385655a8771f76e29eef8c1107d7879cbcfc567e6619d1f716a"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@3x.png",
+      "bytes": 704,
+      "sha256": "e677d701ffe4af7bc2935098d6b3984cc9ab7ace573e6900955a5535b12410cf"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@1x.png",
+      "bytes": 406,
+      "sha256": "b9ad02cf6576a04d1b6806ac02a2431481b448dd0c2e505ce25842d1f7c4730b"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@2x.png",
+      "bytes": 586,
+      "sha256": "7c61c42fc7b657d9cf314d32a4ec458f0647c3aaf360be1b9377857266ec2499"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@3x.png",
+      "bytes": 862,
+      "sha256": "19be171481dc71a0b2803ebcd01dd8b0c5fd5778dee34c0a3cabc948c225f24e"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@2x.png",
+      "bytes": 862,
+      "sha256": "19be171481dc71a0b2803ebcd01dd8b0c5fd5778dee34c0a3cabc948c225f24e"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png",
+      "bytes": 1674,
+      "sha256": "4209a49e44a92ec40a327d3455eb1b1c153ee83d75de1c2be0a12ab18b2ff9de"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@1x.png",
+      "bytes": 762,
+      "sha256": "836c918cb613249eba0483a6b02fa3df3c1c0a89a315ee4d3b88509b83c7ab73"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@2x.png",
+      "bytes": 1226,
+      "sha256": "41c7d42f6e61f8fe7f30b1ffa2256aecbc9682be06d18c4a3062043e1a2e547c"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-83.5x83.5@2x.png",
+      "bytes": 1418,
+      "sha256": "5d7e5bdf01b93802bc973345b3a78c038907147625035952a08a115a563b7f81"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/Contents.json",
+      "bytes": 414,
+      "sha256": "fbd112a9f3b541a1d811f71ac8e4fe68b6176687d973a5f4d99b7aa4a722e94e"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage.png",
+      "bytes": 68,
+      "sha256": "93ae7d494fad0fb30cbf3ae746a39c4bc7a0f8bbf87fbb587a3f3c01f3c5ce20"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@2x.png",
+      "bytes": 68,
+      "sha256": "93ae7d494fad0fb30cbf3ae746a39c4bc7a0f8bbf87fbb587a3f3c01f3c5ce20"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@3x.png",
+      "bytes": 68,
+      "sha256": "93ae7d494fad0fb30cbf3ae746a39c4bc7a0f8bbf87fbb587a3f3c01f3c5ce20"
+    },
+    {
+      "file": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md",
+      "bytes": 340,
+      "sha256": "853ac958e2416fe2540f6f61165283a3618b71a7ba5f85f65ac41c2158dfcd21"
+    },
+    {
+      "file": "mobile/ios/Runner/Base.lproj/LaunchScreen.storyboard",
+      "bytes": 2414,
+      "sha256": "bc3644fbb251ff1e18de25a4932c927850ae1a025be3dd1447940429633fe4b2"
+    },
+    {
+      "file": "mobile/ios/Runner/Base.lproj/Main.storyboard",
+      "bytes": 1631,
+      "sha256": "dcea4686c02065e56217fd19fcfb73d7509b41872e7486126149d47a18559363"
+    },
+    {
+      "file": "mobile/ios/Runner/Info.plist",
+      "bytes": 3072,
+      "sha256": "6e3a33e1c804c6f6aa6eba61803606d9ad161c4138010510e544a13bb65a9249"
+    },
+    {
+      "file": "mobile/ios/Runner/Runner-Bridging-Header.h",
+      "bytes": 39,
+      "sha256": "efe657d8b27f7f8595a0d416bffb33fe7d93bd2869d81f7353b556c439d7a1a7"
+    },
+    {
+      "file": "mobile/ios/Runner/Runner.entitlements",
+      "bytes": 445,
+      "sha256": "6b3aedd0905a89a0c40c376e73fe6d8c7e7a2e7f39b37c9b789b708fa3f917af"
+    },
+    {
+      "file": "mobile/ios/Runner/SceneDelegate.swift",
+      "bytes": 82,
+      "sha256": "edce811c671ca0a6ccb14753e14e16deb0d89a0adf4f1b685e362d87d8f4c366"
+    },
+    {
+      "file": "mobile/ios/RunnerTests/RunnerTests.swift",
+      "bytes": 297,
+      "sha256": "c0e04141287eb7f9c9f3d31cf5be8cb626a9ea71351206c9121578e8b8f480c3"
+    },
+    {
+      "file": "mobile/lib/app.dart",
+      "bytes": 2801,
+      "sha256": "db65e03845ff5c701cea1600b44255e27cfe3512df0877049ad5ffaf9d2e9557"
+    },
+    {
+      "file": "mobile/lib/core/api/api.dart",
+      "bytes": 12944,
+      "sha256": "095d2cec22186b2c9dace9eafeae0b870967ebaeea0bd6dc55474206c83769c8"
+    },
+    {
+      "file": "mobile/lib/core/environment.dart",
+      "bytes": 2943,
+      "sha256": "b5bba04d2ee6d1cf9a1cd476d949ebd4dbca712b3003bda8838df0e0eb56e229"
+    },
+    {
+      "file": "mobile/lib/core/exports/files.dart",
+      "bytes": 1579,
+      "sha256": "deb769eaa6e66f9ba23e48da39fedfb352029e733b44e5cd697e8d7bacdc0588"
+    },
+    {
+      "file": "mobile/lib/core/exports/markup.dart",
+      "bytes": 569,
+      "sha256": "fd0fef44e020a65a493a2ff3b0dabe263b0ac6b77251a92b1cd77c039db44edf"
+    },
+    {
+      "file": "mobile/lib/core/exports/pdf_document.dart",
+      "bytes": 9753,
+      "sha256": "9b447490b50f06659568a40a9dfa273a6eaede5a460fad44f836203019ea6d1a"
+    },
+    {
+      "file": "mobile/lib/core/exports/preview.dart",
+      "bytes": 5066,
+      "sha256": "c9086962a839e4fd2f3cccce5ec0d2e9cf32eedffa72dc463befd94aa28bc279"
+    },
+    {
+      "file": "mobile/lib/core/exports/qr.dart",
+      "bytes": 1342,
+      "sha256": "7b45237637add3b9df402f34416d787bb328407187f5418bb6ddf1ee16558391"
+    },
+    {
+      "file": "mobile/lib/core/external_links.dart",
+      "bytes": 338,
+      "sha256": "f6bc5e919ebaaaedf45478386321aa9871c05e3fe3566d59d5a974cdfbbd59d3"
+    },
+    {
+      "file": "mobile/lib/core/features.dart",
+      "bytes": 153,
+      "sha256": "f7d20d9aec03e7ca259acabd92c3d3cb325b37836407310461fa84c227af6a13"
+    },
+    {
+      "file": "mobile/lib/core/files.dart",
+      "bytes": 1272,
+      "sha256": "3f40f5871d1b2fb9b4634ad96734f7448941a1d55ac444f95419dc007fe7366f"
+    },
+    {
+      "file": "mobile/lib/core/format.dart",
+      "bytes": 2926,
+      "sha256": "7ffc78deefd96657af571405ffd64c57f5054e31a6deace9fc10f05bae0041d2"
+    },
+    {
+      "file": "mobile/lib/core/gamification.dart",
+      "bytes": 2985,
+      "sha256": "a7c6477722be9b480f897c290025e3e123202122209439a7962ac96a65702212"
+    },
+    {
+      "file": "mobile/lib/core/google_identity.dart",
+      "bytes": 1256,
+      "sha256": "a7007be86d242f00dca18a4010ce4cb1ded4e5ac2d1ef20df8bbfb2a47fa779c"
+    },
+    {
+      "file": "mobile/lib/core/i18n.dart",
+      "bytes": 3195,
+      "sha256": "0a440d964920ed272563f0481e8bd3bfe4da0cd790e4f3c4eeceafd5a78def89"
+    },
+    {
+      "file": "mobile/lib/core/link_routes.dart",
+      "bytes": 1105,
+      "sha256": "f80d6bd0ad4cd78f38c2fcb38f84f1c8c1f5475acc576055cd1b8f45571dfbc2"
+    },
+    {
+      "file": "mobile/lib/core/media_upload.dart",
+      "bytes": 4664,
+      "sha256": "604cebfff351cd0fa2f0277265583dd414303a599a1033d5d5070500e8ef0a5e"
+    },
+    {
+      "file": "mobile/lib/core/session.dart",
+      "bytes": 6908,
+      "sha256": "9da950f99058b046723dbe62f4318022bbaa7c8e8d5c87b3a44112071508995f"
+    },
+    {
+      "file": "mobile/lib/core/theme/tokens.dart",
+      "bytes": 3978,
+      "sha256": "f604b316385e8b11f0cf30c58b3abb1e6fe83ee24b3ee5cb9b4091e35c205542"
+    },
+    {
+      "file": "mobile/lib/core/theme/type.dart",
+      "bytes": 3327,
+      "sha256": "aefbd0f07ed7eb2bfa6037f1a716f57b8fae6299cc5faa6c49e7412773dbe10d"
+    },
+    {
+      "file": "mobile/lib/core/ui/cover.dart",
+      "bytes": 7861,
+      "sha256": "71eeda9c81b3a0547366567803cc9d96317e6e276286431f103df2192d71cb06"
+    },
+    {
+      "file": "mobile/lib/core/ui/custom_select.dart",
+      "bytes": 6760,
+      "sha256": "2b3e1e03da39c0e5302f3a2f6c34342ba03de3484be5fc62a6100368401726ef"
+    },
+    {
+      "file": "mobile/lib/core/ui/extra_icons.dart",
+      "bytes": 2559,
+      "sha256": "f6ca3c4a7453a5087a70c4b9947aba8ee5ad8839adb879da8a09f087ff669b7c"
+    },
+    {
+      "file": "mobile/lib/core/ui/feed_strip.dart",
+      "bytes": 6541,
+      "sha256": "d1612a5a142363686cb5d022a51daeff0ea572c0dbb5986cc36e13090b17d0fd"
+    },
+    {
+      "file": "mobile/lib/core/ui/gap.dart",
+      "bytes": 578,
+      "sha256": "87674e8cdbaa1cfeadb89306b8a38a0f7a60feb55265efe10cfbf8f23382290c"
+    },
+    {
+      "file": "mobile/lib/core/ui/overlays.dart",
+      "bytes": 11477,
+      "sha256": "7219db5d8747ec80da6aee29680dadace68a7a701f8876c820ce1e517059975e"
+    },
+    {
+      "file": "mobile/lib/core/ui/pa_icon.dart",
+      "bytes": 1354,
+      "sha256": "f27457c2543416cff29d9f016ba051ccdf82ff29042fb2444ec4a87a9cd7f21a"
+    },
+    {
+      "file": "mobile/lib/core/ui/pa_icon_paths.dart",
+      "bytes": 5350,
+      "sha256": "096b45d3811f13b0f8d64e7266de3a281ffa730ca636c592f2e18f25a7a142cf"
+    },
+    {
+      "file": "mobile/lib/core/ui/sheets.dart",
+      "bytes": 17895,
+      "sha256": "60eb9f91e8d82231c67817083aac3b923efeabe2bf679eab351210c901850936"
+    },
+    {
+      "file": "mobile/lib/core/ui/shell.dart",
+      "bytes": 28893,
+      "sha256": "35ddc2b501181546187a5d923f006e8e58e232963378dee47858d6e00187027a"
+    },
+    {
+      "file": "mobile/lib/core/ui/widgets.dart",
+      "bytes": 32568,
+      "sha256": "b7aa7ac22292f0897bcb075b29a8030edfa6de70b4d6c290485884f8a11b13c5"
+    },
+    {
+      "file": "mobile/lib/core/verify_hook.dart",
+      "bytes": 1828,
+      "sha256": "221f7a41e490dce0ebb53393e842c212833815209cbcb34639e61e6aa2eb6cce"
+    },
+    {
+      "file": "mobile/lib/core/verify_hook_stub.dart",
+      "bytes": 85,
+      "sha256": "99da2fcceb7489d2dc00d3d06b7e8136a4ebca3ab481bbafbadd6650f11ef2db"
+    },
+    {
+      "file": "mobile/lib/features/admin/activity_chart.dart",
+      "bytes": 11568,
+      "sha256": "8b5de29c08ed793a76e72b9009659ea52fd2693145c0bedd762f723e70c5b8f5"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_home.dart",
+      "bytes": 10056,
+      "sha256": "2861a6b72d6c50fc5ddc007fcf5424d247602ebe0123677c26c152087af06463"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_leadership.dart",
+      "bytes": 14381,
+      "sha256": "0a4795e745292fb978b9bcb5c7d6ce119f0957e26e98a90f4e51888fa3eceabb"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_media.dart",
+      "bytes": 311,
+      "sha256": "31d2c6d4aa49c6655d0db388cb8967bb515f6c0c6ab91336750f14a9745ad31a"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_misc.dart",
+      "bytes": 6005,
+      "sha256": "7a4963b80df0d1d6d395f33be28566e77b9f052ddbb1af642068a9abff12a67e"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_opportunities.dart",
+      "bytes": 13558,
+      "sha256": "877cd7b6cbaeab206ad2d3eee70730eb35a5397365c8abcfa0da722b4f807cd2"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_profile.dart",
+      "bytes": 2176,
+      "sha256": "68211a0808c05d4b9f06e5e2c07f5ed756f11dd00f948e6ac368d4d7b45b1c5b"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_publish.dart",
+      "bytes": 37114,
+      "sha256": "a4a83d5a13f62f47bbebcddc19a637ba54086867b42f1b0bd0362b54c8ff0e79"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_registry.dart",
+      "bytes": 1553,
+      "sha256": "9caa8ace700f5aa1ca0ae35841a0ff6f67b6a8865f7b4a1b75b7b3e3abc82122"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_reports.dart",
+      "bytes": 8554,
+      "sha256": "67603ba8647440fc3e21122271a2753503f9dde0153dc59bafa47977ad77b016"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_rewards.dart",
+      "bytes": 39659,
+      "sha256": "57060740fb566167fe82ae9355013d955908c6369e8dce8589b541c46338d8d0"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_sheets.dart",
+      "bytes": 45108,
+      "sha256": "e9da2481f942ff4f22d8bde69ee40ebdaf90511d3733d253d23d4ecbb831e11d"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_shell.dart",
+      "bytes": 4519,
+      "sha256": "ee304e32e9513b9d963fd1e29b46569c3476626445e835d5b91a83585a9f6f2f"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_universities.dart",
+      "bytes": 9227,
+      "sha256": "8676a591d8a942b6d84c7d460dd15cb78104515e4e1b490f0733f166a57b7bec"
+    },
+    {
+      "file": "mobile/lib/features/admin/admin_users.dart",
+      "bytes": 19648,
+      "sha256": "7cb35fdf8bfe634e90b96b00b9964a34b9ead1f81196a84a00178cb0aaab2c8b"
+    },
+    {
+      "file": "mobile/lib/features/admin/ak_icon_paths.dart",
+      "bytes": 26794,
+      "sha256": "cd7a0780da3c74ae27b1cd3d2362144303b37909974bf6d48f4773d162e2335b"
+    },
+    {
+      "file": "mobile/lib/features/admin/ak_kit.dart",
+      "bytes": 66564,
+      "sha256": "36ffb127e4f50f99dd8dfa794e8afc53af7a7e109554feeada1420fd1b429748"
+    },
+    {
+      "file": "mobile/lib/features/auth/auth_screens.dart",
+      "bytes": 41111,
+      "sha256": "b8c536bbfc0ae08a3854fa0cef7c27818d8b5906efa1f3c342fd1ac4e320c9c5"
+    },
+    {
+      "file": "mobile/lib/features/auth/auth_ui.dart",
+      "bytes": 30512,
+      "sha256": "d38336ea45b447fae31965bf3eb35cb3aee65b9e10cca6f26dd9bffaff847fe0"
+    },
+    {
+      "file": "mobile/lib/features/auth/google_button.dart",
+      "bytes": 5595,
+      "sha256": "46bee901fdb074fc83d3e847ee663bbaa2019df340bd0d57f61aacd84e7b4adb"
+    },
+    {
+      "file": "mobile/lib/features/common/badges.dart",
+      "bytes": 10906,
+      "sha256": "404b3209270c56c1fd4317c8443365d2776eab03e6ae6811a14892f778038a2e"
+    },
+    {
+      "file": "mobile/lib/features/common/cv_document.dart",
+      "bytes": 30540,
+      "sha256": "eb165baab8738db03016dc80fab39516b2dbaf35513cc3fade7ca3875ea4bb65"
+    },
+    {
+      "file": "mobile/lib/features/common/cv_export.dart",
+      "bytes": 7326,
+      "sha256": "07f303cc815fd8949f14e4ab67bfd1ed1906745210d2cffde8c7ad9790eedb10"
+    },
+    {
+      "file": "mobile/lib/features/common/image_crop.dart",
+      "bytes": 6432,
+      "sha256": "72b0d995b92953637e3d728ed827f2817bce7c891e336efa7e200102748f0810"
+    },
+    {
+      "file": "mobile/lib/features/common/notifications.dart",
+      "bytes": 8059,
+      "sha256": "6113339040b3e2b52dc1cb4851d52fb1a51af1de062f8944f7ac6fe49ed2634e"
+    },
+    {
+      "file": "mobile/lib/features/common/opportunity_banner.dart",
+      "bytes": 3795,
+      "sha256": "028dc51d50592a20a6e6d716db4234e39ff2513333463cd78e800ce3dc29277d"
+    },
+    {
+      "file": "mobile/lib/features/common/organization_editors.dart",
+      "bytes": 16046,
+      "sha256": "dd6d9266e521590d56f8bd074368b39b4f4205cf4df367e57bc943b5791c1dba"
+    },
+    {
+      "file": "mobile/lib/features/common/organization_profile_model.dart",
+      "bytes": 1811,
+      "sha256": "5850d7d038465c8d29d5abe921a0ff16eb3dcb77ff6aa06dc4499399ee9adfc9"
+    },
+    {
+      "file": "mobile/lib/features/common/profile_editor.dart",
+      "bytes": 5177,
+      "sha256": "458bd5fd0a53aaf69b127cf2848bc99463940d92b1ee12c6755a76840a957a27"
+    },
+    {
+      "file": "mobile/lib/features/common/profile_entries.dart",
+      "bytes": 4633,
+      "sha256": "5c582dcf7f505c11d3799c74bd1ea588cb1dcd5b7fc17e77e75ecdb3cd8f5c7e"
+    },
+    {
+      "file": "mobile/lib/features/common/profile_previews.dart",
+      "bytes": 58095,
+      "sha256": "4665a3cf77e986e02a6b9d87584bc2a60eddf05623e41a4675fc3aa2a83192f8"
+    },
+    {
+      "file": "mobile/lib/features/common/qr_scanner.dart",
+      "bytes": 4478,
+      "sha256": "54ab4b30b45cd1257896696b7cfc946feca06df12a501371192521d13934d48d"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_badges.dart",
+      "bytes": 10486,
+      "sha256": "2f926910f5d9d8b8fd2a72729e91c975275801692bc6c4a0e401abb44e3e64f7"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_confirm.dart",
+      "bytes": 15251,
+      "sha256": "9dd73d25b14cecd11b24b216b0199aa01ce88830d62d986c9edd04d6e2e52d1f"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_home.dart",
+      "bytes": 15588,
+      "sha256": "51aeb416e3f6d5ea0f38330e62c50a396859d11e6fc7638bea1ebfc712fd7f98"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_leaderboard.dart",
+      "bytes": 6330,
+      "sha256": "ee25aab6ecf9ad833b8f6a8aab7d292d75bd2a6f9f65aa6e549872b421037625"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_media.dart",
+      "bytes": 9648,
+      "sha256": "02c96a9a736617ae53f0bf3bc3d7daf96d0e9dbdcc84a8af94063d42ce9991cb"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_organizations.dart",
+      "bytes": 14100,
+      "sha256": "f10691bc667400c2ddb97327838ffb4cf2f865d685d88485225a077d6718f1c5"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_participants.dart",
+      "bytes": 19727,
+      "sha256": "9914963c1b78689c0b8e8011e344d8d4878ea9ad274712e1622264049539e035"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_post.dart",
+      "bytes": 6890,
+      "sha256": "f7a7677753ee0ef2c42864bcd172fe013a5f3a5e1d6b16c770757ced2eac9305"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_posts.dart",
+      "bytes": 7992,
+      "sha256": "645404850d9b7b1a920dea195423171eb2aa9dc9e1dddac3bc81e70983cdf7ab"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_presence.dart",
+      "bytes": 15419,
+      "sha256": "96ed540cc3ee07ff5454ed7462a37780e31fcf9aea9711c0a9417a13198ba201"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_profile.dart",
+      "bytes": 22818,
+      "sha256": "0002b6ec7e691d7293811e7c40d9688b4330974fdb35696cf2f8004671c3d19b"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_publish.dart",
+      "bytes": 30938,
+      "sha256": "35478f2227c99c3baed159a2434e9dd0603d9f534b5991c23cf7b515076849a1"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_registry.dart",
+      "bytes": 1021,
+      "sha256": "0893aca91c5878e67ab3c8e492763c6ef023fbb2cc9fb7c26c1dfc9fb1928d09"
+    },
+    {
+      "file": "mobile/lib/features/faculty/faculty_ui.dart",
+      "bytes": 21615,
+      "sha256": "0f02a4df0d4af2596e25eb60f0e14442d02b37d3c084614ac2df3db9c84f137d"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_chart.dart",
+      "bytes": 11053,
+      "sha256": "4e092d4f3ffb659b43e8ada5334e5f66baf85d9271b49af3bd27cc01e0852a8b"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_common.dart",
+      "bytes": 28520,
+      "sha256": "337891c94463c481802717191b1fda3dc04914e86ffcbb4faf5ac6a7ba2c015d"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_confirm.dart",
+      "bytes": 14186,
+      "sha256": "4056fc6341cff65b95cdbd58e3fbc5bca27b9fcc09e3bf31c63a9193f9bde698"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_event.dart",
+      "bytes": 21585,
+      "sha256": "f98c80cbe31f68be8cf36f961b7bb1abe80fcac00fb65373f09525584aaadacf"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_events.dart",
+      "bytes": 18902,
+      "sha256": "6d762ed7b6b5506ad308d12c7f099460e758d40bc533c2762c31f212725a9f2d"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_explore.dart",
+      "bytes": 5358,
+      "sha256": "8daec4f821c11a8de7ca83de10e438c294b31dc1b336af4dcbda4191a1df04d2"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_home.dart",
+      "bytes": 39428,
+      "sha256": "feda464d60ea6bd7faed78d9b5a2485bacc9ce466414cd62dbb2dd5e83537602"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_modals.dart",
+      "bytes": 13091,
+      "sha256": "444a7efb37430ca4f0567295f444e8eac2f27b41c9f5181f49a66bed9f2319db"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_presence.dart",
+      "bytes": 14064,
+      "sha256": "3660ca1851359538c3612b2c544c7f1b7da56b9b7d99affaea8fdb6876385e12"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_a_publish.dart",
+      "bytes": 56471,
+      "sha256": "53172355743355e0e665c31caf9d8b4c2cf3f23b0f8334b1ef0d0640bf9e314e"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_b_admin.dart",
+      "bytes": 17917,
+      "sha256": "a9766516c2055a9b593d259581a1f27c54c4845654004c11ff26c926839b3c9f"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_b_common.dart",
+      "bytes": 32634,
+      "sha256": "54be0e99038feee052b449f7708a110d1e9ddd853ef154ed77d94d0dc920f15a"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_b_icons.dart",
+      "bytes": 2566,
+      "sha256": "db18e57d3161bc2374a22a4e48adb8f61d9386d6320ef56b5507fdcca2b6156e"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_b_participants.dart",
+      "bytes": 41427,
+      "sha256": "5706c861df957d0e38f8ab38edfd9800772bd5fb7fc9659d8145ffb22cb73a1f"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_b_profile.dart",
+      "bytes": 16661,
+      "sha256": "fa5c3a964cba6a33b4c3243353d7706d00f4a6ba267198e0761b2a731497c3f9"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_b_team.dart",
+      "bytes": 14359,
+      "sha256": "6e69deddfaa1dce8fd3a09c0d649ca6eb5bdd85c253dd0e8f1261174dd13b3f1"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_b_volunteer.dart",
+      "bytes": 44324,
+      "sha256": "e4dfdc45fd02e2f16d45915bbbe3fb4b3790a34625b2eda8b5149a2990b8e8f4"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_b_volunteer_sheets.dart",
+      "bytes": 41441,
+      "sha256": "494152d15e9555ec241345bb6bdbb9ff2369e388d03954ce5bcd55daaf5bfab6"
+    },
+    {
+      "file": "mobile/lib/features/organization/org_register.dart",
+      "bytes": 35818,
+      "sha256": "f6132a6c6562bdcfb5f7529459780cd2deb4e894c290b3bb19993b18944a5fc5"
+    },
+    {
+      "file": "mobile/lib/features/organization/organization_more_registry.dart",
+      "bytes": 1050,
+      "sha256": "a5e1b3803dcac92f7384d2158628949d0c35d7e348f23f289362369365da7870"
+    },
+    {
+      "file": "mobile/lib/features/organization/organization_registry.dart",
+      "bytes": 1081,
+      "sha256": "de0bcebf6c0f4e94fe10c233d1813c57af9faffe452fd71f403326044c2c6e44"
+    },
+    {
+      "file": "mobile/lib/features/organization/report_export.dart",
+      "bytes": 3511,
+      "sha256": "f962fd600624fb79804cb91af7b5ca2810ba68db91fb34808e28a7ee0ea11352"
+    },
+    {
+      "file": "mobile/lib/features/pending.dart",
+      "bytes": 530,
+      "sha256": "e31e73c394b9c65536761f79d7e68487f0d5600038413eb39cc9a668c2a28bb9"
+    },
+    {
+      "file": "mobile/lib/features/public/contact.dart",
+      "bytes": 6612,
+      "sha256": "e78b08bf39df204f438470a5a4bffb95acceebd7e2a3ebd1bdb2a327fcf89d27"
+    },
+    {
+      "file": "mobile/lib/features/public/directories.dart",
+      "bytes": 16107,
+      "sha256": "4c2f401b85757f639a6524f59aecebd578308ef5f2cbe06867cc28cc6ae721d2"
+    },
+    {
+      "file": "mobile/lib/features/public/documents.dart",
+      "bytes": 7929,
+      "sha256": "9703adba9892fb1c8decabbf221ba2f44ba8e8cc996440b48c754e6e607841d1"
+    },
+    {
+      "file": "mobile/lib/features/public/events.dart",
+      "bytes": 19860,
+      "sha256": "01ad151fc29872060bba00208375926a8dcc95a7a3f8fb502ecf7ae5ed9a6148"
+    },
+    {
+      "file": "mobile/lib/features/public/landing.dart",
+      "bytes": 10206,
+      "sha256": "1aa252754d5ae6d65813c9bc19fc9772525fba2ca83b53f30c7ff1dd3c094826"
+    },
+    {
+      "file": "mobile/lib/features/public/landing_motion.dart",
+      "bytes": 31092,
+      "sha256": "ac222fb72c3457a410752e07402cf9664b945740930dd13a774e9d4d5642bcaa"
+    },
+    {
+      "file": "mobile/lib/features/public/legal.dart",
+      "bytes": 4983,
+      "sha256": "00b531e2af03881b703d855a254635060012e612c8c5527b3b6c7cba6def7d8d"
+    },
+    {
+      "file": "mobile/lib/features/public/marketing.dart",
+      "bytes": 6546,
+      "sha256": "05a055d72582b5a00d90f174b0906772d63a4558780d674ed051154d6ee32963"
+    },
+    {
+      "file": "mobile/lib/features/public/organization.dart",
+      "bytes": 1123,
+      "sha256": "9d8ffa34ddf9a4f5bc8d3ae5d2782391c3fffa86ae610d4bf48102efc594a514"
+    },
+    {
+      "file": "mobile/lib/features/public/partner.dart",
+      "bytes": 11508,
+      "sha256": "44c1b5528f6dccd6ad7e62aa3ded545545873ef6864e72212ef4e7b80a401f55"
+    },
+    {
+      "file": "mobile/lib/features/public/public_more_registry.dart",
+      "bytes": 129,
+      "sha256": "cb753f89946edd366a848aece1929202ee2d1957ddf3921a11863b822929e545"
+    },
+    {
+      "file": "mobile/lib/features/public/public_registry.dart",
+      "bytes": 2551,
+      "sha256": "677e1544b54c60439f6af0af2a71d4b756574e11ef2c75dc2d0fb4dd92d61130"
+    },
+    {
+      "file": "mobile/lib/features/public/resource.dart",
+      "bytes": 1567,
+      "sha256": "de7d4118e355f1e8e4789574ceef5f47089e594b92d95edb956246ef570402d8"
+    },
+    {
+      "file": "mobile/lib/features/public/site_page.dart",
+      "bytes": 4868,
+      "sha256": "0bdb9438f11059d2b4e633e18f101bd0ec444683f9b3f0f08344bec3a043d3cf"
+    },
+    {
+      "file": "mobile/lib/features/registry.dart",
+      "bytes": 2459,
+      "sha256": "7706d70e23ffb7d1157708583dc6d7dadf3f8ab7dc5789d039369ee08f080d2c"
+    },
+    {
+      "file": "mobile/lib/features/routes.dart",
+      "bytes": 3660,
+      "sha256": "62d2cfc4086d8d01988d1727b981f55b49b1936ae13fe54ad4d301be6bdff1d3"
+    },
+    {
+      "file": "mobile/lib/features/settings/settings_home.dart",
+      "bytes": 9138,
+      "sha256": "a2bd08cb000e4569e4fc0c356a2f45f9afbf08e1743847cd5b8871e1d74028df"
+    },
+    {
+      "file": "mobile/lib/features/settings/settings_pages.dart",
+      "bytes": 33906,
+      "sha256": "700b3ce1da695dcdaeefe7c6d4781af234d000e93c44ed22ac07073669ddbf7e"
+    },
+    {
+      "file": "mobile/lib/features/settings/settings_registry.dart",
+      "bytes": 524,
+      "sha256": "ce83d03ba9039fe3bbb588a0aba2a241f52aa08c17a37d5eb4edeac0dc25605e"
+    },
+    {
+      "file": "mobile/lib/features/shells.dart",
+      "bytes": 7343,
+      "sha256": "b5b17057e8c2f5ae9d2310b1b122c72fc312d4ae9d0f62286dd96a83c1005743"
+    },
+    {
+      "file": "mobile/lib/features/student/applications.dart",
+      "bytes": 23824,
+      "sha256": "503c15db55b6a59ea450e9f585edb39f8dbf36ce2c01adaa33faa91960033499"
+    },
+    {
+      "file": "mobile/lib/features/student/contract_docs.dart",
+      "bytes": 15688,
+      "sha256": "027fe13a1c3fe9f63aad4624d5322d036215b7c06aa4d2abf5d16876348dd1c5"
+    },
+    {
+      "file": "mobile/lib/features/student/contracte.dart",
+      "bytes": 19037,
+      "sha256": "7f7792cc15dc0067542eaf571f0d8b5ef08cbdc2b1181da1ce0d69011451f0f5"
+    },
+    {
+      "file": "mobile/lib/features/student/credits.dart",
+      "bytes": 32427,
+      "sha256": "c6f4ce3318a4ea8e90ab9eba63b597d6031b7695c32ebe78d541ee036c1bdcbe"
+    },
+    {
+      "file": "mobile/lib/features/student/cv.dart",
+      "bytes": 25185,
+      "sha256": "f6f690fca04b1fb89ea963c22e65cef949e56ada2247c09b91604b99c44b8e17"
+    },
+    {
+      "file": "mobile/lib/features/student/cv_preview.dart",
+      "bytes": 2107,
+      "sha256": "3fd266f7a664857515a6e03bd732cb2248239935a07a228f028990a07a4c5f35"
+    },
+    {
+      "file": "mobile/lib/features/student/event_card.dart",
+      "bytes": 9889,
+      "sha256": "8072c290a959a092e31c7dc1c773c94e63a614d83ca3044da247b23de50ba315"
+    },
+    {
+      "file": "mobile/lib/features/student/event_detail.dart",
+      "bytes": 41663,
+      "sha256": "6109406a679bd70584ea9f5370c41e03a6cc3830123c9eb3c990fc0da7d2819f"
+    },
+    {
+      "file": "mobile/lib/features/student/events.dart",
+      "bytes": 24976,
+      "sha256": "4e384237f736695cd6cca8fc0798d6f4c08fc86067971b3bad4174f571d75a07"
+    },
+    {
+      "file": "mobile/lib/features/student/form_kit.dart",
+      "bytes": 28823,
+      "sha256": "f4875aaf054cdf6f3974498964ef11d62ca109e4566536aa4613265494b0ea6c"
+    },
+    {
+      "file": "mobile/lib/features/student/home.dart",
+      "bytes": 43886,
+      "sha256": "32f3538a209f77953319345e378a1d39e3a838c797aeb12c0bc20ee98c191fea"
+    },
+    {
+      "file": "mobile/lib/features/student/more_kit.dart",
+      "bytes": 10860,
+      "sha256": "6d5e54664122cca84b493dc74545f707f77330b88099515ca7868b8788a39379"
+    },
+    {
+      "file": "mobile/lib/features/student/org_detail.dart",
+      "bytes": 33605,
+      "sha256": "998d8a6d7ce3c6dcae77e7cdcad536de7d3bb5ddb2f5e3d55afced12077107af"
+    },
+    {
+      "file": "mobile/lib/features/student/parcurs.dart",
+      "bytes": 23385,
+      "sha256": "c00669b7ee421c18f669be1235a2d2777c64da9878cdb7be460e12dbd3b0c3d4"
+    },
+    {
+      "file": "mobile/lib/features/student/presence.dart",
+      "bytes": 10302,
+      "sha256": "acedf07c67bc9f2e17adb2a7dd3bf980b2792b56343777c41d40ca2af33f3369"
+    },
+    {
+      "file": "mobile/lib/features/student/profile.dart",
+      "bytes": 8809,
+      "sha256": "f8cab01bb38c3203c2c8e4d7a751e754499ca966b0e2ceee95ed63726a63c681"
+    },
+    {
+      "file": "mobile/lib/features/student/profile_editors.dart",
+      "bytes": 15648,
+      "sha256": "b51d689ef2850e9b3ad6ac59abd73770c79edf0b9807b2633d55a240b5051c20"
+    },
+    {
+      "file": "mobile/lib/features/student/profile_model.dart",
+      "bytes": 2189,
+      "sha256": "e89a3f03495002f9e54e3eacc8fd97b7b1d71bba46774e7f6b7371215020f512"
+    },
+    {
+      "file": "mobile/lib/features/student/rewards.dart",
+      "bytes": 27191,
+      "sha256": "c4951274cc76ce8af184d7ad0196487f53e6672c3c2dad35199781115a58558a"
+    },
+    {
+      "file": "mobile/lib/features/student/student_common.dart",
+      "bytes": 10870,
+      "sha256": "b438bc2a6623028ac55a77ba12f45743e97c1607b8bd1cedd7fd3207fec4ed21"
+    },
+    {
+      "file": "mobile/lib/features/student/student_misc.dart",
+      "bytes": 31669,
+      "sha256": "3651727b6908f7051ad2f90123d80a52ed590a4924ba4ec8866e1a2bd40fa561"
+    },
+    {
+      "file": "mobile/lib/features/student/student_more_registry.dart",
+      "bytes": 545,
+      "sha256": "de0d84d9b4cf8f80363b764e43c44a92521a8d16fd05296e4fae3b4d883983f6"
+    },
+    {
+      "file": "mobile/lib/main.dart",
+      "bytes": 1009,
+      "sha256": "9f6f02f47139a65e38896306f1a656b9ec66d99241270d7ae67a117d6518bab6"
+    },
+    {
+      "file": "mobile/lib/router.dart",
+      "bytes": 4919,
+      "sha256": "dac1c610872f9e56429d9c9042e487344d0fdc6e1a981cb6574361058cf5f5ce"
+    },
+    {
+      "file": "mobile/pubspec.lock",
+      "bytes": 35347,
+      "sha256": "ab55beb267c05d80f443c2028ce19ce0521c5b7fd8077d78085ca22e3ba6d9a1"
+    },
+    {
+      "file": "mobile/pubspec.yaml",
+      "bytes": 3743,
+      "sha256": "55d7f506488b0982d9a49f4fd7d6a61be584495e95e7ea218be46ed986115454"
+    },
+    {
+      "file": "mobile/test/api_test.dart",
+      "bytes": 7141,
+      "sha256": "f9e4d8382551b3dddfaeb018fd4064e46978e4c450dc030c68b3f7e5ea2007cc"
+    },
+    {
+      "file": "mobile/test/cache_sync_test.dart",
+      "bytes": 1998,
+      "sha256": "9f6010dc51acfed9398800492820a5d20a33e5c74da43b0c41abb31e9a5d0ecf"
+    },
+    {
+      "file": "mobile/test/environment_test.dart",
+      "bytes": 2275,
+      "sha256": "b2e0518c0e83f79ce3931d0af6f73ad2f887786b78959ceee8b8a7fa5a62fc78"
+    },
+    {
+      "file": "mobile/test/exports_test.dart",
+      "bytes": 8688,
+      "sha256": "5154d390093ae182e1eae7edb0289d3be4e75da48c7fed84757a22dc1cf5cc07"
+    },
+    {
+      "file": "mobile/test/fonts.dart",
+      "bytes": 557,
+      "sha256": "fb1b20eef78d041b24e5ec991c3c005a574ca2a8c8be2d6d125b6611ead29d0d"
+    },
+    {
+      "file": "mobile/test/image_crop_test.dart",
+      "bytes": 2684,
+      "sha256": "518623b02550e2606fb7b5e59b7b20f9de0b71438b5e3bff403daeb55083b355"
+    },
+    {
+      "file": "mobile/test/landing_motion_test.dart",
+      "bytes": 5057,
+      "sha256": "bf64955b1e90213b531dced5a6820fd3840d56a62eaec96fdae3770eb4bae398"
+    },
+    {
+      "file": "mobile/test/link_routes_test.dart",
+      "bytes": 1323,
+      "sha256": "d13c12caced90cfa3b7089cb2dc6245a6436b174305abee90839d9f464f5d639"
+    },
+    {
+      "file": "mobile/test/logic_test.dart",
+      "bytes": 10282,
+      "sha256": "212c21999deb79e577f9b30ecf7787f4c88cdc65dbb90a6cb9734790de367327"
+    },
+    {
+      "file": "mobile/test/register_export_test.dart",
+      "bytes": 1802,
+      "sha256": "9f06a566b1f81b74d42b435651f4a1a5573299870090e33c1bc0c774c03a1066"
+    },
+    {
+      "file": "mobile/test/routes_test.dart",
+      "bytes": 657,
+      "sha256": "c3a14ed0b0376798b85e4e49ec8a6545dbec7deff8974aa1c4fcdd038e1a4833"
+    },
+    {
+      "file": "mobile/test/widget_test.dart",
+      "bytes": 4469,
+      "sha256": "422a2143fb4d0111d18c17167db86b07539db36ee4e110068c50521ec879a77f"
+    }
+  ],
+  "scope": "iOS simulator; no Apple signing or interactive Google account login"
+}

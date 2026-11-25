@@ -1,0 +1,3114 @@
+{
+  "auditedAt": "2026-11-16T13:13:31.978Z",
+  "complete": false,
+  "sourceFingerprint": "c3530101d2fc0c9e8b6d60f2999221ef1efec9e5370b8eed33f6e3b7f3d98c9e",
+  "scope": "Audit local. API sintetic pentru UI; nu certifică toate acțiunile, stările, integrarea reală pe roluri sau paritatea vizuală.",
+  "routes": {
+    "reactPages": 92,
+    "mapped": 92,
+    "missing": [],
+    "catalog": [
+      {
+        "web": "/",
+        "mobile": "/",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/about",
+        "mobile": "/about",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin",
+        "mobile": "/admin",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/create",
+        "mobile": "/admin/create",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/leadership",
+        "mobile": "/admin/leadership",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/opportunities",
+        "mobile": "/admin/opportunities",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/platform",
+        "mobile": "/admin/platform",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/profile",
+        "mobile": "/admin/profile",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/publish",
+        "mobile": "/admin/publish",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/reports",
+        "mobile": "/admin/reports",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/rewards",
+        "mobile": "/admin/rewards",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/universities",
+        "mobile": "/admin/universities",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/users",
+        "mobile": "/admin/users",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/users/[id]",
+        "mobile": "/admin/users/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/admin/users/[id]/profile",
+        "mobile": "/admin/users/[id]/profile",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app",
+        "mobile": "/app",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/applications",
+        "mobile": "/app/applications",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/checkin",
+        "mobile": "/app/checkin",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/contracte",
+        "mobile": "/app/contracte",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/credits",
+        "mobile": "/app/credits",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/credits/cum",
+        "mobile": "/app/credits/cum",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/cv",
+        "mobile": "/app/cv",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/cv/preview",
+        "mobile": "/app/cv/preview",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/discovery",
+        "mobile": "/app/discovery",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/invite",
+        "mobile": "/app/invite",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/notifications",
+        "mobile": "/app/notifications",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/opportunities",
+        "mobile": "/app/opportunities",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/opportunities/[id]",
+        "mobile": "/app/opportunities/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/organizations",
+        "mobile": "/app/organizations",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/organizations/[id]",
+        "mobile": "/app/organizations/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/parcurs",
+        "mobile": "/app/parcurs",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/partners/[id]",
+        "mobile": "/app/partners/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/profile",
+        "mobile": "/app/profile",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/rewards",
+        "mobile": "/app/rewards",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/sedinte",
+        "mobile": "/app/sedinte",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/app/validate/[oppId]/[code]",
+        "mobile": "/app/validate/[oppId]/[code]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/certificat-voluntariat/[uuid]",
+        "mobile": "/certificat-voluntariat/[uuid]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/change-password",
+        "mobile": "/change-password",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/contact",
+        "mobile": "/contact",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/cookies",
+        "mobile": "/cookies",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/cv/[slug]",
+        "mobile": "/cv/[slug]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/evenimente",
+        "mobile": "/evenimente",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/evenimente/[oras]",
+        "mobile": "/evenimente/[oras]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/faculty",
+        "mobile": "/faculty",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/faculty/[ref]",
+        "mobile": "/faculty-public/:ref",
+        "mapped": true,
+        "kind": "canonical link alias"
+      },
+      {
+        "web": "/faculty/badges",
+        "mobile": "/faculty/badges",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/faculty/leaderboard",
+        "mobile": "/faculty/leaderboard",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/faculty/notifications",
+        "mobile": "/faculty/notifications",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/faculty/organizations",
+        "mobile": "/faculty/organizations",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/faculty/posts",
+        "mobile": "/faculty/posts",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/faculty/posts/[id]",
+        "mobile": "/faculty/posts/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/faculty/posts/[id]/confirmare",
+        "mobile": "/faculty/posts/[id]/confirmare",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/faculty/profile",
+        "mobile": "/faculty/profile",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/forgot-password",
+        "mobile": "/forgot-password",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/gdpr",
+        "mobile": "/gdpr",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/login",
+        "mobile": "/login",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/oportunitati/[id]",
+        "mobile": "/oportunitati/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organizatii/[id]",
+        "mobile": "/organizatii/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization",
+        "mobile": "/organization",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/applications",
+        "mobile": "/organization/applications",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/explore",
+        "mobile": "/organization/explore",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/explore/[id]",
+        "mobile": "/organization/explore/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/notifications",
+        "mobile": "/organization/notifications",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/opportunities",
+        "mobile": "/organization/opportunities",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/opportunities/[id]",
+        "mobile": "/organization/opportunities/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/opportunities/[id]/confirmare",
+        "mobile": "/organization/opportunities/[id]/confirmare",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/opportunities/[id]/participants",
+        "mobile": "/organization/opportunities/[id]/participants",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/profile",
+        "mobile": "/organization/profile",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/profile/edit",
+        "mobile": "/organization/profile/edit",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/raport",
+        "mobile": "/organization/raport",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/registru-voluntari",
+        "mobile": "/organization/registru-voluntari",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/sezon",
+        "mobile": "/organization/sezon",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/students",
+        "mobile": "/organization/students",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/organization/students/[id]",
+        "mobile": "/organization/students/[id]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/partener",
+        "mobile": "/partener",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/parteneri",
+        "mobile": "/parteneri",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/register",
+        "mobile": "/register",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/register/cont",
+        "mobile": "/register/cont",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/register/verify",
+        "mobile": "/register/verify",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/settings",
+        "mobile": "/settings",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/settings/change-password",
+        "mobile": "/settings/change-password",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/settings/cookies",
+        "mobile": "/settings/cookies",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/settings/export",
+        "mobile": "/settings/export",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/settings/sessions",
+        "mobile": "/settings/sessions",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/settings/terms",
+        "mobile": "/settings/terms",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/studies",
+        "mobile": "/studies",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/termeni",
+        "mobile": "/termeni",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/universitati",
+        "mobile": "/universitati",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/universitati/[domain]",
+        "mobile": "/universitati/[domain]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/verify/[uuid]",
+        "mobile": "/verify/[uuid]",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/voluntariat",
+        "mobile": "/voluntariat",
+        "mapped": true,
+        "kind": "direct"
+      },
+      {
+        "web": "/voluntariat/[oras]",
+        "mobile": "/voluntariat/[oras]",
+        "mapped": true,
+        "kind": "direct"
+      }
+    ]
+  },
+  "navigation": {
+    "visits": 109,
+    "groups": [
+      {
+        "role": "admin",
+        "visits": 19
+      },
+      {
+        "role": "faculty",
+        "visits": 15
+      },
+      {
+        "role": "organization",
+        "visits": 22
+      },
+      {
+        "role": "public",
+        "visits": 26
+      },
+      {
+        "role": "student",
+        "visits": 27
+      }
+    ],
+    "placeholders": 0,
+    "scriptErrors": 0,
+    "unexpectedDestinations": [],
+    "loadErrors": [
+      {
+        "role": "faculty",
+        "declared": "/faculty/profile",
+        "opened": "/faculty/profile",
+        "resolved": "/faculty/profile",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [
+          "Nu am putut încărca profilul facultății."
+        ],
+        "firstTexts": [
+          "CVISOR",
+          "Nu am putut încărca profilul facultății.",
+          "Reîncearcă",
+          "Acasă",
+          "Evenimente",
+          "Studenți",
+          "Facultatea"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      }
+    ],
+    "fixtureNote": "Fixture-ul general nu furnizează /api/faculty/profile; profilul facultății este verificat separat în profiles.spec.mjs cu răspuns explicit. Mesajele de date observate nu demonstrează un defect al API-ului real.",
+    "rows": [
+      {
+        "role": "admin",
+        "declared": "/admin",
+        "opened": "/admin",
+        "resolved": "/admin",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Acasă",
+          "Utilizatori",
+          "Creează",
+          "Rapoarte",
+          "Platformă"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/create",
+        "opened": "/admin/create",
+        "resolved": "/admin/create",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Creează",
+          "Ce publici din partea CVISOR sau ce cont deschizi",
+          "Publică din partea CVISOR",
+          "Autodezvoltare",
+          "Workshop, conferință sau program",
+          "Petrecere",
+          "Cu înscriere sau bilete",
+          "Recrutare",
+          "Voluntari pentru echipa CVISOR"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/leadership",
+        "opened": "/admin/leadership",
+        "resolved": "/admin/leadership",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Sezoane",
+          "Sezon",
+          "Niciun sezon în desfășurare. Clasamentul pornește când începe un sezon.",
+          "Sezon nou",
+          "Top studenți",
+          "Top organizații",
+          "Clasamentul apare după primele activități confirmate în sezon.",
+          "La încheiere, primii 3 studenți primesc insignele de sezon, iar primele 3 organizații ecusoanele de leadership. Câștigătorii rămân în istoric.",
+          "Istoric"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/opportunities",
+        "opened": "/admin/opportunities",
+        "resolved": "/admin/opportunities",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Oportunități",
+          "Tot ce s-a publicat pe CVISOR, de toți",
+          "–",
+          "Active",
+          "–",
+          "Expirate",
+          "–",
+          "Arhivate",
+          "–"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/platform",
+        "opened": "/admin/platform",
+        "resolved": "/admin/platform",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Platformă",
+          "Oportunități",
+          "Tot ce s-a publicat, cu statistici și participanți",
+          "Sezoane și clasamente",
+          "Sezonul curent, istoric, campioni",
+          "Recompense și parteneri",
+          "Reduceri, linkuri de scanare, statistici",
+          "Universități",
+          "Domenii de email și facultăți"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/profile",
+        "opened": "/admin/profile",
+        "resolved": "/admin/profile",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Profilul oficial",
+          "Contul public CVISOR",
+          "CV",
+          "CVISOR",
+          "Cont oficial",
+          "Identitate",
+          "Despre și istorie",
+          "Imagini și video",
+          "Departamente și roluri"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/publish",
+        "opened": "/admin/publish",
+        "resolved": "/admin/publish",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Publică din partea CVISOR",
+          "1 · Ce publici",
+          "Apare cu numele CVISOR și bifa de cont oficial.",
+          "Autodezvoltare",
+          "Înscriere, prezență prin QR, intră în CV.",
+          "Recrutare voluntari",
+          "Pentru echipa CVISOR, pe departamente.",
+          "Petrecere",
+          "Cu înscriere sau link de bilete."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/reports",
+        "opened": "/admin/reports",
+        "resolved": "/admin/reports",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Rapoarte",
+          "Deschise · 0",
+          "Rezolvate",
+          "Niciun raport deschis. Totul e în regulă.",
+          "Acasă",
+          "Utilizatori",
+          "Creează",
+          "Rapoarte",
+          "Platformă"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/rewards",
+        "opened": "/admin/rewards",
+        "resolved": "/admin/rewards",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Recompense",
+          "Adaugă",
+          "Recompense",
+          "Parteneri",
+          "Statistici",
+          "Adaugă întâi un partener, apoi prima recompensă.",
+          "Partener nou",
+          "Acasă",
+          "Utilizatori"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/universities",
+        "opened": "/admin/universities",
+        "resolved": "/admin/universities",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Universități",
+          "Adaugă",
+          "Domeniul de email decide cine se poate verifica drept student, de exemplu nume@student.uaic.ro. O universitate inactivă nu mai acceptă verificări noi; cele făcute rămân.",
+          "Nicio universitate încă.",
+          "Acasă",
+          "Utilizatori",
+          "Creează",
+          "Rapoarte",
+          "Platformă"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/users",
+        "opened": "/admin/users",
+        "resolved": "/admin/users",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Utilizatori",
+          "Nume sau email",
+          "Toți",
+          "Studenți",
+          "Organizații",
+          "Facultăți",
+          "Admini",
+          "De verificat",
+          "?"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/users/:id",
+        "opened": "/admin/users/1",
+        "resolved": "/admin/users/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Utilizator",
+          "?",
+          "· cont creat",
+          "Student",
+          "Profilul complet",
+          "Cum îl văd ceilalți",
+          "La un student",
+          "Student verificat",
+          "Pentru cine nu are email instituțional"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/admin/users/:id/profile",
+        "opened": "/admin/users/1/profile",
+        "resolved": "/admin/users/1/profile",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Profil",
+          "Profilul nu a fost completat încă.",
+          "Acasă",
+          "Utilizatori",
+          "Creează",
+          "Rapoarte",
+          "Platformă"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/settings",
+        "opened": "/settings",
+        "resolved": "/settings",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Setări",
+          "CONT",
+          "Email",
+          "admin@example.test",
+          "Schimbă parola",
+          "Sesiuni active",
+          "0 dispozitive",
+          "NOTIFICĂRI",
+          "Notificări push"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/settings/change-password",
+        "opened": "/settings/change-password",
+        "resolved": "/settings/change-password",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Schimbă parola",
+          "Pentru securitate, vei fi deconectat după schimbarea parolei.",
+          "Dacă nu mai știi parola curentă, folosește fluxul de resetare.",
+          "Ai uitat parola?",
+          "Parola curentă",
+          "*",
+          "Parola nouă",
+          "*",
+          "Parola trebuie să aibă minim 8 caractere și să conțină cel puțin o literă, o cifră și un simbol (ex: . _ ! @ #)."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/settings/cookies",
+        "opened": "/settings/cookies",
+        "resolved": "/settings/cookies",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Preferințe cookies",
+          "Folosim cookie-uri strict necesare pentru autentificare și securitate. Cu acordul tău, folosim și statistici anonime de utilizare și înregistrări ale sesiunii pentru depanarea erorilor.",
+          "Strict necesare",
+          "Autentificare, securitate și funcționare de bază a aplicației.",
+          "MEREU ACTIVE",
+          "Statistici și depanare",
+          "Statistici anonime de utilizare (Umami, găzduit de noi) și înregistrarea sesiunii pentru depanarea erorilor (Sentry, cu textul și câmpurile mascate).",
+          "Salvează preferințele",
+          "Acceptă tot"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/settings/export",
+        "opened": "/settings/export",
+        "resolved": "/settings/export",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Descarcă datele tale",
+          "Raportul contului și activității tale.",
+          "Descarcă datele tale",
+          "Exportă toate datele contului tău: profil, CV, aplicații, voluntariat, credite și sesiuni. PDF-ul e pentru citit, JSON-ul conține fiecare câmp.",
+          "Descarcă PDF",
+          "Descarcă JSON",
+          "Acasă",
+          "Utilizatori",
+          "Creează"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/settings/sessions",
+        "opened": "/settings/sessions",
+        "resolved": "/settings/sessions",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Sesiuni active",
+          "Verifică toate dispozitivele conectate și elimină sesiunile în care nu mai ai încredere.",
+          "Sesiuni Active",
+          "Gestionează sesiunile și dispozitivele tale active. Poți revoca orice sesiune pentru a te deconecta pe acel dispozitiv.",
+          "Nicio sesiune activă",
+          "Sfaturi de securitate",
+          "•",
+          "Revizuiește sesiunile active regulat și revocă dispozitivele necunoscute.",
+          "•"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "admin",
+        "declared": "/settings/terms",
+        "opened": "/settings/terms",
+        "resolved": "/settings/terms",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Termeni și Condiții",
+          "Acești Termeni și Condiții (\"Termeni\") reglementează accesul și utilizarea platformei digitale CVISOR. Ultima actualizare: Ianuarie 2026.",
+          "1. Acceptarea termenilor",
+          "Prin accesarea și utilizarea platformei CVISOR, confirmi că ai citit, înțeles și ești de acord cu acești Termeni și Condiții. Dacă nu ești de acord, te rugăm să nu utilizezi platforma. Utilizarea continuă după modificarea termenilor constituie acceptul tacit al noilor condiții.",
+          "2. Descrierea serviciului",
+          "CVISOR este o platformă digitală care facilitează accesul studenților la oportunități de voluntariat, evenimente, internship-uri și activități de dezvoltare personală organizate de asociații studențești și companii partenere. Platforma acționează exclusiv ca intermediar.",
+          "3. Eligibilitate și cont de utilizator",
+          "Pentru a utiliza CVISOR, trebuie să ai cel puțin 16 ani și să fii student activ sau absolvent recent. Fiecare persoană poate deține un singur cont. Ești responsabil pentru menținerea confidențialității datelor de autentificare. CVISOR nu răspunde pentru acțiunile efectuate cu contul tău fără acordul tău dacă nu ne notifici imediat.",
+          "3B. Conturi de Organizație"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/faculty",
+        "opened": "/faculty",
+        "resolved": "/faculty",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Luni, 16 noiembrie",
+          "Cont oficial de facultate",
+          "0",
+          "studenți verificați",
+          "0",
+          "activi în 30 de zile",
+          "0",
+          "nivel 3+ (dedicați)",
+          "0"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/faculty/badges",
+        "opened": "/faculty/badges",
+        "resolved": "/faculty/badges",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Acordă o insignă",
+          "Email instituțional student *",
+          "Ex: ion.popescu@student.uaic.ro",
+          "Adresa pe care studentul și-a verificat-o pe CVISOR („Verifică dacă ești student”).",
+          "Selectează o insignă din lista de mai sus",
+          "Acordă o insignă",
+          "Insigna apare pe profilul și CV-ul studentului, cu mențiunea „acordat de decanat”. Fiecare insignă se dă o singură dată; premiile la concursuri se pot da de mai multe ori. Insignele de sistem nu se acordă manual.",
+          "INSIGNE ACORDATE",
+          "Poți retrage o insignă acordată greșit. Creditele se regularizează, iar insigna dispare din profil și CV."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/faculty/leaderboard",
+        "opened": "/faculty/leaderboard",
+        "resolved": "/faculty/leaderboard",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Clasament",
+          "Studenții noștri",
+          "Între facultăți",
+          "Doar studenții verificați cu emailul facultății, după punctele din sezonul curent. Numele respectă alegerea fiecăruia de a apărea public.",
+          "Niciun student înscris cu domeniu verificat momentan.",
+          "← Anterior",
+          "Pagina 1 din 1",
+          "Următor →",
+          "Acasă"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/faculty/notifications",
+        "opened": "/faculty/notifications",
+        "resolved": "/faculty/notifications",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Notificări",
+          "Nicio notificare momentan"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/faculty/organizations",
+        "opened": "/faculty/organizations",
+        "resolved": "/faculty/organizations",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Organizații",
+          "CER RECUNOAȘTEREA",
+          "Nicio cerere nouă.",
+          "PARTENERI OFICIALI",
+          "Adaugă",
+          "Nu ai adăugat încă parteneri oficiali.",
+          "Recunoașterea apare pe profilul asociației („Recunoscută de facultate”) și pe activitățile confirmate de ea în CV-urile studenților."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/faculty/posts",
+        "opened": "/faculty/posts",
+        "resolved": "/faculty/posts",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Evenimente și anunțuri",
+          "Postează",
+          "Active · 0",
+          "Arhivate",
+          "Nu ai postat încă niciun eveniment sau anunț.",
+          "Evenimentele de autodezvoltare au înscriere și validare de prezență și ajung în CV-ul studenților.",
+          "Acasă",
+          "Evenimente",
+          "Studenți"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/faculty/posts/:id",
+        "opened": "/faculty/posts/1",
+        "resolved": "/faculty/posts/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Eveniment",
+          "Editează",
+          "0",
+          "înscriși noi",
+          "0",
+          "acceptați",
+          "0",
+          "prezenți",
+          "Prezența, participanții și confirmarea de după eveniment funcționează la fel ca la organizații."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/faculty/posts/:id/confirmare",
+        "opened": "/faculty/posts/1/confirmare",
+        "resolved": "/faculty/posts/1/confirmare",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Cine a venit",
+          "Bifați participanții acceptați care au fost acolo, dar n-au fost scanați. Cei scanați sunt deja în CV.",
+          "Niciun participant acceptat încă."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/faculty/profile",
+        "opened": "/faculty/profile",
+        "resolved": "/faculty/profile",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [
+          "Nu am putut încărca profilul facultății."
+        ],
+        "firstTexts": [
+          "CVISOR",
+          "Nu am putut încărca profilul facultății.",
+          "Reîncearcă",
+          "Acasă",
+          "Evenimente",
+          "Studenți",
+          "Facultatea"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/settings",
+        "opened": "/settings",
+        "resolved": "/settings",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Setări",
+          "CONT",
+          "Email",
+          "faculty_official@example.test",
+          "Schimbă parola",
+          "Sesiuni active",
+          "0 dispozitive",
+          "NOTIFICĂRI",
+          "Notificări push"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/settings/change-password",
+        "opened": "/settings/change-password",
+        "resolved": "/settings/change-password",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Schimbă parola",
+          "Pentru securitate, vei fi deconectat după schimbarea parolei.",
+          "Dacă nu mai știi parola curentă, folosește fluxul de resetare.",
+          "Ai uitat parola?",
+          "Parola curentă",
+          "*",
+          "Parola nouă",
+          "*",
+          "Parola trebuie să aibă minim 8 caractere și să conțină cel puțin o literă, o cifră și un simbol (ex: . _ ! @ #)."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/settings/cookies",
+        "opened": "/settings/cookies",
+        "resolved": "/settings/cookies",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Preferințe cookies",
+          "Folosim cookie-uri strict necesare pentru autentificare și securitate. Cu acordul tău, folosim și statistici anonime de utilizare și înregistrări ale sesiunii pentru depanarea erorilor.",
+          "Strict necesare",
+          "Autentificare, securitate și funcționare de bază a aplicației.",
+          "MEREU ACTIVE",
+          "Statistici și depanare",
+          "Statistici anonime de utilizare (Umami, găzduit de noi) și înregistrarea sesiunii pentru depanarea erorilor (Sentry, cu textul și câmpurile mascate).",
+          "Salvează preferințele",
+          "Acceptă tot"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/settings/export",
+        "opened": "/settings/export",
+        "resolved": "/settings/export",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Descarcă datele tale",
+          "Raportul contului și activității tale.",
+          "Descarcă datele tale",
+          "Exportă toate datele contului tău: profil, CV, aplicații, voluntariat, credite și sesiuni. PDF-ul e pentru citit, JSON-ul conține fiecare câmp.",
+          "Descarcă PDF",
+          "Descarcă JSON"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/settings/sessions",
+        "opened": "/settings/sessions",
+        "resolved": "/settings/sessions",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Sesiuni active",
+          "Verifică toate dispozitivele conectate și elimină sesiunile în care nu mai ai încredere.",
+          "Sesiuni Active",
+          "Gestionează sesiunile și dispozitivele tale active. Poți revoca orice sesiune pentru a te deconecta pe acel dispozitiv.",
+          "Nicio sesiune activă",
+          "Sfaturi de securitate",
+          "•",
+          "Revizuiește sesiunile active regulat și revocă dispozitivele necunoscute.",
+          "•"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "faculty",
+        "declared": "/settings/terms",
+        "opened": "/settings/terms",
+        "resolved": "/settings/terms",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Termeni și Condiții",
+          "Acești Termeni și Condiții (\"Termeni\") reglementează accesul și utilizarea platformei digitale CVISOR. Ultima actualizare: Ianuarie 2026.",
+          "1. Acceptarea termenilor",
+          "Prin accesarea și utilizarea platformei CVISOR, confirmi că ai citit, înțeles și ești de acord cu acești Termeni și Condiții. Dacă nu ești de acord, te rugăm să nu utilizezi platforma. Utilizarea continuă după modificarea termenilor constituie acceptul tacit al noilor condiții.",
+          "2. Descrierea serviciului",
+          "CVISOR este o platformă digitală care facilitează accesul studenților la oportunități de voluntariat, evenimente, internship-uri și activități de dezvoltare personală organizate de asociații studențești și companii partenere. Platforma acționează exclusiv ca intermediar.",
+          "3. Eligibilitate și cont de utilizator",
+          "Pentru a utiliza CVISOR, trebuie să ai cel puțin 16 ani și să fii student activ sau absolvent recent. Fiecare persoană poate deține un singur cont. Ești responsabil pentru menținerea confidențialității datelor de autentificare. CVISOR nu răspunde pentru acțiunile efectuate cu contul tău fără acordul tău dacă nu ne notifici imediat.",
+          "3B. Conturi de Organizație"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization",
+        "opened": "/organization",
+        "resolved": "/organization",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Luni, 16 noiembrie",
+          "Audit Organization",
+          "Nivel 1",
+          "Ultimele 14 zile",
+          "evenimente",
+          "Toate",
+          "10",
+          "25",
+          "50"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/applications",
+        "opened": "/organization/applications",
+        "resolved": "/organization/opportunities",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Evenimente",
+          "Ale voastre",
+          "Explorează",
+          "Caută în evenimentele voastre",
+          "Arhivate",
+          "Încă n-ați publicat nimic. Primul eveniment vă aduce 5 puncte.",
+          "Acasă",
+          "Evenimente",
+          "Voluntari"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/explore",
+        "opened": "/organization/explore",
+        "resolved": "/organization/opportunities?view=explore",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Evenimente",
+          "Ale voastre",
+          "Explorează",
+          "Caută în ce publică ceilalți",
+          "Ce publică celelalte organizații, ca să nu vă suprapuneți și să vedeți ce merge.",
+          "Nimic la filtrele alese.",
+          "Acasă",
+          "Evenimente",
+          "Voluntari"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/explore/:id",
+        "opened": "/organization/explore/1",
+        "resolved": "/organization/explore/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Anunț",
+          "Publicat de",
+          "CVISOR",
+          "Eveniment al altei organizații. Îl vedeți cum îl văd studenții.",
+          "Locuri",
+          "Nelimitat",
+          "Deschis tuturor"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/notifications",
+        "opened": "/organization/notifications",
+        "resolved": "/organization/notifications",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Notificări",
+          "Nicio notificare momentan"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/opportunities",
+        "opened": "/organization/opportunities",
+        "resolved": "/organization/opportunities",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Evenimente",
+          "Ale voastre",
+          "Explorează",
+          "Caută în evenimentele voastre",
+          "Arhivate",
+          "Încă n-ați publicat nimic. Primul eveniment vă aduce 5 puncte.",
+          "Acasă",
+          "Evenimente",
+          "Voluntari"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/opportunities/:id",
+        "opened": "/organization/opportunities/1",
+        "resolved": "/organization/opportunities/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Autodezvoltare",
+          "Audit Workshop",
+          "Doar voi vedeți asta",
+          "Activ",
+          "0",
+          "aplicări",
+          "0",
+          "acceptați",
+          "QR prezență"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/opportunities/:id/confirmare",
+        "opened": "/organization/opportunities/1/confirmare",
+        "resolved": "/organization/opportunities/1/confirmare",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Cine a venit",
+          "Audit Workshop",
+          "Bifați participanții acceptați care au fost acolo, dar n-au fost scanați. Cei scanați sunt deja în CV.",
+          "Niciun participant acceptat încă."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/opportunities/:id/participants",
+        "opened": "/organization/opportunities/1/participants",
+        "resolved": "/organization/opportunities/1/participants",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Audit Workshop",
+          "Participanți · 0",
+          "Voluntari și PM · 0",
+          "Caută după nume sau email",
+          "Noi",
+          "0",
+          "Acceptați",
+          "0",
+          "Respinși"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/profile",
+        "opened": "/organization/profile",
+        "resolved": "/organization/profile",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "ORGANIZAȚIA",
+          "Audit Organization",
+          "Profil completat 75%",
+          "Prag atins",
+          "Lipsesc: Persoană de contact, Coperta, Video de prezentare, Întrebări frecvente",
+          "AO",
+          "Audit Organization",
+          "Organization headline",
+          "Nivel 1"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/profile/edit",
+        "opened": "/organization/profile/edit",
+        "resolved": "/organization/profile",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "ORGANIZAȚIA",
+          "Audit Organization",
+          "Profil completat 75%",
+          "Prag atins",
+          "Lipsesc: Persoană de contact, Coperta, Video de prezentare, Întrebări frecvente",
+          "AO",
+          "Audit Organization",
+          "Organization headline",
+          "Nivel 1"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/raport",
+        "opened": "/organization/raport",
+        "resolved": "/organization/raport",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Raport de activitate",
+          "Luna trecută",
+          "Trimestrul trecut",
+          "Anul trecut",
+          "Altă perioadă",
+          "De la",
+          "1 octombrie 2026",
+          "Până la",
+          "16 noiembrie 2026"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/registru-voluntari",
+        "opened": "/organization/registru-voluntari",
+        "resolved": "/organization/registru-voluntari",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Registru",
+          "Completează datele legale înainte să semnezi și să trimiți contracte.",
+          "Date legale",
+          "Contract nou",
+          "Mai mulți voluntari",
+          "Importă de pe hârtie",
+          "Registru PDF",
+          "Export CSV / Excel",
+          "Caută voluntar sau număr"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/sezon",
+        "opened": "/organization/sezon",
+        "resolved": "/organization/sezon",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Sezon",
+          "–",
+          "locul vostru",
+          "Nivel 1",
+          "50 credite până la nivelul 2",
+          "0",
+          "credite",
+          "Clasamentul organizațiilor",
+          "Clasamentul apare după primul calcul zilnic."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/students",
+        "opened": "/organization/students",
+        "resolved": "/organization/students",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Echipa",
+          "0 activi",
+          "Adaugă",
+          "0",
+          "Activi",
+          "0",
+          "Cereri",
+          "0",
+          "Invitați"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/organization/students/:id",
+        "opened": "/organization/students/1",
+        "resolved": "/organization/students/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "CV-ul studentului",
+          "Studentul nu și-a făcut CV-ul public.",
+          "Avatar",
+          "Prezentare"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/settings",
+        "opened": "/settings",
+        "resolved": "/settings",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Setări",
+          "CONT",
+          "Email",
+          "organization@example.test",
+          "Schimbă parola",
+          "Sesiuni active",
+          "0 dispozitive",
+          "NOTIFICĂRI",
+          "Notificări push"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/settings/change-password",
+        "opened": "/settings/change-password",
+        "resolved": "/settings/change-password",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Schimbă parola",
+          "Pentru securitate, vei fi deconectat după schimbarea parolei.",
+          "Dacă nu mai știi parola curentă, folosește fluxul de resetare.",
+          "Ai uitat parola?",
+          "Parola curentă",
+          "*",
+          "Parola nouă",
+          "*",
+          "Parola trebuie să aibă minim 8 caractere și să conțină cel puțin o literă, o cifră și un simbol (ex: . _ ! @ #)."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/settings/cookies",
+        "opened": "/settings/cookies",
+        "resolved": "/settings/cookies",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Preferințe cookies",
+          "Folosim cookie-uri strict necesare pentru autentificare și securitate. Cu acordul tău, folosim și statistici anonime de utilizare și înregistrări ale sesiunii pentru depanarea erorilor.",
+          "Strict necesare",
+          "Autentificare, securitate și funcționare de bază a aplicației.",
+          "MEREU ACTIVE",
+          "Statistici și depanare",
+          "Statistici anonime de utilizare (Umami, găzduit de noi) și înregistrarea sesiunii pentru depanarea erorilor (Sentry, cu textul și câmpurile mascate).",
+          "Salvează preferințele",
+          "Acceptă tot"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/settings/export",
+        "opened": "/settings/export",
+        "resolved": "/settings/export",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Descarcă datele tale",
+          "Raportul contului și activității tale.",
+          "Descarcă datele tale",
+          "Exportă toate datele contului tău: profil, CV, aplicații, voluntariat, credite și sesiuni. PDF-ul e pentru citit, JSON-ul conține fiecare câmp.",
+          "Descarcă PDF",
+          "Descarcă JSON"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/settings/sessions",
+        "opened": "/settings/sessions",
+        "resolved": "/settings/sessions",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Sesiuni active",
+          "Verifică toate dispozitivele conectate și elimină sesiunile în care nu mai ai încredere.",
+          "Sesiuni Active",
+          "Gestionează sesiunile și dispozitivele tale active. Poți revoca orice sesiune pentru a te deconecta pe acel dispozitiv.",
+          "Nicio sesiune activă",
+          "Sfaturi de securitate",
+          "•",
+          "Revizuiește sesiunile active regulat și revocă dispozitivele necunoscute.",
+          "•"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "organization",
+        "declared": "/settings/terms",
+        "opened": "/settings/terms",
+        "resolved": "/settings/terms",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Termeni și Condiții",
+          "Acești Termeni și Condiții (\"Termeni\") reglementează accesul și utilizarea platformei digitale CVISOR. Ultima actualizare: Ianuarie 2026.",
+          "1. Acceptarea termenilor",
+          "Prin accesarea și utilizarea platformei CVISOR, confirmi că ai citit, înțeles și ești de acord cu acești Termeni și Condiții. Dacă nu ești de acord, te rugăm să nu utilizezi platforma. Utilizarea continuă după modificarea termenilor constituie acceptul tacit al noilor condiții.",
+          "2. Descrierea serviciului",
+          "CVISOR este o platformă digitală care facilitează accesul studenților la oportunități de voluntariat, evenimente, internship-uri și activități de dezvoltare personală organizate de asociații studențești și companii partenere. Platforma acționează exclusiv ca intermediar.",
+          "3. Eligibilitate și cont de utilizator",
+          "Pentru a utiliza CVISOR, trebuie să ai cel puțin 16 ani și să fii student activ sau absolvent recent. Fiecare persoană poate deține un singur cont. Ești responsabil pentru menținerea confidențialității datelor de autentificare. CVISOR nu răspunde pentru acțiunile efectuate cu contul tău fără acordul tău dacă nu ne notifici imediat.",
+          "3B. Conturi de Organizație"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/",
+        "opened": "/",
+        "resolved": "",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Dovada ta.",
+          "Tot ce se întâmplă în orașul tău, într-un singur loc. Tu participi, organizația confirmă, iar activitatea intră singură în CV-ul tău.",
+          "Vezi evenimente",
+          "Creează cont",
+          "↓ Cadru 01",
+          "Tu ești personajul principal. Noi suntem martorul.",
+          "Ce se întâmplă în orașul tău",
+          "Descoperă ce se întâmplă în următoarele zile: petreceri, workshop-uri, recrutări și anunțuri. Vezi tot fără cont.",
+          "Conferință · Exemplu",
+          "Student Tech Talks"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/about",
+        "opened": "/about",
+        "resolved": "/about",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "PLATFORMA STUDENȚILOR",
+          "Facultatea, cadru cu cadru.",
+          "Tu ești personajul principal. Noi suntem martorul: păstrăm fiecare eveniment la care ai fost, confirmat de organizația care l-a făcut.",
+          "Creează cont",
+          "Studenți",
+          "Organizații",
+          "Facultăți",
+          "POVESTEA NOASTRĂ",
+          "Construit din dorința de schimbare.",
+          "Am observat o comunitate de studenți dornică de activitate, dar fără o platformă centralizată unde toate oportunitățile din oraș să fie ușor de găsit."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/certificat-voluntariat/:uuid",
+        "opened": "/certificat-voluntariat/valid",
+        "resolved": "/certificat-voluntariat/valid",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "",
+          "Certificat de voluntariat valid",
+          "Certificatul a fost emis prin CVISOR de organizația de mai jos, în temeiul Legii nr. 78/2014.",
+          "Voluntar",
+          "Organizație-gazdă",
+          "—",
+          "CUI",
+          "—",
+          "Certificat",
+          "nr. null din"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/contact",
+        "opened": "/contact",
+        "resolved": "/contact",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Contact",
+          "Scrie-ne pentru întrebări despre platformă, conturi de organizație sau parteneriate.",
+          "LINIE DIRECTĂ",
+          "contact@cvisor.ro",
+          "Instagram · @cvisor_official",
+          "TikTok · @cvisor_official",
+          "LinkedIn · @cvisor_official",
+          "Trimite un mesaj",
+          "Nume",
+          "0/100"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/cookies",
+        "opened": "/cookies",
+        "resolved": "/cookies",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Politica de Cookies",
+          "Ultima actualizare: Octombrie 2026",
+          "Ce sunt cookie-urile?",
+          "Cookie-urile sunt fișiere mici de text pe care un site le salvează în browserul tău. Folosim și tehnologii asemănătoare, precum stocarea locală a browserului (localStorage și sessionStorage). În această politică le numim pe toate „cookie-uri”.",
+          "Cookie-uri strict necesare (mereu active)",
+          "Fără ele platforma nu poate funcționa, așa că nu cer acordul tău (art. 4 alin. (5) din Legea nr. 506/2004): • token: sesiunea ta de autentificare. HttpOnly, expiră după 2 ore. • refresh_token: te menține conectat fără să reintroduci parola. HttpOnly, expiră după cel mult 30 de zile sau la deconectare. • device_id: recunoaște dispozitivul, pentru securitatea sesiunilor. HttpOnly, 1 an. • guestId: identificator anonim pentru vizitatorii neautentificați, folosit la limitarea abuzurilor. HttpOnly, 30 de zile. • cookie_preferences și cookie_consent: rețin alegerea ta privind cookie-urile, ca să nu te întrebăm la fiecare vizită. 90 de zile. • Stocare locală pentru preferințele de interfață (de exemplu limba) și funcționarea aplicației instalate (PWA).",
+          "Statistici și depanare (doar cu acordul tău)",
+          "Se activează doar dacă alegi „Acceptă” sau bifezi „Statistici și depanare”: • Umami: statistici anonime de utilizare (pagini vizitate, tipul dispozitivului, de unde vin vizitele). Este găzduit de noi, nu setează cookie-uri și nu trimite date către terți. • Sentry Session Replay: înregistrează cum arată pagina când apare o eroare, ca să o putem repara. Textul și câmpurile completate sunt mascate, iar imaginile și videoclipurile sunt blocate. Folosește sessionStorage, care se șterge la închiderea tab-ului. Rapoartele simple de erori (fără înregistrarea sesiunii și fără date de identificare) sunt trimise către Sentry și fără acord, în baza interesului nostru legitim de a menține platforma funcțională.",
+          "Nu folosim cookie-uri de marketing",
+          "Nu folosim cookie-uri de publicitate, de urmărire între site-uri sau de rețele sociale."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/cv/:slug",
+        "opened": "/cv/audit-cv",
+        "resolved": "/cv/audit-cv",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "AUDIT STUDENT",
+          "Student headline",
+          "Iași",
+          "student@example.test",
+          "|",
+          "ID: 0A1B2C3D",
+          "instagram: instagram.com/audit",
+          "PROFIL PROFESIONAL",
+          "Student biography",
+          "EDUCAȚIE"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/evenimente",
+        "opened": "/evenimente",
+        "resolved": "/evenimente",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Toate evenimentele",
+          "Petreceri, workshop-uri, recrutări și anunțuri din toate orașele, de la asociații, ONG-uri, facultăți și instituții. Le vezi pe toate fără cont.",
+          "Caută evenimente",
+          "",
+          "Toate orașele",
+          "Selectează orașul",
+          "",
+          "Toate",
+          "Anunțuri",
+          "Autodezvoltare"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/evenimente/:oras",
+        "opened": "/evenimente/iasi",
+        "resolved": "/evenimente/iasi",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Toate evenimentele",
+          "Petreceri, workshop-uri, recrutări și anunțuri din toate orașele, de la asociații, ONG-uri, facultăți și instituții. Le vezi pe toate fără cont.",
+          "Caută evenimente",
+          "",
+          "Toate orașele",
+          "Selectează orașul",
+          "",
+          "Toate",
+          "Anunțuri",
+          "Autodezvoltare"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/faculty-public/:ref",
+        "opened": "/faculty-public/test-faculty",
+        "resolved": "/faculty-public/test-faculty",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Facultatea",
+          "?",
+          "ANUNȚURI RECENTE",
+          "Niciun anunț sau eveniment deschis acum.",
+          "HALL OF FAME",
+          "Hall of Fame-ul apare după primele activități confirmate ale studenților.",
+          "PARTENERI OFICIALI",
+          "Niciun partener sau asociație recunoscută încă.",
+          "CV",
+          "ISOR"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/gdpr",
+        "opened": "/gdpr",
+        "resolved": "/gdpr",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Politica de Confidențialitate (GDPR)",
+          "Această politică explică modul în care CVISOR prelucrează datele cu caracter personal, conform Regulamentului (UE) 2016/679 („GDPR”) și Legii nr. 190/2018. Se aplică studenților, organizațiilor, reprezentanților facultăților și vizitatorilor site-ului cvisor.ro.",
+          "1. Cine este operatorul datelor",
+          "CVISOR este un proiect aflat în dezvoltare, fără personalitate juridică, operat de echipa sa fondatoare, formată din persoane fizice din România. Echipa fondatoare este operatorul datelor tale personale în sensul GDPR. Contact: contact@cvisor.ro. Nu am desemnat un responsabil cu protecția datelor (DPO), deoarece nu suntem obligați prin lege. Când proiectul va fi preluat de o societate comercială, vom actualiza această secțiune și te vom anunța.",
+          "2. Ce date colectăm",
+          "• Date de cont: nume, adresă de email, parolă (stocată doar criptat, prin hash), tipul contului (student, organizație, facultate). • Profil de student: universitate, facultate, specializare, fotografie, descriere, oraș, limbi străine, educație, experiență, competențe și CV-ul, dacă îl creezi sau îl încarci. • Activitate pe platformă: oportunitățile la care aplici, statusul aplicărilor, participările confirmate prin check-in, puncte, insigne, seria de zile active, poziția în clasament și organizațiile pe care le urmărești. • Profil de organizație: denumire, descriere, logo, copertă, video, oraș, rețele sociale, persoane de contact (nume, email, telefon), întrebări frecvente și echipa de conducere preluată din lista de voluntari. • Date tehnice: adresa IP (folosită pentru securitate și limitarea abuzurilor), un identificator de dispozitiv și de vizitator, rapoarte de erori și, doar cu acordul tău, statistici de utilizare și înregistrări ale sesiunii. • Notificări push: abonamentul browserului tău, doar dacă le activezi. • Mesajele trimise prin formularul de contact: numele, emailul și conținutul mesajului, ca să îți putem răspunde. Nu colectăm date sensibile (origine etnică, religie, sănătate, opinii politice etc.). Te rugăm să nu le incluzi nici în CV sau în descriere.",
+          "3. De ce folosim datele și pe ce temei",
+          "• Crearea și administrarea contului, aplicarea la oportunități, check-in la evenimente, emailurile despre cont și aplicări: executarea contractului (art. 6 alin. (1) lit. b) GDPR), adică Termenii și Condițiile pe care i-ai acceptat. • Puncte, insigne și clasamentul de sezon: interesul nostru legitim de a motiva implicarea studenților (art. 6 alin. (1) lit. f). • Securitate, prevenirea fraudei și a abuzurilor, rapoarte de erori fără date de identificare: interes legitim. • Statistici de utilizare (Umami) și înregistrarea sesiunii pentru depanare (Sentry Replay): consimțământul tău (art. 6 alin. (1) lit. a), dat prin bannerul de cookie-uri. Îl poți retrage oricând, cu efect imediat. • Notificări push: consimțământul tău, dat prin permisiunea browserului. • Respectarea obligațiilor legale și răspunsul la cererile autorităților: obligație legală (art. 6 alin. (1) lit. c). Nu folosim datele tale pentru publicitate și nu le vindem.",
+          "4. Cine vede datele tale",
+          "• Organizațiile la care aplici primesc profilul și, dacă îl atașezi, CV-ul tău, ca să îți poată evalua aplicarea. Din acel moment, ele folosesc datele ca operatori separați, pe propria răspundere. • Facultatea ta (reprezentanții ei pe CVISOR) vede statistici agregate și clasamentul studenților săi, în care apari ca prenume și inițială (de exemplu „Andrei P.”), sau cu numele complet dacă ai bifat opțiunea „Hall of Fame” din profil. • Ceilalți utilizatori autentificați văd profilul tău public și numele tău în clasamentul de sezon, dacă ai activitate în sezon. Clasamentul nu este vizibil vizitatorilor neautentificați. • Oricine pe internet poate vedea profilurile organizațiilor, oportunitățile publice, CV-ul tău (numai dacă alegi tu să-l faci public) și, pe pagina publică a facultății, top 5 studenți: ca prenume și inițială, fără poză, sau cu numele complet, poza și link spre profil dacă ai bifat opțiunea „Hall of Fame”. La recrutările de voluntari, numărul de aplicanți și de vizualizări este vizibil doar organizației care a postat recrutarea."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/oportunitati/:id",
+        "opened": "/oportunitati/1",
+        "resolved": "/oportunitati/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Anunț",
+          "Despre oportunitate",
+          "Gratuit",
+          "Deschis tuturor",
+          "Oricine are cont se poate înscrie.",
+          "Creează cont și participă",
+          "Distribuie această oportunitate",
+          "Suport & Contact",
+          "Termeni și Condiții",
+          "Politica de Confidențialitate"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/organizatii/:id",
+        "opened": "/organizatii/1",
+        "resolved": "/organizatii/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Înapoi",
+          "ORG",
+          "",
+          "Prezentare",
+          "CV",
+          "ISOR"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/parteneri",
+        "opened": "/parteneri",
+        "resolved": "/parteneri",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Cei cu care construim CVISOR",
+          "Asociațiile, ONG-urile și instituțiile care își confirmă voluntarii și participanții pe CVISOR, și partenerii care le oferă studenților reduceri.",
+          "Organizații",
+          "Organizații verificate de echipa CVISOR. Fiecare are pagina ei, cu evenimentele, echipa și recrutările deschise.",
+          "Primele organizații apar aici în curând.",
+          "Parteneri cu reduceri",
+          "Localuri și magazine unde studenții folosesc creditele strânse din activitate.",
+          "Primii parteneri apar aici în curând.",
+          "Vrei să fii partener?",
+          "Ești organizație sau ai un local ori un magazin pentru studenți? Scrie-ne și îți arătăm cum funcționează."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/studies",
+        "opened": "/studies",
+        "resolved": "/studies",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "STUDII ȘI DATE PUBLICE",
+          "Studenții din România, în cifre",
+          "Date publice despre învățământul superior din România și din Europa. Fiecare cifră are sursa, anul și linkul vizibile.",
+          "Învățământul superior în date",
+          "Surse oficiale, citate așa cum au fost publicate.",
+          "568.608",
+          "Studenți înmatriculați",
+          "Studenți înmatriculați în învățământul superior din România în anul universitar 2024/2025.",
+          "Sursă: Ministerul Educației, date INS",
+          "Perioada: 2024/2025"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/termeni",
+        "opened": "/termeni",
+        "resolved": "/termeni",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Termeni și Condiții",
+          "Acești Termeni și Condiții (\"Termeni\") reglementează accesul și utilizarea platformei digitale CVISOR. Ultima actualizare: Ianuarie 2026.",
+          "1. Acceptarea termenilor",
+          "Prin accesarea și utilizarea platformei CVISOR, confirmi că ai citit, înțeles și ești de acord cu acești Termeni și Condiții. Dacă nu ești de acord, te rugăm să nu utilizezi platforma. Utilizarea continuă după modificarea termenilor constituie acceptul tacit al noilor condiții.",
+          "2. Descrierea serviciului",
+          "CVISOR este o platformă digitală care facilitează accesul studenților la oportunități de voluntariat, evenimente, internship-uri și activități de dezvoltare personală organizate de asociații studențești și companii partenere. Platforma acționează exclusiv ca intermediar.",
+          "3. Eligibilitate și cont de utilizator",
+          "Pentru a utiliza CVISOR, trebuie să ai cel puțin 16 ani și să fii student activ sau absolvent recent. Fiecare persoană poate deține un singur cont. Ești responsabil pentru menținerea confidențialității datelor de autentificare. CVISOR nu răspunde pentru acțiunile efectuate cu contul tău fără acordul tău dacă nu ne notifici imediat.",
+          "3B. Conturi de Organizație",
+          "Organizațiile (asociații studențești, ONG-uri, companii) pot crea conturi pe CVISOR pentru a posta oportunități și evenimente. Prin crearea contului, reprezentantul confirmă că: - Are dreptul legal de a reprezenta organizația - Informațiile furnizate sunt corecte și actualizate - Evenimentele postate sunt reale și vor avea loc - Acceptă responsabilitatea pentru conținutul postat CVISOR își rezervă dreptul de a verifica și aproba conturile de organizație înainte de activare."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/universitati",
+        "opened": "/universitati",
+        "resolved": "/universitati",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "COMUNITATEA ACADEMICĂ DIN IAȘI",
+          "Universități și facultăți din Iași",
+          "Anunțurile oficiale ale universităților din Iași: burse, termene, cercetare și oportunități academice.",
+          "Caută o universitate",
+          "",
+          "Nicio facultate înregistrată",
+          "Clasamentul facultăților",
+          "Implicare",
+          "Ore",
+          "Nicio facultate nu are încă cel puțin 0 studenți verificați."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/universitati/:domain",
+        "opened": "/universitati/test-university",
+        "resolved": "/universitati/test-university",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "test-university",
+          "Anunțuri oficiale",
+          "0 studenți verificați pe CVISOR",
+          "Toate",
+          "Burse",
+          "Termen administrativ",
+          "Anunț oficial",
+          "Cerc științific",
+          "Cercetare",
+          "Niciun anunț publicat încă"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/verify/:uuid",
+        "opened": "/verify/valid",
+        "resolved": "/verify/valid",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "",
+          "CV autentic",
+          "Acest CV a fost emis și este garantat de platforma CVISOR.",
+          "Titular",
+          "Audit Student",
+          "Total credite",
+          "100",
+          "Total evenimente",
+          "3",
+          "Emis la"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/voluntariat",
+        "opened": "/voluntariat",
+        "resolved": "/evenimente",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Toate evenimentele",
+          "Petreceri, workshop-uri, recrutări și anunțuri din toate orașele, de la asociații, ONG-uri, facultăți și instituții. Le vezi pe toate fără cont.",
+          "Caută evenimente",
+          "",
+          "Toate orașele",
+          "Selectează orașul",
+          "",
+          "Toate",
+          "Anunțuri",
+          "Autodezvoltare"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/voluntariat/:oras",
+        "opened": "/voluntariat/iasi",
+        "resolved": "/voluntariat/iasi",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Recrutări",
+          "Petreceri, workshop-uri, recrutări și anunțuri din toate orașele, de la asociații, ONG-uri, facultăți și instituții. Le vezi pe toate fără cont.",
+          "Caută evenimente",
+          "",
+          "Toate orașele",
+          "Selectează orașul",
+          "",
+          "Toate",
+          "Anunțuri",
+          "Autodezvoltare"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/partener",
+        "opened": "/partener",
+        "resolved": "/partener",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Scanner recompense CVISOR",
+          "Deschide linkul de scanare primit de la echipa CVISOR. Linkul identifică locația ta și rămâne salvat pe acest telefon.",
+          "Cheia de scanare",
+          "Conectează locația",
+          "Suport & Contact",
+          "Termeni și Condiții",
+          "Politica de Confidențialitate",
+          "Politica de Cookies",
+          "CV",
+          "ISOR"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/login",
+        "opened": "/login",
+        "resolved": "/login",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Autentificare",
+          "Reintră în pulsul comunității CVISOR",
+          "Adresă Email",
+          "nume@exemplu.ro",
+          "Parolă",
+          "Ați uitat parola?",
+          "••••••••",
+          "Ține-mă minte",
+          "AUTENTIFICARE",
+          "Nu ai un cont?"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/register",
+        "opened": "/register",
+        "resolved": "/register",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Creează-ți contul",
+          "Vezi ce se întâmplă și mergi la evenimente. Dacă ești student, primești și beneficiile tale.",
+          "Creează cont",
+          "Un singur cont pentru toată lumea: vezi ce se întâmplă și mergi la evenimente. Ești student? După ce intri în cont te verifici cu emailul facultății și deblochezi sezonul și reducerile.",
+          "Creează cont",
+          "Sunt organizație",
+          "Dorești să postezi oportunități? Contactează-ne pentru a stabili un parteneriat și a-ți crea contul oficial.",
+          "Contactează-ne",
+          "Ai deja un cont?",
+          "Autentificare"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/register/cont",
+        "opened": "/register/cont",
+        "resolved": "/register/cont",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Înapoi la selecție",
+          "Cont nou",
+          "Vezi ce se întâmplă și înscrie-te la evenimentele deschise tuturor.",
+          "Prenume",
+          "Prenumele tău",
+          "Nume",
+          "Numele tău",
+          "Locație",
+          "Selectează orașul tău",
+          "Adresă Email"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/register/verify",
+        "opened": "/register/verify",
+        "resolved": "/register/verify",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "Înapoi la înregistrare",
+          "Verificare cont",
+          "Introdu codul de 6 cifre trimis pe email pentru activarea contului.",
+          "Adresă de email",
+          "nume@exemplu.ro",
+          "Cod de verificare (6 cifre)",
+          "Parola aleasă la înregistrare",
+          "Verifică codul",
+          "Nu ai primit codul? Retrimite",
+          "CV"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "public",
+        "declared": "/forgot-password",
+        "opened": "/forgot-password",
+        "resolved": "/forgot-password",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "← Înapoi la autentificare",
+          "Resetare Parolă",
+          "Introdu adresa de email pentru a primi codul de resetare din 6 cifre.",
+          "Adresă Email",
+          "nume@exemplu.ro",
+          "Trimite Codul",
+          "CV",
+          "ISOR"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app",
+        "opened": "/app",
+        "resolved": "/app",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Luni, 16 noiembrie",
+          "Bună, Audit",
+          "0",
+          "zile la rând",
+          "Nivel 1",
+          "din 5",
+          "0",
+          "credite",
+          "Încă 50 credite până la nivelul 2, unde reducerile cresc."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/applications",
+        "opened": "/app/applications",
+        "resolved": "/app/applications",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Aplicări",
+          "Aplicările mele · 0",
+          "Invitații · 0",
+          "0",
+          "Acceptate",
+          "0",
+          "Interviu",
+          "0",
+          "În așteptare"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/checkin",
+        "opened": "/app/checkin",
+        "resolved": "/app/checkin",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "QR-ul meu",
+          "Generează din nou",
+          "Arată-l organizatorului la intrare. E personal și se schimbă singur, așa că o captură trimisă altcuiva nu merge.",
+          "AZI ÎL FOLOSEȘTI LA",
+          "Azi nu ai evenimente cu prezență. QR-ul funcționează la orice eveniment unde organizatorul scanează.",
+          "Dacă organizatorul afișează el un QR, îl scanezi cu camera telefonului: se deschide direct confirmarea în CVISOR.",
+          "Ține ecranul deschis și luminozitatea mare când ajungi la intrare."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/contracte",
+        "opened": "/app/contracte",
+        "resolved": "/app/contracte",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Contracte și certificate",
+          "Contractele de voluntariat cu organizațiile tale și certificatele de voluntariat, conform Legii nr. 78/2014.",
+          "Niciun contract de voluntariat încă.",
+          "Când o organizație îți trimite contractul, îl găsești aici și îl semnezi din aplicație."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/credits",
+        "opened": "/app/credits",
+        "resolved": "/app/credits",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Credite",
+          "Credite și reduceri",
+          "Sezon",
+          "SOLD",
+          "0",
+          "Nivelul 1",
+          "Încă 50 credite până la nivelul 2, unde reducerile cresc.",
+          "+0",
+          "Total primite"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/credits/cum",
+        "opened": "/app/credits/cum",
+        "resolved": "/app/credits/cum",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "CUM STRÂNGI CREDITE · 1/5",
+          "+5",
+          "Mergi la eveniment",
+          "Confirmi prezența prin QR și activitatea intră în CV. Primești 5 credite ca participant.",
+          "Mai departe"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/cv",
+        "opened": "/app/cv",
+        "resolved": "/app/cv",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "CV-ul meu",
+          "Privat",
+          "Public",
+          "AS",
+          "Audit Student",
+          "0",
+          "confirmate",
+          "0 h",
+          "de activitate"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/cv/preview",
+        "opened": "/app/cv/preview",
+        "resolved": "/app/cv/preview",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "",
+          "Descarcă PDF",
+          "",
+          "Tipărește",
+          "",
+          "CV Audit Student"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/discovery",
+        "opened": "/app/discovery",
+        "resolved": "/app/discovery",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Evenimente",
+          "Anunț",
+          "Până pe 31 dec.",
+          "",
+          "Current announcement result",
+          "Audit Organization · Iași"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/invite",
+        "opened": "/app/invite",
+        "resolved": "/app/invite",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Invită un prieten",
+          "Tu +10, prietenul tău +15",
+          "Primești creditele după ce prietenul își face cont cu codul tău, își confirmă emailul, se verifică ca student și își completează profilul (minim 65%) sau aplică la o oportunitate. Contează cel mult 5 prieteni la fiecare 30 zile.",
+          "Doar studenții verificați pot invita. Prietenul tău își face cont oricând, dar creditele vin după ce se verifică și el ca student.",
+          "Verifică-te ca student"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/notifications",
+        "opened": "/app/notifications",
+        "resolved": "/app/notifications",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Notificări",
+          "Nicio notificare momentan"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/opportunities",
+        "opened": "/app/opportunities",
+        "resolved": "/app/opportunities",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Ce faci azi",
+          "Toate orașele",
+          "Evenimente",
+          "Organizații",
+          "Caută un eveniment",
+          "Doar azi",
+          "",
+          "Salvate",
+          "Anunț"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/opportunities/:id",
+        "opened": "/app/opportunities/1",
+        "resolved": "/app/opportunities/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Anunț",
+          "LOCURI",
+          "Nelimitat",
+          "Deschis tuturor",
+          "Ce primești",
+          "Petrecerea nu intră în CV; doar voluntarii și coordonatorul o primesc.",
+          "Aplică ca participant"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/organizations",
+        "opened": "/app/organizations",
+        "resolved": "/app/opportunities?view=orgs",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Ce faci azi",
+          "Toate orașele",
+          "Evenimente",
+          "Organizații",
+          "Caută o organizație",
+          "1 organizații",
+          "AO",
+          "Audit Organization",
+          "0 urmăritori"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/organizations/:id",
+        "opened": "/app/organizations/1",
+        "resolved": "/app/organizations/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "C",
+          "Nivel 1",
+          "Urmărește",
+          "0 urmăritori · 0 evenimente",
+          "Despre",
+          "Evenimente",
+          "Echipă",
+          "Insigne",
+          "Raportează"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/parcurs",
+        "opened": "/app/parcurs",
+        "resolved": "/app/parcurs",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Parcursul meu",
+          "Cont general",
+          "Verifică-te ca student",
+          "Organizații · 0",
+          "La evenimente · 0",
+          "Încă nu faci parte dintr-o echipă. Aplică la o recrutare din Evenimente.",
+          "Fiecare organizație în care ești membru are cardul ei. Când primești alt rol, apare sus în istoric.",
+          "Contracte și certificate",
+          "Contracte de voluntariat"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/partners/:id",
+        "opened": "/app/partners/1",
+        "resolved": "/app/partners/1",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Partenerul nu are reduceri active acum."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/profile",
+        "opened": "/app/profile",
+        "resolved": "/app/profile",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "PROFILUL TĂU",
+          "Audit Student",
+          "STATUTUL TĂU",
+          "Cont general",
+          "Parcursul meu",
+          "Profil completat 70%",
+          "Prag 65% atins",
+          "De la 65% îți construiești CV-ul și poți aplica.",
+          "Audit Student"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/rewards",
+        "opened": "/app/rewards",
+        "resolved": "/app/credits",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Credite",
+          "Credite și reduceri",
+          "Sezon",
+          "SOLD",
+          "0",
+          "Nivelul 1",
+          "Încă 50 credite până la nivelul 2, unde reducerile cresc.",
+          "+0",
+          "Total primite"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/sedinte",
+        "opened": "/app/sedinte",
+        "resolved": "/app/sedinte",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Ședințele mele",
+          "Ședințele interne nu intră în CV. Contează la activitatea ta de voluntar și la certificat.",
+          "Nicio ședință încă. Le vezi aici după ce intri într-o echipă."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/app/validate/:oppId/:code",
+        "opened": "/app/validate/1/test",
+        "resolved": "/app/validate/1/test",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "DESCHIS DIN QR-UL ORGANIZATORULUI",
+          "CONFIRMI PREZENȚA LA",
+          "Nu ești înscris la acest eveniment. Ca să-l primești în CV, aplică și așteaptă să fii acceptat.",
+          "Vezi evenimentul și aplică"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/settings",
+        "opened": "/settings",
+        "resolved": "/settings",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Setări",
+          "CONT",
+          "Email",
+          "student@example.test",
+          "Schimbă parola",
+          "Sesiuni active",
+          "0 dispozitive",
+          "NOTIFICĂRI",
+          "Notificări push"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/settings/change-password",
+        "opened": "/settings/change-password",
+        "resolved": "/settings/change-password",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Schimbă parola",
+          "Pentru securitate, vei fi deconectat după schimbarea parolei.",
+          "Dacă nu mai știi parola curentă, folosește fluxul de resetare.",
+          "Ai uitat parola?",
+          "Parola curentă",
+          "*",
+          "Parola nouă",
+          "*",
+          "Parola trebuie să aibă minim 8 caractere și să conțină cel puțin o literă, o cifră și un simbol (ex: . _ ! @ #)."
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/settings/cookies",
+        "opened": "/settings/cookies",
+        "resolved": "/settings/cookies",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Preferințe cookies",
+          "Folosim cookie-uri strict necesare pentru autentificare și securitate. Cu acordul tău, folosim și statistici anonime de utilizare și înregistrări ale sesiunii pentru depanarea erorilor.",
+          "Strict necesare",
+          "Autentificare, securitate și funcționare de bază a aplicației.",
+          "MEREU ACTIVE",
+          "Statistici și depanare",
+          "Statistici anonime de utilizare (Umami, găzduit de noi) și înregistrarea sesiunii pentru depanarea erorilor (Sentry, cu textul și câmpurile mascate).",
+          "Salvează preferințele",
+          "Acceptă tot"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/settings/export",
+        "opened": "/settings/export",
+        "resolved": "/settings/export",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Descarcă datele tale",
+          "Raportul contului și activității tale.",
+          "Descarcă datele tale",
+          "Exportă toate datele contului tău: profil, CV, aplicații, voluntariat, credite și sesiuni. PDF-ul e pentru citit, JSON-ul conține fiecare câmp.",
+          "Descarcă PDF",
+          "Descarcă JSON"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/settings/sessions",
+        "opened": "/settings/sessions",
+        "resolved": "/settings/sessions",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Sesiuni active",
+          "Verifică toate dispozitivele conectate și elimină sesiunile în care nu mai ai încredere.",
+          "Sesiuni Active",
+          "Gestionează sesiunile și dispozitivele tale active. Poți revoca orice sesiune pentru a te deconecta pe acel dispozitiv.",
+          "Nicio sesiune activă",
+          "Sfaturi de securitate",
+          "•",
+          "Revizuiește sesiunile active regulat și revocă dispozitivele necunoscute.",
+          "•"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      },
+      {
+        "role": "student",
+        "declared": "/settings/terms",
+        "opened": "/settings/terms",
+        "resolved": "/settings/terms",
+        "placeholder": false,
+        "scriptErrors": [],
+        "loadErrors": [],
+        "firstTexts": [
+          "CVISOR",
+          "Termeni și Condiții",
+          "Acești Termeni și Condiții (\"Termeni\") reglementează accesul și utilizarea platformei digitale CVISOR. Ultima actualizare: Ianuarie 2026.",
+          "1. Acceptarea termenilor",
+          "Prin accesarea și utilizarea platformei CVISOR, confirmi că ai citit, înțeles și ești de acord cu acești Termeni și Condiții. Dacă nu ești de acord, te rugăm să nu utilizezi platforma. Utilizarea continuă după modificarea termenilor constituie acceptul tacit al noilor condiții.",
+          "2. Descrierea serviciului",
+          "CVISOR este o platformă digitală care facilitează accesul studenților la oportunități de voluntariat, evenimente, internship-uri și activități de dezvoltare personală organizate de asociații studențești și companii partenere. Platforma acționează exclusiv ca intermediar.",
+          "3. Eligibilitate și cont de utilizator",
+          "Pentru a utiliza CVISOR, trebuie să ai cel puțin 16 ani și să fii student activ sau absolvent recent. Fiecare persoană poate deține un singur cont. Ești responsabil pentru menținerea confidențialității datelor de autentificare. CVISOR nu răspunde pentru acțiunile efectuate cu contul tău fără acordul tău dacă nu ne notifici imediat.",
+          "3B. Conturi de Organizație"
+        ],
+        "scope": "initial navigation with synthetic API; actions and visual parity not established"
+      }
+    ]
+  },
+  "analyze": {
+    "exitCode": 0,
+    "issues": 0,
+    "checkedAt": "2026-11-16T13:06:50.232Z"
+  },
+  "flutterTests": {
+    "passed": 68,
+    "checkedAt": "2026-11-16T13:07:03.178Z"
+  },
+  "ui": {
+    "startTime": "2026-11-16T13:10:32.886Z",
+    "duration": 170958.549,
+    "expected": 61,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "exports": {
+    "pdfSamples": 13,
+    "pages": 42,
+    "qrDecoded": 3,
+    "inspectedAt": "2026-11-16T13:13:31.064Z",
+    "scope": "Mostre sintetice; preview/download/print au aceiași octeți în browser. Randările sunt în verification/exports/."
+  },
+  "builds": {
+    "web": {
+      "builtAt": "2026-11-16T13:00:16.845Z",
+      "sha256": "75a74e4bb7721d4c9cecc4a3996114a9b1df50d4affadfb68f7567f64a31bdb2",
+      "log": "verification/web-build-current.log"
+    },
+    "android": {
+      "builtAt": "2026-11-16T13:07:33.892Z",
+      "sha256": "13518315a460fffdf327eebe7fd72c8e8feef47e1b04b9d847902115ba80fda4",
+      "kind": "debug",
+      "log": "verification/android-build-current.log"
+    },
+    "productionWeb": {
+      "builtAt": "2026-11-16T13:03:28.497Z",
+      "sha256": "5e278dca1e48e42aa1a4325e921f0501af319a68fb1e1e2a5a6687af2b0c586b",
+      "log": "verification/production-web-build-current.log",
+      "basePath": "/mobile/",
+      "verifyHook": false,
+      "localFlutter": "3.47.6"
+    }
+  },
+  "priorProductionVerification": "2026-11-14T15:02:39.060Z",
+  "implemented": [
+    "Observatorul UI exclude paginile păstrate în afara ecranului și elementele complet transparente; auditul rutelor așteaptă terminarea tranziției Cupertino înaintea capturării destinației.",
+    "Reverificare registru: reîncărcarea formularului după o eroare funcționează; editarea păstrează rolul și departamentul ciornei; orele cu virgulă sunt trimise numeric (12,5 devine 12.5). Trei scenarii UI au reprodus problemele înaintea remedierii.",
+    "Google Sign-In Android/iOS prin SDK, verificare criptografică pe backend, sesiune/referral comune, logout SDK și întoarcere OAuth în Flutter web.",
+    "Registru activ: ciorne, editare, trimitere cu confirmare, import de pe hârtie, operații în masă, certificate, încetare și export PDF/CSV. Flag comun cu navigația; release necesită activare coordonată cu React și backend.",
+    "Landing: tunel pe straturi, bec/vizor, povestea eveniment–CV, evantai, facultate pe straturi, parteneri animați, FAQ, revelări și valuri; mișcare redusă și oprire în fundal."
+  ],
+  "backendTests": {
+    "passed": 56,
+    "checkedAt": "2026-11-15T13:14:57.396Z"
+  },
+  "productionCurrent": {
+    "flutter": "3.47.9",
+    "deployed": false,
+    "imageId": "sha256:b938596717afa0e7a1943e70928aa19223a6612c1023de68f0d0ed231d3b64a5",
+    "sourceFingerprint": "c3530101d2fc0c9e8b6d60f2999221ef1efec9e5370b8eed33f6e3b7f3d98c9e",
+    "dockerBuildExitCode": 0,
+    "report": "production-web.json",
+    "checkedAt": "2026-11-16T13:09:56.6062671Z",
+    "currentProductionImageVerified": true
+  },
+  "findings": [
+    {
+      "id": "native-push",
+      "status": "missing",
+      "issue": "Notificările push native nu sunt implementate; comutatorul este dezactivat.",
+      "source": "mobile/lib/features/settings/settings_home.dart:125"
+    },
+    {
+      "id": "google-live-oauth",
+      "status": "server-credentials-validated-awaiting-account-and-platforms",
+      "issue": "Perechea client ID/secret a fost verificată direct la Google cu un cod invalid și un secret greșit de control. Backendul local pornește OAuth și refuză tokenurile native invalide. Producția nu expune încă providerul nativ și necesită deployul backendului actual. Loginul cu un cont real și clienții OAuth Android/iOS rămân de verificat.",
+      "source": "mobile/PRODUCTION.md"
+    },
+    {
+      "id": "visual-parity",
+      "status": "unverified",
+      "issue": "Nu există o comparație curentă pentru fiecare pagină, rol și stare care să demonstreze diferență vizuală sub 1,5%. Capturile din atlas nu dovedesc acest prag."
+    },
+    {
+      "id": "native-hardware-ios",
+      "status": "simulator-passed-physical-hardware-unverified",
+      "issue": "iOS a trecut pe macOS CI: build, pornire în simulator, Keychain, API public real și navigare login. Camera, uploadurile, partajarea, imprimanta și dispozitivele fizice rămân neverificate."
+    },
+    {
+      "id": "store-identities",
+      "status": "awaiting-user-planned-external-setup",
+      "issue": "Configurațiile și variabilele sunt pregătite. Semnarea release, certificatele, Apple Team ID și activarea App Links/Universal Links așteaptă viitoarele identități de magazin, conform deciziei utilizatorului.",
+      "source": "mobile/PRODUCTION.md"
+    },
+    {
+      "id": "production-infrastructure",
+      "status": "prepared-not-deployed",
+      "issue": "Deployul real și politica CORS a bucketului CDN nu au fost aplicate. Verificarea locală Docker/Nginx din checks.json are propriul timestamp; acest audit nu o redatează.",
+      "source": "mobile/PRODUCTION.md"
+    }
+  ],
+  "ios": {
+    "checkedAt": "2026-11-16T12:54:15.434Z",
+    "url": "https://github.com/RobertoSpy/CVisor/actions/runs/43864807878",
+    "commit": "54b802f536d03235e439401275341a2e403a24bd",
+    "conclusion": "success",
+    "sourceSnapshot": "755d3b3e409c82e241bd54c142d4a350b97472873eae839ff2dc01e0470e87b1",
+    "sourceMatchesCurrent": true,
+    "changedFiles": [],
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "xcode": "16.4",
+    "unitTests": 68,
+    "integrationTests": 1,
+    "simulatorBuild": true,
+    "simulatorLaunch": true,
+    "nativeKeychain": true,
+    "publicProductionApi": true,
+    "interactiveGoogleLogin": false,
+    "physicalDevice": false,
+    "storeSigning": false,
+    "screenshot": "ios-ci/verification/ios/launch.png"
+  },
+  "googleRuntime": {
+    "checkedAt": "2026-11-16T12:56:42.999Z",
+    "backend": "http://127.0.0.1:5000",
+    "google": true,
+    "googleNative": true,
+    "authorizationStatus": 303,
+    "authorizationHost": "accounts.google.com",
+    "callback": "https://cvisor.ro/api/auth/oauth/google/callback",
+    "invalidNativeTokenStatus": 401,
+    "completedAccountLogin": false,
+    "iosGoogleClientConfigured": false,
+    "scope": "Real local backend and configured Google OAuth authorization start; no Google account token supplied"
+  },
+  "googleCredentials": {
+    "checkedAt": "2026-11-16T12:59:44.713Z",
+    "endpoint": "https://oauth2.googleapis.com/token",
+    "actual": {
+      "status": 400,
+      "error": "invalid_grant"
+    },
+    "negativeControl": {
+      "status": 401,
+      "error": "invalid_client"
+    },
+    "credentialsAccepted": true,
+    "completedAccountLogin": false,
+    "scope": "Client authentication only; intentionally invalid authorization code, no user identity or session"
+  },
+  "googleProduction": {
+    "checkedAt": "2026-11-16T13:08:58.095Z",
+    "origin": "https://api.cvisor.ro",
+    "google": true,
+    "googleNative": false,
+    "serverClientIdExposed": false,
+    "deployedNativeEndpointVerified": false,
+    "scope": "Public providers endpoint only; current native integration is verified locally"
+  },
+  "registerRegressions": {
+    "before": {
+      "file": "register-regressions-before.json",
+      "startTime": "2026-11-15T13:15:48.141Z",
+      "duration": 45391.625,
+      "expected": 0,
+      "skipped": 0,
+      "unexpected": 3,
+      "flaky": 0
+    },
+    "after": {
+      "file": "register-regressions-after.json",
+      "startTime": "2026-11-15T13:19:54.883Z",
+      "duration": 19358.246,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "visibilityRegression": {
+    "before": {
+      "file": "visibility-regression-before.json",
+      "startTime": "2026-11-15T13:28:33.369Z",
+      "duration": 27667.552,
+      "expected": 0,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "after": {
+      "file": "visibility-regression-after.json",
+      "startTime": "2026-11-15T13:36:56.531Z",
+      "duration": 6099.146000000001,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  }
+}

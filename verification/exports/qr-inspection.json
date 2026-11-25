@@ -1,0 +1,14 @@
+[
+  {
+    "file": "qr.png",
+    "decoded": "https://cvisor.ro/validate/123/test"
+  },
+  {
+    "file": "story.png",
+    "decoded": "https://cvisor.ro/oportunitati/workshop-de-leadership"
+  },
+  {
+    "file": "certificate-1.png",
+    "decoded": "http://10.0.2.2:3000/certificat-voluntariat/12345678-abcd-1234-5678-123456789abc"
+  }
+]

@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://cvisor.ro", "https://www.cvisor.ro"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["Content-Type", "Range"],
+    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
+    "MaxAgeSeconds": 3600
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "APP_ENV": "staging",
+  "API_BASE": "https://api.staging.example.com",
+  "SITE_BASE": "https://staging.example.com",
+  "MEDIA_BASE": "https://media.staging.example.com",
+  "VERIFY": false,
+  "FEATURE_VOLUNTEER_CONTRACTS": false,
+  "DEV_TOOLS": false
+}

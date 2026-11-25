@@ -1,0 +1,250 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/api/api.dart';
+import '../../core/i18n.dart';
+import '../../core/media_upload.dart';
+import '../../core/ui/overlays.dart';
+import '../../core/ui/widgets.dart';
+import 'organization_profile_model.dart';
+import 'profile_editor.dart';
+import 'profile_entries.dart';
+import 'image_crop.dart';
+
+/// Shared section definitions for organization owners and the official CVISOR account.
+class OrganizationEditors extends ConsumerStatefulWidget {
+  const OrganizationEditors({super.key, required this.profile, required this.onSaved, this.official = false, this.initialSection, this.buttons = true});
+  /// The column of section buttons; off where the page has a pen on each section instead ([OrganizationEditorsState.open]).
+  final bool buttons;
+  final Map<String, dynamic> profile;
+  final Future<void> Function() onSaved;
+  final bool official;
+  final String? initialSection;
+  @override
+  ConsumerState<OrganizationEditors> createState() => OrganizationEditorsState();
+}
+
+class OrganizationEditorsState extends ConsumerState<OrganizationEditors> {
+  List<(String, Future<void> Function())> _actions = const [];
+  /// Opens one section's editor (the pen on that section).
+  Future<void> open(String section) async {
+    const aliases = {'basics': 'identity', 'people': 'team', 'contact': 'team'};
+    final wanted = aliases[section] ?? section;
+    final action = _actions.where((a) => a.$1 == wanted).firstOrNull;
+    if (action == null) return;
+    try { await action.$2(); } catch (e) { toast('$e', error: true); }
+  }
+
+  bool _busy = false;
+  int? _progress;
+  bool _openedInitial = false;
+  String get _endpoint => widget.official ? '/api/admin/profile' : '/api/organizations/users/profile';
+  Future<void> _save(Map<String, dynamic> changes) async {
+    final payload = organizationProfilePayload({...widget.profile, ...changes}, official: widget.official);
+    if (widget.official) { await api.put(_endpoint, payload); }
+    else { await api.post(_endpoint, payload); }
+    await widget.onSaved();
+  }
+
+  Future<void> _run(Future<void> Function() task) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try { await task(); }
+    catch (error) { toast('$error', error: true); }
+    finally { if (mounted) setState(() { _busy = false; _progress = null; }); }
+  }
+
+  Future<void> _fields(String section, List<ProfileField> fields, {Map<String, dynamic>? values}) async {
+    final d = ref.read(dictProvider);
+    await editProfileSection(context, title: d.t('orgApp.editor.sections.$section.0'),
+      values: values ?? widget.profile, fields: fields, saveLabel: d.t('orgApp.profile.save'), onSave: _save);
+  }
+
+  Future<void> _list(String field, String title, List<ProfileField> fields, {int max = 10}) => editProfileEntries(
+    context, title: title, entries: asList(widget.profile[field] ?? (field == 'contactPersons' ? widget.profile['contact_persons'] : null)),
+    fields: fields, addLabel: 'Adaugă', saveLabel: 'Salvează', removeLabel: 'Elimină', emptyLabel: 'Nicio înregistrare', maxEntries: max,
+    summary: (row) => str(row[field == 'faq' ? 'question' : 'name']),
+    onSave: (rows) => _save({field: rows}),
+  );
+
+  Future<void> _media() => showPaSheet<void>(context, title: ref.read(dictProvider).t('orgApp.editor.sections.media.0'), builder: (ctx) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final entry in [('avatarUrl', 'avatar', 'Logo'), ('bannerUrl', 'banner', 'Copertă'), ('videoUrl', 'video', 'Video')]) ...[
+        PaButton('Încarcă ${entry.$3.toLowerCase()}', onTap: () async {
+          Navigator.of(ctx).pop();
+          await _run(() async {
+            final file = entry.$2 == 'video' ? await pickVideo() : await pickProfileImage(context, banner: entry.$2 == 'banner');
+            if (file == null) return;
+            if (entry.$2 != 'video' && !isAcceptedImage(file.name)) throw ApiError('Selectează o imagine JPG, PNG sau WebP.');
+            void progress(int value) { if (mounted) setState(() => _progress = value); }
+            final url = entry.$2 == 'video' ? await uploadBunny(file, onProgress: progress) : await uploadImage(file, entry.$2, onProgress: progress);
+            await _save({entry.$1: url});
+          });
+        }),
+        if (str(widget.profile[entry.$1] ?? widget.profile[{'avatarUrl': 'avatar_url', 'bannerUrl': 'banner_url', 'videoUrl': 'video_url'}[entry.$1]]).isNotEmpty)
+          TextButton(onPressed: () async { Navigator.of(ctx).pop(); await _run(() => _save({entry.$1: ''})); }, child: Text('Elimină ${entry.$3.toLowerCase()}')),
+        const SizedBox(height: 14),
+      ],
+    ],
+  ));
+
+  Future<void> _team() => showPaSheet<void>(context, title: 'Echipă și contact', builder: (ctx) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      PaButton('Persoane de contact', onTap: () { Navigator.pop(ctx); _list('contactPersons', 'Persoane de contact', _peopleFields); }),
+      const SizedBox(height: 12),
+      if (widget.official) PaButton('Persoane cheie', onTap: () { Navigator.pop(ctx); _list('keyPeople', 'Persoane cheie', [..._peopleFields, const ProfileField('responsibilities', 'Responsabilități', lines: 4, maxLength: 1000)], max: 20); })
+      else PaButton('Vezi echipa', onTap: () { Navigator.pop(ctx); context.push('/organization/students'); }),
+      const SizedBox(height: 12),
+      PaButton('Rețele sociale', onTap: () async {
+        Navigator.pop(ctx);
+        final raw = organizationProfilePayload(widget.profile, official: widget.official)['social'];
+        await editProfileEntries(context, title: 'Rețele sociale', entries: [for (final e in asMap(raw).entries) {'name': e.key, 'url': e.value}],
+          fields: [const ProfileField('name', 'Rețea', required: true, maxLength: 50), ProfileField('url', 'URL', required: true, validator: _url)],
+          addLabel: 'Adaugă', saveLabel: 'Salvează', removeLabel: 'Elimină', emptyLabel: 'Niciun link',
+          summary: (r) => str(r['name']), onSave: (rows) => _save({'social': {for (final r in rows) str(r['name']): str(r['url'])}}));
+      }),
+    ],
+  ));
+
+  Future<void> _affiliation() async {
+    final dictionary = asList(asMap(await api.get('/api/university/dictionary'))['dictionary']);
+    if (!mounted) return;
+    var uniId = str(widget.profile['university_domain']);
+    for (final u in dictionary) {
+      if ([u['id'], u['domain'], u['name']].map(str).contains(uniId)) uniId = str(u['id']);
+    }
+    var facultyId = str(widget.profile['faculty_id']);
+    var saving = false;
+    String? error;
+    await showPaSheet<void>(context, title: ref.read(dictProvider).t('orgApp.editor.sections.affiliation.0'), builder: (ctx) => StatefulBuilder(builder: (ctx, change) {
+      final uni = dictionary.where((u) => str(u['id']) == uniId).firstOrNull;
+      final faculties = asList(uni?['faculties']);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        DropdownButtonFormField<String>(key: ValueKey('uni-$uniId'), initialValue: uni == null ? '' : uniId, isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Universitate'), items: [const DropdownMenuItem(value: '', child: Text('Fără afiliere')), for (final u in dictionary) DropdownMenuItem(value: str(u['id']), child: Text(str(u['name'])))],
+          onChanged: saving ? null : (v) => change(() { uniId = v ?? ''; facultyId = ''; })),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<String>(key: ValueKey('faculty-$uniId-$facultyId'), initialValue: faculties.any((f) => str(f['id']) == facultyId) ? facultyId : '', isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Facultate'), items: [const DropdownMenuItem(value: '', child: Text('Selectează facultatea')), for (final f in faculties) DropdownMenuItem(value: str(f['id']), child: Text(str(f['name'])))],
+          onChanged: saving || uni == null ? null : (v) => change(() => facultyId = v ?? '')),
+        const SizedBox(height: 16), Text(ref.read(dictProvider).t('orgApp.editor.affChangeNote')),
+        if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
+        const SizedBox(height: 16), PaButton('Salvează', busy: saving, onTap: saving ? null : () async {
+          change(() { saving = true; error = null; });
+          try { await _save({'university_domain': uniId, 'faculty_id': facultyId.isEmpty ? null : facultyId}); if (ctx.mounted) Navigator.pop(ctx); }
+          catch (e) { if (ctx.mounted) change(() { saving = false; error = '$e'; }); }
+        }),
+      ]);
+    }));
+  }
+
+  static String? _url(String value) {
+    if (value.isEmpty) return null;
+    final uri = Uri.tryParse(value);
+    return uri != null && ['http', 'https'].contains(uri.scheme) && uri.host.contains('.') ? null : 'Introdu un URL http sau https valid.';
+  }
+  static String? _email(String value) => value.isEmpty || RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value) ? null : 'Email invalid';
+  static final _peopleFields = [
+    const ProfileField('name', 'Nume', required: true, maxLength: 100), const ProfileField('role', 'Rol', maxLength: 100),
+    ProfileField('email', 'Email', maxLength: 255, validator: _email, keyboard: TextInputType.emailAddress),
+    const ProfileField('phone', 'Telefon', maxLength: 30, keyboard: TextInputType.phone),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final d = ref.watch(dictProvider);
+    final p = widget.profile;
+    final actions = <(String, Future<void> Function())>[
+      ('identity', () => _fields('identity', [
+        const ProfileField('name', 'Nume', required: true, maxLength: 200), const ProfileField('headline', 'Slogan'),
+        const ProfileField('location', 'Oraș'), const ProfileField('address', 'Adresă', maxLength: 500),
+        ProfileField('founded_year', 'Anul înființării', keyboard: TextInputType.number, validator: (v) => v.isEmpty || (int.tryParse(v) != null && int.parse(v) >= 1800 && int.parse(v) <= DateTime.now().year + 1) ? null : 'An invalid'),
+        if (widget.official) ProfileField('website', 'Website', validator: _url),
+        if (!widget.official) ProfileField('org_type', d.t('orgApp.editor.type'), options: [('', '—'), for (final e in asMap(d.node('orgApp.editor.types')).entries) (e.key, str(e.value))]),
+      ])),
+      ('about', () => _fields('about', const [ProfileField('bio', 'Descriere', lines: 6, maxLength: 5000), ProfileField('history', 'Povestea organizației', lines: 4, maxLength: 3000), ProfileField('volunteerOffer', 'Ce oferiți voluntarilor', lines: 4, maxLength: 2000)], values: {...p, 'volunteerOffer': p['volunteerOffer'] ?? p['volunteer_offer']})),
+      ('media', _media), ('departments', () => showPaSheet<void>(context, title: 'Departamente', builder: (_) => const DepartmentEditor())),
+      ('team', _team),
+      if (!widget.official) ('affiliation', _affiliation),
+      ('faq', () => _list('faq', 'Întrebări frecvente', [
+        ProfileField('question', 'Întrebare', required: true, maxLength: 200, validator: (v) => v.length >= 3 ? null : 'Cel puțin 3 caractere'),
+        ProfileField('answer', 'Răspuns', required: true, lines: 5, maxLength: 1000, validator: (v) => v.length >= 3 ? null : 'Cel puțin 3 caractere'),
+      ])),
+    ];
+    _actions = actions;
+    if (!_openedInitial && widget.initialSection != null) {
+      _openedInitial = true;
+      const aliases = {'basics': 'identity', 'people': 'team', 'contact': 'team'};
+      final wanted = aliases[widget.initialSection] ?? widget.initialSection;
+      final action = actions.where((a) => a.$1 == wanted).firstOrNull;
+      if (action != null) WidgetsBinding.instance.addPostFrameCallback((_) async { if (mounted) { try { await action.$2(); } catch (e) { toast('$e', error: true); } } });
+    }
+    if (!widget.buttons) return _busy ? LinearProgressIndicator(value: _progress == null ? null : _progress! / 100) : const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_busy) LinearProgressIndicator(value: _progress == null ? null : _progress! / 100),
+      for (final action in actions) Padding(padding: const EdgeInsets.only(bottom: 8), child: PaButton(
+        d.t('orgApp.editor.sections.${action.$1}.0'), kind: PaBtnKind.soft, icon: 'edit', block: true, onTap: _busy ? null : () async {
+          try { await action.$2(); } catch (e) { toast('$e', error: true); }
+        },
+      )),
+      if (widget.official) PaButton('Date legale pentru contracte', kind: PaBtnKind.soft, block: true, onTap: _busy ? null : () => _run(() => editLegalProfile(context, d))),
+    ]);
+  }
+}
+
+Future<void> editLegalProfile(BuildContext context, Dict d) async {
+  const keys = ['legal_name', 'legal_form', 'fiscal_code', 'association_register_no', 'registered_office', 'legal_rep_name', 'legal_rep_title', 'volunteer_coordinator', 'register_start_number'];
+  final legal = asMap(await api.get('/api/volunteer-contracts/org/legal'));
+  if (!context.mounted) return;
+  await editProfileSection(context, title: d.t('orgApp.profile.legal'), values: legal, saveLabel: d.t('orgApp.profile.save'),
+    fields: [for (final k in keys) ProfileField(k, d.t('orgApp.profile.legalFields.$k'), maxLength: 500,
+      keyboard: k == 'register_start_number' ? TextInputType.number : null,
+      validator: k == 'register_start_number' ? (v) => v.isEmpty || (int.tryParse(v) != null && int.parse(v) > 0) ? null : 'Introdu un număr întreg pozitiv.' : null)],
+    onSave: (changes) async { await api.put('/api/volunteer-contracts/org/legal', {
+      for (final k in keys) k: k == 'register_start_number' ? int.tryParse(changes[k] ?? '') : (changes[k]?.isEmpty == true ? null : changes[k]),
+    }); });
+}
+
+class DepartmentEditor extends StatefulWidget {
+  const DepartmentEditor({super.key});
+  @override
+  State<DepartmentEditor> createState() => _DepartmentEditorState();
+}
+class _DepartmentEditorState extends State<DepartmentEditor> {
+  List<Map<String, dynamic>>? _rows;
+  String? _error;
+  bool _busy = false;
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final rows = asList(asMap(await api.get('/api/departments/org'))['departments']);
+      if (mounted) setState(() { _rows = rows; _error = null; });
+    } catch (e) { if (mounted) setState(() => _error = '$e'); }
+  }
+  Future<void> _edit([Map<String, dynamic>? row]) => editProfileSection(context, title: row == null ? 'Adaugă departament' : 'Editează departament', values: row ?? {}, saveLabel: 'Salvează',
+    fields: [ProfileField('name', 'Nume', required: true, maxLength: 100, validator: (v) => v.length >= 2 ? null : 'Cel puțin 2 caractere'), const ProfileField('description', 'Descriere', lines: 4, maxLength: 2000), const ProfileField('roles', 'Roluri', lines: 3, maxLength: 2000), const ProfileField('expectations_benefits', 'Așteptări și beneficii', lines: 4, maxLength: 2000)],
+    onSave: (changes) async { if (row == null) { await api.post('/api/departments', changes); } else { await api.patch('/api/departments/${row['id']}', changes); } await _load(); });
+  Future<void> _archive(Map<String, dynamic> row) async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: Text('Arhivezi ${row['name']}?'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Anulează')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Arhivează'))]));
+    if (yes != true || !mounted) return;
+    setState(() => _busy = true);
+    try { await api.delete('/api/departments/${row['id']}'); await _load(); }
+    catch (e) { if (mounted) setState(() => _error = '$e'); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    if (_error != null) ...[Text(_error!), TextButton(onPressed: _load, child: const Text('Reîncearcă'))],
+    if (_rows == null && _error == null) const LinearProgressIndicator(),
+    if (_rows != null && !_rows!.any((r) => r['is_active'] != false)) const Text('Niciun departament activ.'),
+    for (final row in _rows ?? <Map<String, dynamic>>[]) if (row['is_active'] != false) ListTile(
+      contentPadding: EdgeInsets.zero, title: Text(str(row['name'])), subtitle: Text(str(row['description'])), onTap: _busy ? null : () => _edit(row),
+      trailing: IconButton(tooltip: 'Arhivează', onPressed: _busy ? null : () => _archive(row), icon: const Icon(Icons.archive_outlined)),
+    ),
+    const SizedBox(height: 12), PaButton('Adaugă departament', onTap: _busy ? null : () => _edit()),
+  ]);
+}

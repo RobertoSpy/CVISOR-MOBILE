@@ -1,0 +1,9 @@
+{
+  "checkedAt": "2026-11-25T18:13:36.358Z",
+  "basePath": "/mobile/",
+  "mimeTypes": true,
+  "spa": true,
+  "verifyHook": false,
+  "scriptErrors": [],
+  "api": "same-origin; unauthenticated landing smoke only"
+}

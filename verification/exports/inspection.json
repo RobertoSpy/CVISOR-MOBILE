@@ -1,0 +1,80 @@
+[
+  {
+    "name": "certificate",
+    "pages": 2,
+    "textCharacters": 2796,
+    "bytes": 24277
+  },
+  {
+    "name": "contract",
+    "pages": 4,
+    "textCharacters": 8082,
+    "bytes": 28452
+  },
+  {
+    "name": "cv",
+    "pages": 1,
+    "textCharacters": 294,
+    "bytes": 11958
+  },
+  {
+    "name": "long-report",
+    "pages": 7,
+    "textCharacters": 10860,
+    "bytes": 22757
+  },
+  {
+    "name": "organization",
+    "pages": 6,
+    "textCharacters": 4876,
+    "bytes": 28273
+  },
+  {
+    "name": "personal-data",
+    "pages": 4,
+    "textCharacters": 4242,
+    "bytes": 17820
+  },
+  {
+    "name": "register",
+    "pages": 5,
+    "textCharacters": 5525,
+    "bytes": 23133
+  },
+  {
+    "name": "browser-admin-rewards",
+    "pages": 3,
+    "textCharacters": 950,
+    "bytes": 16076
+  },
+  {
+    "name": "browser-cv",
+    "pages": 2,
+    "textCharacters": 1003,
+    "bytes": 16130
+  },
+  {
+    "name": "browser-uploaded-cv",
+    "pages": 1,
+    "textCharacters": 294,
+    "bytes": 11958
+  },
+  {
+    "name": "browser-organization",
+    "pages": 4,
+    "textCharacters": 3904,
+    "bytes": 25816
+  },
+  {
+    "name": "browser-partner",
+    "pages": 1,
+    "textCharacters": 148,
+    "bytes": 10781
+  },
+  {
+    "name": "browser-personal-data",
+    "pages": 2,
+    "textCharacters": 1956,
+    "bytes": 13648
+  }
+]

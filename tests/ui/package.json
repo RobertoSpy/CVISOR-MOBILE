@@ -1,0 +1,12 @@
+{
+  "name": "cvisor-mobile-ui-tests",
+  "private": true,
+  "type": "module",
+  "description": "UI tests of the Flutter app's web build, on the simulated API of the web app's UI tests (frontend/tests/e2e/fixture-server.mjs).",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

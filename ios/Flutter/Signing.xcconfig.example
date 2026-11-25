@@ -1,0 +1,6 @@
+// Copy to Signing.xcconfig (ignored) on the Mac after creating the Apple Developer identity.
+DEVELOPMENT_TEAM = REPLACE_WITH_APPLE_TEAM_ID
+CODE_SIGN_STYLE = Automatic
+// iOS OAuth client from the same Google Cloud project as backend GOOGLE_CLIENT_ID.
+GOOGLE_IOS_CLIENT_ID = REPLACE_WITH_IOS_CLIENT_ID.apps.googleusercontent.com
+GOOGLE_IOS_REVERSED_CLIENT_ID = com.googleusercontent.apps.REPLACE_WITH_IOS_CLIENT_ID
