@@ -297,6 +297,63 @@ class _WarnSheetState extends State<_WarnSheet> {
       );
 }
 
+/// Credits as a gift: the student sees the reason in the notification and the credits in their history.
+Future<void> showGiftCreditsSheet(BuildContext context, {required Object id, required String name, VoidCallback? onGiven}) =>
+    showAkSheet(context, builder: (_) => _GiftSheet(id: id, name: name, onGiven: onGiven));
+
+class _GiftSheet extends StatefulWidget {
+  const _GiftSheet({required this.id, required this.name, this.onGiven});
+  final Object id;
+  final String name;
+  final VoidCallback? onGiven;
+  @override
+  State<_GiftSheet> createState() => _GiftSheetState();
+}
+
+class _GiftSheetState extends State<_GiftSheet> {
+  final _amount = TextEditingController(text: '25'), _reason = TextEditingController();
+  // One key per open sheet: a retry after a timeout is the same gift, never a second one.
+  final _key = 'gift-${DateTime.now().microsecondsSinceEpoch}-${identityHashCode(Object())}';
+  bool _busy = false;
+  @override
+  void dispose() { _amount.dispose(); _reason.dispose(); super.dispose(); }
+
+  Future<void> _give() async {
+    final n = int.tryParse(_amount.text.trim());
+    if (n == null || n < 1 || n > 1000) { toast('Alege între 1 și 1000 de credite.', error: true); return; }
+    if (_reason.text.trim().length < 3) { toast('Scrie motivul, în cel puțin 3 caractere.', error: true); return; }
+    setState(() => _busy = true);
+    try {
+      await api.post('/api/admin/users/${widget.id}/credits', {'amount': n, 'reason': _reason.text.trim(), 'idempotency_key': _key});
+      toast('${widget.name} a primit $n credite.', success: true);
+      widget.onGiven?.call();
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      toast(errMsg(e, 'Nu am putut da creditele.'), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AkSheet(
+        title: 'Credite cadou',
+        footer: [
+          AkButton('Renunță', kind: AkBtnKind.ghost, onTap: () => Navigator.of(context).pop()),
+          AkButton(_busy ? 'Se trimite…' : 'Dă credite', enabled: !_busy, onTap: _give),
+        ],
+        children: [
+          Text('${widget.name} le primește imediat, cu motivul de mai jos în notificare. Nu contează în clasamentul sezonului.', style: akSub),
+          AkChips(children: [
+            for (final n in const [10, 25, 50, 100])
+              AkChip('$n', selected: _amount.text == '$n', onTap: () => setState(() => _amount.text = '$n')),
+          ]),
+          AkField(label: 'Credite', child: AkInput(controller: _amount, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+          AkField(label: 'Motivul', child: AkInput(controller: _reason, lines: 3, maxLength: 200, hint: 'De ce primește creditele')),
+        ],
+      );
+}
+
 /// Deleting an account: irreversible, the user gets an email with the reason.
 Future<void> showDeleteUserSheet(BuildContext context, {required Object id, required String name, required String email, required String roleLabel, required VoidCallback onDeleted}) =>
     showAkSheet(context, builder: (_) => _DeleteUserSheet(id: id, name: name, email: email, roleLabel: roleLabel, onDeleted: onDeleted));

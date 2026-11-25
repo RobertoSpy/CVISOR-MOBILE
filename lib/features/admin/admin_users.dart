@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
-import '../../core/ui/widgets.dart' show CssText;
+import '../../core/ui/widgets.dart' show CssText, PaPressable;
 import '../../core/ui/overlays.dart';
 import 'admin_home.dart' show refreshSignals;
 import '../common/profile_previews.dart';
@@ -51,7 +51,7 @@ const _tints = {
 
 // ── /admin/users ──────────────────────────────────────────────────────────────
 
-/// useAdminUsers: search by name or email (after 300 ms), one filter, newest first, "load more".
+/// useAdminUsers: search by name or email (after 300 ms), one filter, newest first, one page at a time with a chosen size.
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const AdminUsersScreen({super.key, this.filter});
   final String? filter;
@@ -69,7 +69,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   late String _filter = _filters.any((f) => f.$1 == widget.filter)
       ? widget.filter!
       : 'all';
-  int _page = 1, _totalPages = 1, _request = 0;
+  int _page = 1, _totalPages = 1, _total = 0, _size = 25, _request = 0;
 
   @override
   void initState() {
@@ -102,7 +102,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       _error = '';
     });
     try {
-      final params = <String, Object?>{'page': page, 'limit': 30};
+      final params = <String, Object?>{'page': page, 'limit': _size};
       if (_filter == 'pending') {
         params['pending'] = 'true';
       } else if (_filter != 'all') {
@@ -112,9 +112,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       final r = asMap(await api.get('/api/admin/users', params));
       if (id != _request || !mounted) return;
       setState(() {
-        _users = page == 1
-            ? asList(r['users'])
-            : [..._users, ...asList(r['users'])];
+        _users = asList(r['users']);
+        _total = toInt(asMap(r['pagination'])['total'], _users.length);
         _counts = r['counts'] is Map ? asMap(r['counts']) : null;
         _totalPages = toInt(
           asMap(r['pagination'])['totalPages'],
@@ -222,13 +221,11 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 }(),
             ],
           ),
-        if (_page < _totalPages && _error.isEmpty)
-          AkButton(
-            _loading ? 'Se încarcă…' : 'Arată mai mulți',
-            kind: AkBtnKind.ghost,
-            block: true,
-            enabled: !_loading,
-            onTap: () => _load(_page + 1),
+        if (_error.isEmpty && _users.isNotEmpty)
+          AkPager(
+            page: _page, totalPages: _totalPages, total: _total, size: _size, enabled: !_loading,
+            onPage: _load,
+            onSize: (size) { setState(() => _size = size); _load(1); },
           ),
       ],
     );
@@ -494,6 +491,13 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
                   sub: opportunities.length == 1 ? '1 publicată' : '${opportunities.length} publicate', chevron: true),
           ]),
         ]),
+      if (manage && role == 'student')
+        AkSec(kicker: 'Credite', children: [
+          AkList(children: [
+            AkRow(onTap: () => showGiftCreditsSheet(context, id: user['id'], name: name, onGiven: _load),
+                leading: const AkIco('GiftLine', tone: AkTone.em), title: 'Dă credite cadou', sub: 'Cu un motiv pe care studentul îl vede', chevron: true),
+          ]),
+        ]),
       if (manage)
         AkSec(kicker: 'Acțiuni', children: [
           AkList(children: [
@@ -634,6 +638,74 @@ class _AdminOrganizationProfileScreenState
       backHref: '/admin/users/${widget.id}',
       backLabel: 'Înapoi la utilizator',
       onRefresh: _load,
+    );
+  }
+}
+
+/// The pages of a list: which rows are on screen, the page numbers (first, last and those around the current
+/// one) and how many rows a page shows, as on the web.
+class AkPager extends StatelessWidget {
+  const AkPager({super.key, required this.page, required this.totalPages, required this.total, required this.size, required this.onPage, required this.onSize, this.enabled = true});
+  final int page, totalPages, total, size;
+  final ValueChanged<int> onPage;
+  final ValueChanged<int> onSize;
+  final bool enabled;
+  static const sizes = [10, 25, 50, 100];
+
+  static List<int?> items(int page, int totalPages) {
+    final wanted = {1, totalPages, page - 1, page, page + 1}.where((n) => n >= 1 && n <= totalPages).toList()..sort();
+    final out = <int?>[];
+    for (var i = 0; i < wanted.length; i++) {
+      if (i > 0 && wanted[i] - wanted[i - 1] > 1) out.add(null);
+      out.add(wanted[i]);
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final from = total == 0 ? 0 : (page - 1) * size + 1, to = (page * size).clamp(0, total);
+    Widget cell(String text, {int? to, bool current = false, String? label}) => Semantics(
+          button: to != null, selected: current, label: label ?? text,
+          child: PaPressable(
+            onTap: to == null || !enabled ? null : () => onPage(to), scale: .96,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: current ? Ak.grad : null, color: current ? null : Colors.white, borderRadius: BorderRadius.circular(12),
+                border: current ? null : Border.all(color: Pa.b100),
+              ),
+              child: Opacity(opacity: to == null && !current ? .45 : 1,
+                  child: ExcludeSemantics(child: Text(text, style: PaType.text(14, weight: FontWeight.w600, color: current ? Colors.white : Pa.b800)))),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(total == 0 ? 'Niciun cont' : '${roNum(from)}–${roNum(to)} din ${roNum(total)}', style: akHint, textAlign: TextAlign.center),
+        if (totalPages > 1) ...[
+          const SizedBox(height: 10),
+          Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+            cell('‹', to: page > 1 ? page - 1 : null, label: 'Pagina anterioară'),
+            for (final n in items(page, totalPages))
+              n == null ? const SizedBox(width: 20, height: 40, child: Center(child: Text('…'))) : cell('$n', to: n == page ? null : n, current: n == page, label: 'Pagina $n'),
+            cell('›', to: page < totalPages ? page + 1 : null, label: 'Pagina următoare'),
+          ]),
+        ],
+        const SizedBox(height: 10),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text('Pe pagină', style: akHint),
+          const SizedBox(width: 8),
+          SizedBox(width: 110, child: AkSelect(
+            title: 'Conturi pe pagină', value: '$size', enabled: enabled,
+            options: [for (final n in sizes) ('$n', '$n', false)],
+            onChanged: (v) => onSize(int.parse(v)),
+          )),
+        ]),
+      ]),
     );
   }
 }
