@@ -45,6 +45,8 @@ class HoursList extends StatelessWidget {
           final totals = asMap(data['totals']);
           return RegCol([
             if (scope != 'queue') PaKpis(items: [(fmtMinutes(totals['approved_minutes']), 'confirmate'), (fmtMinutes(totals['pending_minutes']), 'în așteptare')]),
+            if (scope == 'queue' && access.everywhere('hours_approve'))
+              RegAction('Preia prezențele', () async { await regApi.post<dynamic>(regPath(access.orgId, 'hours/sync-presence'), {}); await reload(); }, icon: 'clock'),
             if (scope == 'mine') RegAction('Cere ore', () async { if (await editHours(context, access)) await reload(); }, kind: PaBtnKind.blue, icon: 'plus'),
             if (rows.isEmpty) PaEmpty(icon: 'clock', title: scope == 'queue' ? 'Nicio cerere de aprobat' : 'Nicio activitate încă',
                 text: scope == 'mine' ? 'Trimite o cerere de ore pentru munca făcută. Contează după ce o confirmă organizația.' : null),
@@ -189,7 +191,7 @@ class HoursDetail extends StatelessWidget {
                 RegAction('Cere completări', () => _decide(context, h, same, 'needs_info', reload)),
                 RegAction('Respinge', () => _decide(context, h, same, 'reject', reload), kind: PaBtnKind.red),
               ],
-              if (status == 'approved' && truthy(h['can_decide'])) RegAction('Corectează', () => _correct(context, h, reload), icon: 'edit'),
+              if (truthy(h['can_correct'])) RegAction('Corectează', () => _correct(context, h, reload), icon: 'edit'),
             ]),
           ]);
         },

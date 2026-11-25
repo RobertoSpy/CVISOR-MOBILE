@@ -129,6 +129,8 @@ class _OverlayEditorState extends State<OverlayEditor> {
     await regForm(context, title: 'Câmp', submit: 'Gata', fields: [
       RegField('key', 'Câmp', type: RegType.select, required: true, initial: f.key,
           options: [for (final c in _catalog) (str(c['key']), '${c['label']}${truthy(c['sensitive']) ? ' · date sensibile' : ''}')]),
+      RegField('text', 'Textul', type: RegType.multiline, initial: f.text ?? 'Scrie textul aici', visible: (v) => v['key'] == 'composed',
+          hint: 'Scrie {volunteer_name} pentru o valoare, {volunteer_name|b} pentru aldin, **cuvinte** pentru text aldin și [ ... ] pentru o parte care dispare când valoarea ei lipsește.'),
       RegField('font', 'Font', type: RegType.select, required: true, initial: f.font, options: const [('sans', 'Fără serife'), ('serif', 'Cu serife')]),
       RegField('bold', 'Aldin', type: RegType.toggle, initial: f.bold),
       RegField('size', 'Mărime', type: RegType.decimal, required: true, initial: f.size),
@@ -143,7 +145,8 @@ class _OverlayEditorState extends State<OverlayEditor> {
       if (r.width < minZone.width || r.height < minZone.height) throw 'Lățimea și înălțimea trebuie să fie de cel puțin 4 pt.';
       if (r.left < 0 || r.top < 0 || r.right > _size.width + .01 || r.bottom > _size.height + .01) throw 'Zona trebuie să fie pe pagină.';
       if (v['size'] < 5 || v['size'] > 48) throw 'Mărimea textului: între 5 și 48.';
-      _change(() { f.key = v['key']; f.font = v['font']; f.bold = v['bold']; f.size = v['size']; f.align = v['align']; f.overflow = v['overflow']; f.rect = r; });
+      if (v['key'] == 'composed' && '${v['text'] ?? ''}'.trim().isEmpty) throw 'Scrie textul câmpului.';
+      _change(() { f.text = v['key'] == 'composed' ? '${v['text']}'.trim() : null; f.key = v['key']; f.font = v['font']; f.bold = v['bold']; f.size = v['size']; f.align = v['align']; f.overflow = v['overflow']; f.rect = r; });
     });
   }
 

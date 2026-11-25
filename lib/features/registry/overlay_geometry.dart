@@ -2,11 +2,12 @@ import 'dart:ui';
 
 /// A zone of a template: PDF points, origin at the top left of the visible page (as the API stores it).
 class OverlayField {
-  OverlayField({required this.id, required this.key, required this.page, required this.rect, this.font = 'sans', this.bold = false, this.size = 11, this.align = 'left', this.overflow = 'shrink'});
+  OverlayField({required this.id, required this.key, required this.page, required this.rect, this.font = 'sans', this.bold = false, this.size = 11, this.align = 'left', this.overflow = 'shrink', this.text, this.line, this.indent});
   factory OverlayField.fromJson(Map<String, dynamic> j) {
     double n(String k) => (j[k] as num?)?.toDouble() ?? 0;
     return OverlayField(id: '${j['id']}', key: '${j['key']}', page: (j['page'] as num?)?.toInt() ?? 0, rect: Rect.fromLTWH(n('x'), n('y'), n('width'), n('height')),
-        font: '${j['font'] ?? 'sans'}', bold: j['bold'] == true, size: (j['size'] as num?)?.toDouble() ?? 11, align: '${j['align'] ?? 'left'}', overflow: '${j['overflow'] ?? 'shrink'}');
+        font: '${j['font'] ?? 'sans'}', bold: j['bold'] == true, size: (j['size'] as num?)?.toDouble() ?? 11, align: '${j['align'] ?? 'left'}', overflow: '${j['overflow'] ?? 'shrink'}',
+        text: j['text'] as String?, line: (j['line'] as num?)?.toDouble(), indent: (j['indent'] as num?)?.toDouble());
   }
   final String id;
   String key;
@@ -16,11 +17,16 @@ class OverlayField {
   bool bold;
   double size;
 
+  /// Of a 'composed' field: its text with values in it, the distance of its lines and the indent of the first.
+  String? text;
+  double? line, indent;
+
   Map<String, dynamic> toJson() => {
         'id': id, 'key': key, 'page': page, 'x': round2(rect.left), 'y': round2(rect.top), 'width': round2(rect.width), 'height': round2(rect.height),
         'font': font, 'bold': bold, 'size': size, 'align': align, 'overflow': overflow,
+        if (key == 'composed') ...{'text': text ?? '', 'line': ?line, 'indent': ?indent},
       };
-  OverlayField copyWith({required String id}) => OverlayField(id: id, key: key, page: page, rect: rect.translate(8, 8), font: font, bold: bold, size: size, align: align, overflow: overflow);
+  OverlayField copyWith({required String id}) => OverlayField(id: id, key: key, page: page, rect: rect.translate(8, 8), font: font, bold: bold, size: size, align: align, overflow: overflow, text: text, line: line, indent: indent);
 }
 
 double round2(double v) => (v * 100).roundToDouble() / 100;
