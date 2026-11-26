@@ -26,7 +26,7 @@ void registerRegistryScreens() {
     '/app/echipa': (s) => const TeamScreen(),
     '/app/cotizatie': (s) => const MyMoneyScreen(),
     '/app/contracte': (s) => StudentContractsRoute(tab: s.uri.queryParameters['tab']),
-    '/organization/registru-voluntari': (s) => const OrgRegistryRoute(),
+    '/organization/registru-voluntari': (s) => OrgRegistryRoute(tab: s.uri.queryParameters['tab']),
     '/document/:uuid': (s) => VerifyDocumentScreen(uuid: s.pathParameters['uuid']!),
   });
 }
@@ -110,15 +110,16 @@ List<(String, String, Widget Function())> registryTabs(RegAccess a, {required Fu
     ];
 
 class RegistryHub extends StatefulWidget {
-  const RegistryHub({super.key, required this.access, required this.onSettings});
+  const RegistryHub({super.key, required this.access, required this.onSettings, this.initialTab});
   final RegAccess access;
+  final String? initialTab;
   final Future<void> Function() onSettings;
   @override
   State<RegistryHub> createState() => _RegistryHubState();
 }
 
 class _RegistryHubState extends State<RegistryHub> {
-  String? _tab;
+  late String? _tab = widget.initialTab;
   @override
   Widget build(BuildContext context) {
     final tabs = registryTabs(widget.access, onSettings: widget.onSettings);
@@ -209,7 +210,9 @@ class _StudentContractsRouteState extends State<StudentContractsRoute> {
 
 /// The organization's registry; before launch (or off its pilot) the page it had.
 class OrgRegistryRoute extends ConsumerStatefulWidget {
-  const OrgRegistryRoute({super.key});
+  const OrgRegistryRoute({super.key, this.tab});
+  /// The tab a link opens (the site's names; its "letterhead" lives under "templates" here).
+  final String? tab;
   @override
   ConsumerState<OrgRegistryRoute> createState() => _OrgRegistryRouteState();
 }
@@ -246,7 +249,7 @@ class _OrgRegistryRouteState extends ConsumerState<OrgRegistryRoute> {
       Row(children: [const PaBack(href: '/organization/students', label: 'Voluntari'), const SizedBox(width: 12), Expanded(child: Text('Registrul voluntarilor', style: PaType.stitle))]),
       if (a == null && _error != null) PaError(message: regError(_error!), onRetry: _load)
       else if (a == null) const PaSkeleton(height: 180)
-      else RegistryHub(key: ValueKey('hub-$_refresh'), access: a, onSettings: _load),
+      else RegistryHub(key: ValueKey('hub-$_refresh'), access: a, onSettings: _load, initialTab: widget.tab == 'letterhead' ? 'templates' : widget.tab),
     ]);
   }
 }

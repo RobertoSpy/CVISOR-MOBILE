@@ -94,7 +94,7 @@ const permissionLabels = {
   'signature_apply': 'Semnătura organizației', 'tasks_manage': 'Taskuri', 'hours_approve': 'Aprobă ore', 'dues_manage': 'Cotizații',
   'scoring_manage': 'Punctaj', 'import_manage': 'Import Excel',
 };
-const signMethodLabels = {'in_app': 'În aplicație', 'external_upload': 'Încarc documentul semnat (ROeID sau scanat)', 'paper': 'Predau hârtia semnată'};
+const signMethodLabels = {'in_app': 'În aplicație', 'external_upload': 'Semnat în afara aplicației (ROeID sau scanat)', 'paper': 'Predau hârtia semnată'};
 const duesStatusLabels = {'up_to_date': 'La zi', 'due_soon': 'Scadentă curând', 'announced': 'Plată anunțată', 'overdue': 'Restantă'};
 const duesPeriodLabels = {'monthly': 'Lunară', 'semester': 'Semestrială', 'annual': 'Anuală'};
 const duesMethodLabels = {'bank': 'Transfer bancar', 'cash': 'Cash', 'link': 'Link de plată'};
@@ -410,6 +410,7 @@ Future<String?> askReason(BuildContext context, String title, {String label = 'M
 Future<PickedFile?> pickFilePdf() => pickFile(extensions: const ['pdf']);
 Future<PickedFile?> pickFileXlsx() => pickFile(extensions: const ['xlsx']);
 Future<PickedFile?> pickDocument() => pickFile(extensions: const ['pdf', 'png', 'jpg', 'jpeg']);
+Future<PickedFile?> pickImageFile() => pickFile(extensions: const ['png', 'jpg', 'jpeg']);
 
 MultipartFile regFile(PickedFile f) => MultipartFile.fromBytes(f.bytes, filename: f.name, contentType: DioMediaType.parse(switch (f.name.split('.').last.toLowerCase()) {
       'pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' || 'jpeg' => 'image/jpeg',

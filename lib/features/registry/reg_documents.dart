@@ -176,6 +176,40 @@ class OrgLetterhead extends StatelessWidget {
       );
 }
 
+/// The scanned signature with the stamp: the organization account sets it; documents issued by those who may sign carry it.
+class OrgSignature extends StatelessWidget {
+  const OrgSignature({super.key, required this.access});
+  final RegAccess access;
+  String get _path => regPath(access.orgId, 'signature');
+
+  @override
+  Widget build(BuildContext context) => RegLoad<Map<String, dynamic>>(
+        load: () async => asMap(await regApi.get(_path)),
+        builder: (context, data, reload) {
+          final s = asMap(data['signature']);
+          return RegCard(
+            title: 'Semnătura și ștampila organizației',
+            lines: [
+              'O imagine PNG (de preferat cu fundal transparent) sau JPG cu semnătura reprezentantului legal și ștampila. Se aplică automat pe documentele emise de cei care pot semna în numele organizației.',
+              if (s.isEmpty) 'Nu există o semnătură încărcată: documentele se semnează olograf sau cu ROeID și se încarcă înapoi.' else 'Semnătura actuală · ${fmtDay(s['updated_at'])}',
+              if (!truthy(data['can_apply'])) 'Documentele emise de tine nu primesc semnătura organizației: doar cei cu permisiunea de a semna o aplică.',
+            ],
+            actions: [
+              if (access.isOrg) RegAction(s.isEmpty ? 'Încarcă semnătura' : 'Înlocuiește semnătura', () async {
+                final f = await pickImageFile();
+                if (f == null) return;
+                await uploadTo(_path, f);
+                toast('Semnătura a fost salvată.', success: true);
+                await reload();
+              }, kind: PaBtnKind.blue, icon: 'plus'),
+              if (s.isNotEmpty) RegAction('Semnătura actuală', () => openPrivateFile(context, '$_path/file', 'semnatura'), icon: 'eye'),
+              if (access.isOrg && s.isNotEmpty) RegAction('Elimină semnătura', () async { if (await confirmSheet(context, title: 'Elimini semnătura?', message: 'Documentele deja emise rămân neschimbate.', confirm: 'Elimină', danger: true)) { await regApi.delete<dynamic>(_path); await reload(); } }, kind: PaBtnKind.red),
+            ],
+          );
+        },
+      );
+}
+
 class OrgTemplates extends StatelessWidget {
   const OrgTemplates({super.key, required this.access});
   final RegAccess access;
@@ -205,6 +239,7 @@ class OrgTemplates extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RegCol([
         OrgLetterhead(access: access),
+        OrgSignature(access: access),
         RegLoad<Map<String, dynamic>>(
           load: () async => asMap(await regApi.get(regPath(access.orgId, 'templates'))),
           builder: (context, data, reload) {

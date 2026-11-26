@@ -212,14 +212,21 @@ class OrgContractCard extends StatelessWidget {
     if (await regForm(context, title: 'Act adițional', fields: [
       RegField('type', 'Tip', type: RegType.select, required: true, options: optionsOf(amendmentTypeLabels)),
       RegField('effective_on', 'Produce efecte din', type: RegType.date, required: true, initial: todayIso()),
-      RegField('end_date', 'Noua dată de încetare', type: RegType.date, required: true, visible: (v) => is_(v, 'extension')),
+      RegField('months', 'Prelungire cu', type: RegType.select, required: true, initial: '12', options: const [('6', '6 luni'), ('12', '12 luni'), ('24', '24 de luni'), ('date', 'Altă dată')], visible: (v) => is_(v, 'extension')),
+      RegField('end_date', 'Noua dată de încetare', type: RegType.date, required: true, visible: (v) => is_(v, 'extension') && v['months'] == 'date'),
       RegField('resume', 'Reia activitatea', type: RegType.toggle, visible: (v) => is_(v, 'suspension')),
       RegField('until', 'Suspendat până la', type: RegType.date, visible: (v) => is_(v, 'suspension')),
       RegField('role_name', 'Noul rol', initial: contract['role_name'], visible: (v) => is_(v, 'role_change')),
       RegField('department_name', 'Noul departament', initial: contract['department_name'], visible: (v) => is_(v, 'role_change')),
       RegField('coordinator_name', 'Noul coordonator', required: true, visible: (v) => is_(v, 'coordinator_change')),
       RegField('description', 'Conținutul modificării', type: RegType.multiline, required: true, visible: (v) => is_(v, 'other')),
-    ], onSubmit: (v) async => regApi.post<dynamic>('$_path/amendments', {'type': v.remove('type'), 'effective_on': v.remove('effective_on'), 'new_values': _clean(v)}))) {
+    ], onSubmit: (v) async {
+      final months = v.remove('months');
+      final values = _clean(v);
+      if (v['type'] == 'extension' && months != null && months != 'date') { values.remove('end_date'); values['months'] = int.parse(str(months)); }
+      if (v['type'] != 'extension') values.remove('end_date');
+      await regApi.post<dynamic>('$_path/amendments', {'type': values.remove('type'), 'effective_on': values.remove('effective_on'), 'new_values': values});
+    })) {
       await onChanged();
     }
   }
@@ -556,9 +563,24 @@ class _SignSheetState extends State<SignSheet> {
   late String _method = signMethods(widget.settings).keys.first;
   bool _accepted = false, _uploaded = false, _packetOpened = false;
   String get _path => '/api/registry/me/contracts/${widget.contract['id']}';
+  // The identity filled in for an earlier contract (never the CNP) fills this one.
+  Map<String, dynamic> _known = const {};
+  late final Future<void> _loaded = _loadKnown();
+
+  Future<void> _loadKnown() async {
+    if (asMap(widget.contract['volunteer_identity'])['birth_date'] != null) return;
+    try { _known = asMap(asMap(await regApi.get('/api/registry/me/identity'))['identity']); } catch (_) { _known = const {}; }
+  }
+
+  Object? _initial(String key, [Object? fallback]) => asMap(widget.contract['volunteer_identity'])[key] ?? _known[key] ?? fallback;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder<void>(
+        future: _loaded,
+        builder: (context, snap) => snap.connectionState == ConnectionState.done ? _form(context) : const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+      );
+
+  Widget _form(BuildContext context) {
     final methods = signMethods(widget.settings);
     return RegCol([
       if (truthy(widget.contract['has_signing_packet']))
@@ -581,17 +603,18 @@ class _SignSheetState extends State<SignSheet> {
       if (_method == 'paper') const PaNote('Printează, semnează și predă documentul. Organizația confirmă primirea.', tone: PaNoteTone.blue),
       CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, value: _accepted, onChanged: (v) => setState(() => _accepted = v == true),
           title: Text('Am citit contractul și anexele și sunt de acord.', style: PaType.text(14, height: 1.4))),
+      if (_known.isNotEmpty) const PaNote('Am completat datele din contractul tău anterior. Verifică-le înainte să trimiți.', tone: PaNoteTone.blue),
       RegForm(
         submit: 'Semnează', onDone: () => Navigator.of(context).pop(true),
         fields: [
-          RegField('legal_name', 'Nume din actul de identitate', required: true, initial: widget.contract['student_name']),
-          const RegField('birth_date', 'Data nașterii', type: RegType.date, required: true),
-          const RegField('address', 'Domiciliu', required: true),
-          const RegField('id_document', 'Act de identitate', type: RegType.select, required: true, options: [('CI', 'Carte de identitate'), ('pasaport', 'Pașaport')], initial: 'CI'),
-          RegField('id_series', 'Seria', visible: (v) => v['id_document'] == 'CI'),
-          const RegField('id_number', 'Numărul', required: true),
+          RegField('legal_name', 'Nume din actul de identitate', required: true, initial: _initial('legal_name', widget.contract['student_name'])),
+          RegField('birth_date', 'Data nașterii', type: RegType.date, required: true, initial: _initial('birth_date')),
+          RegField('address', 'Domiciliu', required: true, initial: _initial('address')),
+          RegField('id_document', 'Act de identitate', type: RegType.select, required: true, options: const [('CI', 'Carte de identitate'), ('pasaport', 'Pașaport')], initial: _initial('id_document', 'CI')),
+          RegField('id_series', 'Seria', initial: _initial('id_series'), visible: (v) => v['id_document'] == 'CI'),
+          RegField('id_number', 'Numărul', required: true, initial: _initial('id_number')),
           if (truthy(widget.settings['collect_cnp'])) const RegField('cnp', 'CNP', hint: 'Se păstrează criptat și apare doar în documentele acestui contract.'),
-          const RegField('phone', 'Telefon'),
+          RegField('phone', 'Telefon', initial: _initial('phone')),
         ],
         onSubmit: (v) async {
           if (!_accepted) throw 'Bifează că ai citit contractul.';

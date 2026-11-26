@@ -1,0 +1,24 @@
+import { test, authenticate, prepare, open, expectText, revealText, tapText } from './helpers.mjs';
+
+// The organization's scanned signature and the identity carried over from the previous contract, on a phone.
+
+test.beforeEach(async ({ page, request }) => { await prepare(page, request); });
+
+test('the volunteer signs with the details of the previous contract filled in', async ({ page, context }, info) => {
+  await authenticate(context, 'student');
+  await open(page, '/app/contracte');
+  await revealText(page, 'Citește și semnează');
+  await tapText(page, 'Citește și semnează');
+  await revealText(page, 'Am completat datele din contractul tău anterior.', { partial: true });
+  await revealText(page, 'Iași, Str. Exemplu 1');
+  await page.screenshot({ path: info.outputPath('sign-prefilled.png') });
+});
+
+test('the organization sees where to upload its signature and stamp', async ({ page, context }, info) => {
+  await authenticate(context, 'organization');
+  // The link of a notification or of the site opens the tab directly.
+  await open(page, '/organization/registru-voluntari?tab=letterhead');
+  await revealText(page, 'Semnătura și ștampila organizației');
+  await expectText(page, 'Încarcă semnătura');
+  await page.screenshot({ path: info.outputPath('signature-card.png') });
+});
