@@ -210,8 +210,8 @@ class _OrgScoreState extends State<OrgScore> {
   int _view = 0;
   @override
   Widget build(BuildContext context) => RegCol([
-        PaSegmented(items: const ['Sinteză', 'Bareme', 'De aprobat'], index: _view, onChanged: (i) => setState(() => _view = i)),
-        if (_view == 2) ScoreReviews(access: widget.access) else if (_view == 1) OrgRulesets(access: widget.access) else ...[
+        PaSegmented(items: const ['Sinteză', 'Bareme', 'De aprobat', 'Contestații'], index: _view, onChanged: (i) => setState(() => _view = i)),
+        if (_view == 3) OpenContests(access: widget.access) else if (_view == 2) ScoreReviews(access: widget.access) else if (_view == 1) OrgRulesets(access: widget.access) else ...[
           SemesterPicker(value: _semester, onChanged: (v) => setState(() => _semester = v)),
           RegLoad<Map<String, dynamic>>(
             key: ValueKey('summary-$_semester'),
@@ -233,6 +233,28 @@ class _OrgScoreState extends State<OrgScore> {
           ),
         ],
       ]);
+}
+
+/// Every open contest of the organization in one place, answered without opening each member.
+class OpenContests extends StatelessWidget {
+  const OpenContests({super.key, required this.access});
+  final RegAccess access;
+  @override
+  Widget build(BuildContext context) => RegLoad<List<Map<String, dynamic>>>(
+        load: () async => asList(asMap(await regApi.get(regPath(access.orgId, 'score/contests')))['entries']),
+        builder: (context, rows, reload) => RegCol([
+          if (rows.isEmpty) const PaEmpty(icon: 'check', title: 'Nicio contestație deschisă'),
+          for (final e in rows) RegCol(gap: 4, [
+            Text(str(e['person_name']), style: PaType.title),
+            EntryCard(entry: e, actions: [
+              RegAction('Răspunde contestației', () async {
+                if (await regForm(context, title: 'Răspunde contestației', submit: 'Trimite', note: str(e['contest_reason']), fields: const [RegField('accept', 'Accept contestația', type: RegType.toggle), RegField('answer', 'Răspuns', type: RegType.multiline, required: true)],
+                    onSubmit: (v) async => regApi.post<dynamic>(regPath(access.orgId, 'score/entries/${e['id']}/contest-answer'), v))) { await reload(); }
+              }, kind: PaBtnKind.blue),
+            ]),
+          ]),
+        ]),
+      );
 }
 
 class ScoreReviews extends StatelessWidget {
