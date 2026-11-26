@@ -1225,7 +1225,7 @@
         },
         {
           "title": "4. Cine vede datele tale",
-          "content": "• Organizațiile la care aplici primesc profilul și, dacă îl atașezi, CV-ul tău, ca să îți poată evalua aplicarea. Din acel moment, ele folosesc datele ca operatori separați, pe propria răspundere.\n\n• Facultatea ta (reprezentanții ei pe CVISOR) vede statistici agregate și clasamentul studenților săi, în care apari ca prenume și inițială (de exemplu „Andrei P.”), sau cu numele complet dacă ai bifat opțiunea „Hall of Fame” din profil.\n\n• Ceilalți utilizatori autentificați văd profilul tău public și numele tău în clasamentul de sezon, dacă ai activitate în sezon. Clasamentul nu este vizibil vizitatorilor neautentificați.\n\n• Oricine pe internet poate vedea profilurile organizațiilor, oportunitățile publice, CV-ul tău (numai dacă alegi tu să-l faci public) și, pe pagina publică a facultății, top 5 studenți: ca prenume și inițială, fără poză, sau cu numele complet, poza și link spre profil dacă ai bifat opțiunea „Hall of Fame”.\n\nLa recrutările de voluntari, numărul de aplicanți și de vizualizări este vizibil doar organizației care a postat recrutarea."
+          "content": "• Organizațiile la care aplici primesc profilul și, dacă îl atașezi, CV-ul tău, ca să îți poată evalua aplicarea. Din acel moment, ele folosesc datele ca operatori separați, pe propria răspundere.\n\n• Facultatea ta (reprezentanții ei pe CVISOR) vede statistici agregate și clasamentul studenților săi, în care apari ca prenume și inițială (de exemplu „Andrei P.”), sau cu numele complet dacă ai bifat opțiunea „Galeria de onoare” din profil.\n\n• Ceilalți utilizatori autentificați văd profilul tău public și numele tău în clasamentul de sezon, dacă ai activitate în sezon. Clasamentul nu este vizibil vizitatorilor neautentificați.\n\n• Oricine pe internet poate vedea profilurile organizațiilor, oportunitățile publice, CV-ul tău (numai dacă alegi tu să-l faci public) și, pe pagina publică a facultății, top 5 studenți: ca prenume și inițială, fără poză, sau cu numele complet, poza și link spre profil dacă ai bifat opțiunea „Galeria de onoare”.\n\nLa recrutările de voluntari, numărul de aplicanți și de vizualizări este vizibil doar organizației care a postat recrutarea."
         },
         {
           "title": "5. Furnizori care ne ajută (persoane împuternicite)",
@@ -1410,7 +1410,7 @@
       "subtitle": "Schimbă parola, autentificare"
     },
     "sessions": {
-      "title": "Sesiuni Active",
+      "title": "Sesiuni active",
       "subtitle": "Gestionează dispozitivele conectate"
     },
     "legal": {
@@ -1660,7 +1660,7 @@
   },
   "studentProfilePage": {
     "hallOfFameBody": "Dacă ești în top 5 la facultatea ta, pagina publică a facultății te afișează cu numele complet, poza și link spre profil. Fără bifă apari doar ca prenume și inițială (de exemplu „Andrei P.”), fără poză.",
-    "hallOfFameTitle": "Apari cu numele complet în Hall of Fame",
+    "hallOfFameTitle": "Apari cu numele complet în Galeria de onoare",
     "fullName": "Nume Complet",
     "bio": "Descriere",
     "location": "Locatie",
@@ -2152,7 +2152,20 @@
     "importing": "Se importă…",
     "submit": "Trimite invitațiile",
     "importSuccess": "Invitațiile au fost trimise ({count}).",
-    "summary": "{invited} invitații trimise pe email. Cine nu are cont pe CVISOR și-l face din email (în 30 de zile) și intră direct în echipă."
+    "summary": "{invited} invitații trimise pe email. Cine nu are cont pe CVISOR și-l face din email (în 30 de zile) și intră direct în echipă.",
+    "unknownTitle": "Departamente pe care nu le aveți",
+    "unknownLead": "Aceste departamente din fișier nu există încă în organizație. Alegeți ce faceți cu fiecare, apoi continuați importul: toți voluntarii intră dintr-o singură dată.",
+    "rowsCount": "{n} voluntari",
+    "rowsCountOne": "1 voluntar",
+    "optCreate": "Creează",
+    "optExisting": "Existent",
+    "optNone": "Fără",
+    "existingLabel": "Pune-i în departamentul",
+    "suggestion": "Seamănă cu „{name}”: probabil e același.",
+    "createHint": "Se creează departamentul „{name}”. Îi completați descrierea apoi, din Departamente.",
+    "noneHint": "Voluntarii intră fără departament; îl puteți alege mai târziu.",
+    "continueImport": "Continuă importul",
+    "createDeptFailed": "Departamentul „{name}” nu a putut fi creat: {reason}"
   },
   "bulkOffboardModal": {
     "title": "Muți în alumni?",
@@ -2299,6 +2312,7 @@
     "general": "Voluntar General",
     "president": "Președinte",
     "vicePresident": "Vicepreședinte",
+    "secretaryGeneral": "Secretar General",
     "departmentCoordinator": "Coordonator Departament",
     "custom": "Rol Personalizat..."
   },
@@ -2442,7 +2456,7 @@
     "video": "🎬 Prezentare Video",
     "posts": "📢 Anunțuri Recente",
     "noPosts": "Niciun anunț publicat recent.",
-    "hallOfFame": "🏆 Hall of Fame",
+    "hallOfFame": "🏆 Galeria de onoare",
     "partners": "🤝 Parteneri Oficiali",
     "noPartners": "Niciun parteneriat adăugat.",
     "categoryScholarship": "Bursă",
@@ -2527,7 +2541,9 @@
     "shareTextFallback": "Descoperă această oportunitate pe CVISOR!"
   },
   "cvPublic": {
-    "notFound": "CV Negăsit — CVISOR",
+    "notFound": "CV indisponibil · CVISOR",
+    "unavailable": "CV indisponibil",
+    "requestLink": "Cere persoanei care ți-a trimis CV-ul să verifice dacă este public și să îți trimită linkul din „CV-ul meu”.",
     "title": "{name} · CV Profesional CVISOR",
     "description": "Vizualizează CV-ul verificat al lui {name} pe CVISOR.",
     "ogTitle": "{name} · CV CVISOR"
@@ -3451,6 +3467,8 @@
       "qrExpired": "Cod expirat",
       "validUntil": "Valabil până la {time}",
       "showHint": "Studenții acceptați îl scanează din aplicație și prezența intră direct în CV.",
+      "partyStaffOnly": "La petrecere, QR-ul are două roluri. Voluntarii și project managerul trebuie scanați: așa le intră petrecerea în CV, cu credite. Invitații îi puteți scana dacă vreți să știți cine a venit: apar ca prezenți, dar petrecerea nu le intră în CV. Pe cine n-ați scanat îl confirmați și manual, din lista de participanți.",
+      "partyGuestsOnly": "Petrecerea nu caută voluntari. Invitații îi puteți scana dacă vreți să știți cine a venit: apar ca prezenți, dar petrecerea nu le intră în CV. Dacă numiți un project manager, scanați-l și pe el: lui îi intră în CV.",
       "noCode": "Generați codul și țineți-l pe ecran la intrare sau tipăriți-l.",
       "validity": "Cât e valabil",
       "hours": "{n} ore",
@@ -3541,12 +3559,16 @@
       "until": "până pe {date}",
       "audienceAll": "Deschis tuturor",
       "audienceStudents": "Doar studenți verificați",
+      "audienceMembers": "Doar voluntarii voștri",
       "price": "Preț",
       "free": "Gratuit",
       "whatTheyGet": "Ce primesc participanții",
       "cvLine": "Intră în CV-ul lor, confirmat de organizație, după prezența prin QR.",
       "cvVolunteers": "Voluntarii și project managerul îl primesc în CV; invitații, nu.",
       "skills": "Aptitudini și etichete pe CV",
+      "skillsPlain": "Aptitudini și etichete",
+      "internal": "Eveniment intern: îl văd doar voluntarii voștri activi.",
+      "skillsParty": "Aptitudini și etichete în CV, doar pentru voluntari",
       "about": "Despre",
       "readMore": "Citește tot",
       "readLess": "Arată mai puțin",
@@ -3627,7 +3649,7 @@
       "spots": "{free} din {total} locuri libere",
       "more": "Arată mai multe",
       "participantsTab": "Participanți · {n}",
-      "volunteersTab": "Voluntari și PM · {n}",
+      "volunteersTab": "Echipa de organizare · {n}",
       "new": "Noi",
       "accepted": "Acceptați",
       "rejected": "Respinși",
@@ -3642,6 +3664,9 @@
       "reject": "Respinge",
       "remove": "Scoate",
       "present": "Prezent · în CV",
+      "presentGuest": "Prezent · invitat",
+      "markPresent": "Marchează prezent",
+      "toastGuestPresent": "Marcat prezent (invitat, fără CV).",
       "notScanned": "Nescanat",
       "interview": "Interviu {date}",
       "emptyNew": "Nicio aplicare nouă.",
@@ -3683,6 +3708,7 @@
       "toastAcceptAll": "Toate aplicările în așteptare au fost acceptate.",
       "toastAcceptAllFailed": "Aplicările nu s-au putut accepta. Încearcă din nou.",
       "toastAcceptAllPartial": "Au fost acceptate {n} din {total}. Restul au rămas în așteptare: încearcă din nou.",
+      "toastAcceptAllSpotsFull": "Au fost acceptați {n}: s-au ocupat toate locurile. Ceilalți {waiting} rămân pe lista de așteptare; dacă se eliberează un loc, îi puteți accepta.",
       "inviteEmailInvalid": "Scrieți o adresă de email completă, de forma nume@domeniu.ro.",
       "acceptAllOne": "Acceptă aplicarea nouă",
       "acceptAllTitle": "Acceptați toate aplicările noi?",
@@ -3803,10 +3829,30 @@
         "Vin la petrecere. Nu primesc activitate în CV."
       ],
       "roleVolunteer": [
-        "Voluntari",
-        "Ajută la organizare. În CV apar ca voluntari."
+        "Echipa de organizare",
+        "Oricine vrea să ajute la organizare, nu doar membrii voștri. Primesc rolul doar pentru acest eveniment și apar în CV ca voluntari."
+      ],
+      "visibility": "Cine vede evenimentul",
+      "visibilityPublic": "Public",
+      "visibilityMembers": "Doar voluntarii noștri",
+      "visibilityPublicHint": "Apare public, în orașul ales, iar urmăritorii voștri îl primesc.",
+      "visibilityMembersHint": "Eveniment intern: îl văd și se înscriu doar voluntarii activi ai organizației. Nu apare public și nu îl primesc urmăritorii. Se alege acum: după publicare nu mai poate deveni public.",
+      "roleMembersGuest": [
+        "Membrii care vin",
+        "Voluntarii voștri vin la petrecere ca invitați. QR-ul doar notează că au venit; petrecerea nu le intră în CV."
+      ],
+      "roleMembersParticipant": [
+        "Membrii care vin",
+        "Voluntarii voștri participă. Își confirmă prezența prin QR și primesc activitatea în CV."
+      ],
+      "roleTeamVolunteer": [
+        "Echipa de organizare",
+        "Membrii care organizează evenimentul (intrare, logistică…). Își confirmă prezența prin QR și apar în CV ca voluntari."
       ],
       "rolesHint": "Project managerul îl numiți după publicare, din lista de participanți.",
+      "internalHint": "Doar voluntarii voștri activi se pot înscrie, în rolurile alese aici. Project managerul îl numiți după publicare, din lista de participanți.",
+      "internalLocked": "Eveniment intern: îl văd doar voluntarii voștri activi. Se alege la publicare și nu se mai schimbă.",
+      "internalNote": "Evenimentul intern nu aduce puncte și nu apare public. Notificarea ajunge doar la voluntarii voștri activi.",
       "spots": "Locuri",
       "spotsHint": "Lăsați gol pentru nelimitat.",
       "spotsPh": "Nelimitat",
@@ -4425,8 +4471,8 @@
       "playVideo": "Pornește video: prezentarea facultății",
       "recent": "Anunțuri recente",
       "noRecent": "Niciun anunț sau eveniment deschis acum.",
-      "hall": "Hall of Fame",
-      "noHall": "Hall of Fame-ul apare după primele activități confirmate ale studenților.",
+      "hall": "Galeria de onoare",
+      "noHall": "Galeria de onoare apare după primele activități confirmate ale studenților.",
       "partners": "Parteneri oficiali",
       "noPartners": "Niciun partener sau asociație recunoscută încă.",
       "points": "{n} puncte",

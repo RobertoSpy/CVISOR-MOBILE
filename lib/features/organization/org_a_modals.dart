@@ -189,7 +189,7 @@ class _SeasonRewardState extends State<_SeasonReward> {
                   ]),
                   const SizedBox(height: 2),
                   why('Insignă Oficială pe CV:', 'Distincția a fost adăugată permanent pe profilul tău public.'),
-                  why('Înregistrat în Hall of Fame:', 'Rămâi înscris în Istoricul Sezoanelor din platformă.'),
+                  why('Înregistrat în Galeria de onoare:', 'Rămâi înscris în Istoricul Sezoanelor din platformă.'),
                   why('Recunoaștere & Vizibilitate:', 'Statut de excelență apreciat de organizații și universități.'),
                 ]),
               ),

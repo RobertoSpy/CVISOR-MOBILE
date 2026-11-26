@@ -2152,7 +2152,20 @@
     "importing": "Importing…",
     "submit": "Send the invitations",
     "importSuccess": "Invitations sent ({count}).",
-    "summary": "{invited} invitations sent by email. Anyone without a CVISOR account signs up from the email (within 30 days) and joins your team right away."
+    "summary": "{invited} invitations sent by email. Anyone without a CVISOR account signs up from the email (within 30 days) and joins your team right away.",
+    "unknownTitle": "Departments you don't have",
+    "unknownLead": "These departments in the file don't exist in the organization yet. Choose what to do with each, then continue the import: every volunteer goes in at once.",
+    "rowsCount": "{n} volunteers",
+    "rowsCountOne": "1 volunteer",
+    "optCreate": "Create",
+    "optExisting": "Existing",
+    "optNone": "None",
+    "existingLabel": "Put them in the department",
+    "suggestion": "Looks like “{name}”: probably the same one.",
+    "createHint": "The department “{name}” is created. Fill in its description later, from Departments.",
+    "noneHint": "The volunteers join without a department; you can choose one later.",
+    "continueImport": "Continue the import",
+    "createDeptFailed": "The department “{name}” could not be created: {reason}"
   },
   "bulkOffboardModal": {
     "title": "Move to alumni?",
@@ -2299,6 +2312,7 @@
     "general": "General Volunteer",
     "president": "President",
     "vicePresident": "Vice President",
+    "secretaryGeneral": "Secretary General",
     "departmentCoordinator": "Department Coordinator",
     "custom": "Custom Role..."
   },
@@ -2527,7 +2541,9 @@
     "shareTextFallback": "Discover this opportunity on CVISOR!"
   },
   "cvPublic": {
-    "notFound": "CV not found — CVISOR",
+    "notFound": "CV unavailable · CVISOR",
+    "unavailable": "CV unavailable",
+    "requestLink": "Ask the person who shared this CV to check that it is public and send you the link from My CV.",
     "title": "{name} · CVISOR Professional CV",
     "description": "View {name}'s verified CV on CVISOR.",
     "ogTitle": "{name} · CVISOR CV"
@@ -3451,6 +3467,8 @@
       "qrExpired": "Code expired",
       "validUntil": "Valid until {time}",
       "showHint": "Accepted students scan it in the app and the attendance goes straight onto their CV.",
+      "partyStaffOnly": "At a party the QR does two things. Volunteers and the project manager must be scanned: that puts the party on their CV, with credits. Guests you can scan if you want to know who came: they show as present, but the party doesn't go on their CV. Anyone you didn't scan you can confirm by hand from the participants list.",
+      "partyGuestsOnly": "This party takes no volunteers. Guests you can scan if you want to know who came: they show as present, but the party doesn't go on their CV. If you name a project manager, scan them too: it goes on their CV.",
       "noCode": "Generate the code and keep it on a screen at the door, or print it.",
       "validity": "How long it's valid",
       "hours": "{n} hours",
@@ -3541,12 +3559,16 @@
       "until": "until {date}",
       "audienceAll": "Open to everyone",
       "audienceStudents": "Verified students only",
+      "audienceMembers": "Only your volunteers",
       "price": "Price",
       "free": "Free",
       "whatTheyGet": "What participants get",
       "cvLine": "It goes on their CV, confirmed by the organization, after QR attendance.",
       "cvVolunteers": "Volunteers and the project manager get it on their CV; guests don't.",
       "skills": "Skills and tags on the CV",
+      "skillsPlain": "Skills and tags",
+      "internal": "Internal event: only your active volunteers see it.",
+      "skillsParty": "Skills and tags on the CV, for volunteers only",
       "about": "About",
       "readMore": "Read all",
       "readLess": "Show less",
@@ -3627,7 +3649,7 @@
       "spots": "{free} of {total} spots free",
       "more": "Show more",
       "participantsTab": "Participants · {n}",
-      "volunteersTab": "Volunteers and PM · {n}",
+      "volunteersTab": "Organizing team · {n}",
       "new": "New",
       "accepted": "Accepted",
       "rejected": "Declined",
@@ -3642,6 +3664,9 @@
       "reject": "Decline",
       "remove": "Remove",
       "present": "Present · on the CV",
+      "presentGuest": "Present · guest",
+      "markPresent": "Mark present",
+      "toastGuestPresent": "Marked present (guest, not on the CV).",
       "notScanned": "Not scanned",
       "interview": "Interview {date}",
       "emptyNew": "No new applications.",
@@ -3683,6 +3708,7 @@
       "toastAcceptAll": "All pending applications were accepted.",
       "toastAcceptAllFailed": "The applications could not be accepted. Please try again.",
       "toastAcceptAllPartial": "{n} of {total} were accepted. The others are still pending: please try again.",
+      "toastAcceptAllSpotsFull": "{n} accepted: all spots are now taken. The other {waiting} stay on the waiting list; if a spot frees up, you can accept them.",
       "inviteEmailInvalid": "Write a full email address, like name@domain.com.",
       "acceptAllOne": "Accept the new application",
       "acceptAllTitle": "Accept every new application?",
@@ -3803,10 +3829,30 @@
         "Come to the party. They don't get an activity on their CV."
       ],
       "roleVolunteer": [
-        "Volunteers",
-        "Help organize. They show on the CV as volunteers."
+        "Organizing team",
+        "Anyone who wants to help organize, not only your members. They get the role for this event only and show on the CV as volunteers."
+      ],
+      "visibility": "Who sees the event",
+      "visibilityPublic": "Public",
+      "visibilityMembers": "Only our volunteers",
+      "visibilityPublicHint": "It's public, in the chosen city, and your followers get it.",
+      "visibilityMembersHint": "Internal event: only the organization's active volunteers see it and sign up. It isn't public and followers don't get it. Chosen now: it can't become public after publishing.",
+      "roleMembersGuest": [
+        "Members coming",
+        "Your volunteers come to the party as guests. The QR only notes that they came; the party doesn't go on their CV."
+      ],
+      "roleMembersParticipant": [
+        "Members coming",
+        "Your volunteers take part. They confirm attendance by QR and get the activity on their CV."
+      ],
+      "roleTeamVolunteer": [
+        "Organizing team",
+        "Members who run the event (door, logistics…). They confirm attendance by QR and show on the CV as volunteers."
       ],
       "rolesHint": "You name the project manager after publishing, from the participants list.",
+      "internalHint": "Only your active volunteers can sign up, in the roles picked here. You name the project manager after publishing, from the participants list.",
+      "internalLocked": "Internal event: only your active volunteers see it. It's chosen when publishing and doesn't change.",
+      "internalNote": "An internal event earns no points and isn't public. The notification goes only to your active volunteers.",
       "spots": "Spots",
       "spotsHint": "Leave empty for unlimited.",
       "spotsPh": "Unlimited",

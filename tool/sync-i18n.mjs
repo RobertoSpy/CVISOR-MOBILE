@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const mobile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const web = path.join(mobile, '..', 'frontend', 'src');
+const web = path.join(mobile, '..', 'CVisor', 'frontend', 'src');
 const pairs = [
   ['shared/dictionaries/ro.json', 'ro.json'],
   ['shared/dictionaries/en.json', 'en.json'],
