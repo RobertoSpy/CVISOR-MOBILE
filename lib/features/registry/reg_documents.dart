@@ -34,7 +34,9 @@ class DocumentCard extends StatelessWidget {
       title: '${documentKindLabels[d['kind']] ?? ''}${d['number'] != null ? ' nr. ${d['number']}' : ''}', status: (documentStatusLabels[status] ?? status, toneOf(status)),
       reason: str(d['status_reason']),
       lines: [a == null ? str(d['org_name']) : str(d['person_name']), '${fmtDay(d['issued_on'])}${d['total_minutes'] != null ? ' · ${fmtMinutes(d['total_minutes'])}' : ''}',
-        if (a != null && str(d['last_error']).isNotEmpty) 'Eroare: ${d['last_error']}'],
+        if (a != null && str(d['last_error']).isNotEmpty) 'Eroare: ${d['last_error']}',
+        if (d['signed_at'] != null) 'Semnat de organizație la ${fmtDay(d['signed_at'])}. Acesta e exemplarul care se descarcă.'
+        else if (a != null && status == 'ready') 'Dacă semnezi olograf sau cu ROeID: deschide PDF-ul, semnează-l și încarcă-l înapoi.'],
       actions: [
         // A replaced or revoked copy stays readable in the form it was issued.
         if (status == 'ready' || status == 'superseded' || status == 'revoked') ...[
@@ -44,11 +46,26 @@ class DocumentCard extends StatelessWidget {
         if (str(d['verify_uuid']).isNotEmpty && status != 'pending' && status != 'failed') RegAction('Pagina de verificare', () async => context.push(verifyPath(d['verify_uuid'])), icon: 'shield'),
         if (a != null && a.has('documents_issue')) ...[
           if (status == 'failed' || status == 'pending') RegAction('Reia generarea', () => post('retry')),
+          if (status == 'ready') RegAction(d['signed_at'] != null ? 'Înlocuiește exemplarul semnat' : 'Încarcă exemplarul semnat', () async {
+            if (await pickAndUpload(regPath(a.orgId, 'documents/${d['id']}/signed-copy'), done: 'Exemplarul semnat a fost încărcat.')) await onChanged();
+          }, icon: 'plus'),
           if (status == 'ready') RegAction('Revocă', () async { final r = await askReason(context, 'Revocă documentul', danger: true); if (r != null) await post('revoke', {'reason': r}); }, kind: PaBtnKind.red),
         ],
       ],
     );
   }
+}
+
+/// The purpose of an attestation, picked from the usual ones; "Altul" is written.
+const attestationPurposeFields = [
+  RegField('purpose_kind', 'Scopul', type: RegType.select, required: true, options: [('scholarship', 'Bursă'), ('internship', 'Internship'), ('employer', 'Angajator'), ('other', 'Altul')]),
+  RegField('purpose', 'Alt scop', required: true, hint: 'Scrie pentru ce îți trebuie adeverința', visible: _isOther),
+];
+bool _isOther(Map<String, dynamic> v) => v['purpose_kind'] == 'other';
+const _purposeText = {'scholarship': 'dosar de bursă', 'internship': 'dosar de internship', 'employer': 'angajator'};
+Map<String, dynamic> withPurpose(Map<String, dynamic> v) {
+  final kind = v.remove('purpose_kind');
+  return {...v, 'purpose': kind == 'other' ? v['purpose'] : _purposeText[kind]};
 }
 
 class OrgDocuments extends StatefulWidget {
@@ -99,9 +116,9 @@ class MyAttestations extends StatelessWidget {
             if (await regForm(context, title: 'Cere o adeverință', submit: 'Trimite', fields: [
               RegField('org_id', 'Organizația', type: RegType.select, required: true, options: [for (final o in organizations) ('${o['org_id']}', str(o['org_name']))], initial: organizations.length == 1 ? organizations.first['org_id'] : null),
               const RegField('type', 'Tipul', type: RegType.select, required: true, options: [('member', 'De membru'), ('volunteer', 'De voluntar')], initial: 'volunteer'),
-              const RegField('purpose', 'Scopul', required: true, hint: 'De exemplu bursă, internship sau angajator'),
+              ...attestationPurposeFields,
               const RegField('include_hours', 'Include orele confirmate', type: RegType.toggle),
-            ], onSubmit: (v) async => regApi.post<dynamic>('/api/registry/me/attestations', {...v, 'org_id': toInt(v['org_id'])}))) {
+            ], onSubmit: (v) async => regApi.post<dynamic>('/api/registry/me/attestations', {...withPurpose(v), 'org_id': toInt(v['org_id'])}))) {
               toast('Cererea a fost trimisă.', success: true);
               await reload();
             }
@@ -123,8 +140,8 @@ class OrgAttestations extends StatelessWidget {
     return regForm(context, title: 'Adeverință nouă', fields: [
       RegField('student_id', 'Persoana', type: RegType.select, required: true, options: [for (final p in people) ('${p['student_id']}', str(p['full_name']))]),
       const RegField('type', 'Tipul', type: RegType.select, required: true, options: [('member', 'De membru'), ('volunteer', 'De voluntar')], initial: 'member'),
-      const RegField('purpose', 'Scopul', required: true), const RegField('include_hours', 'Include orele confirmate', type: RegType.toggle),
-    ], onSubmit: (v) async => regApi.post<dynamic>(regPath(access.orgId, 'attestations'), {...v, 'student_id': toInt(v['student_id'])}));
+      ...attestationPurposeFields, const RegField('include_hours', 'Include orele confirmate', type: RegType.toggle),
+    ], onSubmit: (v) async => regApi.post<dynamic>(regPath(access.orgId, 'attestations'), {...withPurpose(v), 'student_id': toInt(v['student_id'])}));
   }
 
   @override

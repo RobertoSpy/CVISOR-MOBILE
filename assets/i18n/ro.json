@@ -1155,7 +1155,7 @@
       "intro": "Acești Termeni și Condiții (\"Termeni\") reglementează accesul și utilizarea platformei digitale CVISOR. Ultima actualizare: Ianuarie 2026.",
       "questionsTitle": "Întrebări?",
       "questionsText": "Scrie-ne la contact@cvisor.ro pentru orice neclaritate.",
-      "updatedAt": "Ultima actualizare: Ianuarie 2026",
+      "updatedAt": "Ultima actualizare: Noiembrie 2026",
       "sections": [
         {
           "title": "1. Acceptarea termenilor",
@@ -1172,6 +1172,10 @@
         {
           "title": "3B. Conturi de Organizație",
           "content": "Organizațiile (asociații studențești, ONG-uri, companii) pot crea conturi pe CVISOR pentru a posta oportunități și evenimente. Prin crearea contului, reprezentantul confirmă că:\n\n- Are dreptul legal de a reprezenta organizația\n- Informațiile furnizate sunt corecte și actualizate\n- Evenimentele postate sunt reale și vor avea loc\n- Acceptă responsabilitatea pentru conținutul postat\n\nCVISOR își rezervă dreptul de a verifica și aproba conturile de organizație înainte de activare."
+        },
+        {
+          "title": "3C. Registrul voluntarilor și documentele emise",
+          "content": "Organizațiile care folosesc registrul voluntarilor întocmesc prin CVISOR contracte de voluntariat, acte adiționale, adeverințe, certificate și rapoarte de activitate. Organizația răspunde de conținutul acestor documente, de datele introduse și de respectarea Legii 78/2014 a voluntariatului, inclusiv atunci când pornește de la modelele standard oferite de CVISOR sau aplică semnătura și ștampila scanate încărcate de ea. CVISOR pune la dispoziție instrumentele, păstrează documentele și le face verificabile prin cod QR, dar nu oferă consultanță juridică și nu este parte în contractul de voluntariat."
         },
         {
           "title": "4. Reguli de utilizare",

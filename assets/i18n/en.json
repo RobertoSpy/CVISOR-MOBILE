@@ -1155,7 +1155,7 @@
       "intro": "These Terms and Conditions (\"Terms\") govern access to and use of the CVISOR digital platform. Last updated: January 2026.",
       "questionsTitle": "Questions?",
       "questionsText": "Write to us at contact@cvisor.ro for any clarifications.",
-      "updatedAt": "Last updated: January 2026",
+      "updatedAt": "Last updated: November 2026",
       "sections": [
         {
           "title": "1. Acceptance of Terms",
@@ -1172,6 +1172,10 @@
         {
           "title": "3B. Organization Accounts",
           "content": "Organizations (student associations, NGOs, companies) can create accounts on CVISOR to post opportunities and events. By creating an account, the representative confirms that:\n\n- They have the legal right to represent the organization\n- The information provided is accurate and up-to-date\n- The posted events are real and will take place\n- They accept responsibility for the content posted\n\nCVISOR reserves the right to verify and approve organization accounts before activation."
+        },
+        {
+          "title": "3C. Volunteer Register and Issued Documents",
+          "content": "Organizations using the volunteer register draw up volunteering contracts, amendments, attestations, certificates and activity reports through CVISOR. The organization is responsible for the content of these documents, for the data entered and for complying with Law 78/2014 on volunteering, including when it starts from CVISOR's standard templates or applies the scanned signature and stamp it uploaded. CVISOR provides the tools, keeps the documents and makes them verifiable by QR code, but gives no legal advice and is not a party to the volunteering contract."
         },
         {
           "title": "4. Usage Rules",

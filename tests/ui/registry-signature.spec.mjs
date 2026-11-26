@@ -22,3 +22,21 @@ test('the organization sees where to upload its signature and stamp', async ({ p
   await expectText(page, 'Încarcă semnătura');
   await page.screenshot({ path: info.outputPath('signature-card.png') });
 });
+
+test('the volunteer picks the attestation purpose from a list', async ({ page, context }, info) => {
+  await authenticate(context, 'student');
+  await open(page, '/app/contracte?tab=attestations');
+  await revealText(page, 'Cere o adeverință');
+  await tapText(page, 'Cere o adeverință');
+  await revealText(page, 'Scopul', { partial: true });
+  await tapText(page, 'Scopul', { partial: true, last: true });
+  await page.screenshot({ path: info.outputPath('attestation-purpose.png') });
+});
+
+test('the organization sees how to upload the copy it signed by hand', async ({ page, context }, info) => {
+  await authenticate(context, 'organization');
+  await open(page, '/organization/registru-voluntari?tab=documents');
+  await revealText(page, 'Încarcă exemplarul semnat');
+  await expectText(page, 'Dacă semnezi olograf sau cu ROeID', { partial: true });
+  await page.screenshot({ path: info.outputPath('signed-copy.png') });
+});

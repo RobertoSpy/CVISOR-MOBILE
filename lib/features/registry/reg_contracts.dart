@@ -24,6 +24,14 @@ Future<void> _openSigningPacket(BuildContext context, Map<String, dynamic> contr
     openPrivateFile(context, "/api/registry/contracts/${contract['id']}/signing-packet", "contract-anexe-${contract['register_number'] ?? contract['id']}");
 
 String _contractNumber(Map<String, dynamic> c) => c['register_number'] == null ? 'Neînregistrat' : 'Nr. ${c['register_number']}';
+/// In force and ending within 30 days: the register warns.
+bool expiresSoon(Map<String, dynamic> c) {
+  final end = DateTime.tryParse(str(c['end_date']));
+  if (end == null || !['active', 'suspended'].contains(c['status'])) return false;
+  final today = DateTime.parse(todayIso());
+  return !end.isBefore(today) && end.difference(today).inDays <= 30;
+}
+
 String _period(Map<String, dynamic> c) => '${fmtDay(c['start_date'])} – ${c['terminated_at'] != null ? fmtDay(c['terminated_at']) : c['end_date'] != null ? fmtDay(c['end_date']) : 'nedeterminat'}';
 
 List<RegField> _terms(Map<String, dynamic>? c, Map<String, dynamic> defaults) => [
@@ -252,6 +260,7 @@ class OrgContractCard extends StatelessWidget {
         '${_contractNumber(c)} · ${_period(c)}', [str(c['role_name']), str(c['department_name'])].where((e) => e.isNotEmpty).join(' · '),
         if (c['source'] == 'paper') 'Înregistrat de pe hârtie${truthy(c['has_signed_copy']) ? ' · copie semnată disponibilă' : ''}',
         if (c['volunteer_sign_method'] != null) 'Semnat: ${signMethodLabels[c['volunteer_sign_method']] ?? ''}',
+        if (expiresSoon(c)) '⚠ Expiră la ${fmtDay(c['end_date'])}. Se prelungește prin act adițional.',
         if (c['certificate_requested_at'] != null) 'Certificat cerut la ${fmtDay(c['certificate_requested_at'])}',
         if (str(c['close_error']).isNotEmpty) 'Închiderea nu a reușit: ${c['close_error']}',
       ],
