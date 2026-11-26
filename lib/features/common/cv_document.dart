@@ -225,6 +225,12 @@ class CvDocument extends ConsumerWidget {
             TextSpan(text: asList(m['role_history']).skip(1).map((r) => '${str(r['org_role'], c('roleFallback'))}${str(r['department_name']).isNotEmpty ? ' · ${r['department_name']}' : ''} (${monthYear(r['started_on'], l)}${r['ended_on'] != null ? ' – ${monthYear(r['ended_on'], l)}' : ''})').join('; ')),
           ]))),
           if (str(m['learnings']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text('• ${m['learnings']}', style: t(12, color: _s700, lh: 1.625))),
+          // What the organization confirmed in its volunteer register: time, up to 3 results, certificates.
+          if (toInt(asMap(m['confirmed'])['total_minutes']) > 0) Padding(padding: const EdgeInsets.only(top: 2), child: Text(c('confirmedHours', {'hours': _hours(asMap(m['confirmed'])['total_minutes'], l)}), style: t(12, w: FontWeight.w600, color: const Color(0xFF065F46)))),
+          for (final r in asList(asMap(m['confirmed'])['results']).take(3))
+            Padding(padding: const EdgeInsets.only(top: 2), child: Text('• ${str(r['title'])}${str(r['result']).isNotEmpty ? ': ${r['result']}' : ''} · ${c('byCoordinator')}', style: t(12, color: _s700))),
+          for (final cert in asList(asMap(m['confirmed'])['certificates']))
+            Padding(padding: const EdgeInsets.only(top: 2), child: link(c('certificateLine', {'hours': _hours(cert['total_minutes'], l), 'org': str(m['org_name'])}), () => context.push('/document/${cert['verify_uuid']}'))),
         ])),
       ]),
       if (entries.isNotEmpty) section(c('activities'), [Padding(padding: const EdgeInsets.only(top: 6), child: _Entries(entries: entries, d: d, embedded: embedded))]),
@@ -463,4 +469,13 @@ class _AllByOrganization extends StatelessWidget {
       ])),
     ]);
   }
+}
+
+/// Confirmed time as a CV states it: "1 oră", "5 ore", "120 de ore"; with minutes, "2 h 30 min".
+String _hours(Object? minutes, Object? locale) {
+  final m = toInt(minutes), h = m ~/ 60, rest = m % 60, ro = !'$locale'.startsWith('en');
+  if (rest != 0) return h == 0 ? '$rest min' : '$h h $rest min';
+  if (!ro) return '$h ${h == 1 ? 'hour' : 'hours'}';
+  final tail = h % 100;
+  return h == 1 ? '1 oră' : tail == 0 || tail >= 20 ? '$h de ore' : '$h ore';
 }

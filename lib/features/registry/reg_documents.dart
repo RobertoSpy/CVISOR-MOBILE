@@ -155,6 +155,7 @@ class OrgAttestations extends StatelessWidget {
               actions: [
                 if (a['status'] == 'requested' && access.has('documents_issue')) ...[
                   // The key is the request's own: a second tap cannot issue it twice.
+                  RegAction('Previzualizează', () => openPrivateFile(context, regPath(access.orgId, 'attestations/${a['id']}/preview'), 'previzualizare-adeverinta-${a['id']}'), icon: 'eye'),
                   RegAction('Emite', () async { await regApi.post<dynamic>(regPath(access.orgId, 'attestations/${a['id']}/issue'), {'idempotency_key': 'attestation-${a['id']}'}); toast('Adeverința a fost emisă.', success: true); await reload(); }, kind: PaBtnKind.em),
                   RegAction('Respinge', () async { final r = await askReason(context, 'Respinge cererea'); if (r != null) { await regApi.post<dynamic>(regPath(access.orgId, 'attestations/${a['id']}/reject'), {'reason': r}); await reload(); } }, kind: PaBtnKind.red),
                 ],

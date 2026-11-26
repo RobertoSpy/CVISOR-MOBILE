@@ -40,3 +40,18 @@ test('the organization sees how to upload the copy it signed by hand', async ({ 
   await expectText(page, 'Dacă semnezi olograf sau cu ROeID', { partial: true });
   await page.screenshot({ path: info.outputPath('signed-copy.png') });
 });
+
+test('the public CV shows the confirmed hours, a result and the certificate', async ({ page }, info) => {
+  await open(page, '/cv/audit-cv');
+  await revealText(page, '120 de ore confirmate de organizație');
+  await revealText(page, 'Certificat de voluntariat · 120 de ore · confirmat de Audit Organization');
+  await expectText(page, 'confirmat de coordonator', { partial: true });
+  await page.screenshot({ path: info.outputPath('cv-confirmed.png') });
+});
+
+test('the organization previews an attestation before issuing it', async ({ page, context }) => {
+  await authenticate(context, 'organization');
+  await open(page, '/organization/registru-voluntari?tab=attestations');
+  await revealText(page, 'Previzualizează');
+  await expectText(page, 'Emite');
+});
