@@ -40,8 +40,9 @@ String _groupOf(Map<String, dynamic> a) {
 }
 
 class StudentApplicationsScreen extends ConsumerStatefulWidget {
-  const StudentApplicationsScreen({super.key, this.tab});
+  const StudentApplicationsScreen({super.key, this.tab, this.applicationId});
   final String? tab;
+  final String? applicationId;
   @override
   ConsumerState<StudentApplicationsScreen> createState() => _StudentApplicationsScreenState();
 }
@@ -51,11 +52,25 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
   String? _group;
   String? _answering;
   bool _notified = false;
+  String? _openedApplicationId;
 
   @override
   void didUpdateWidget(StudentApplicationsScreen old) {
     super.didUpdateWidget(old);
     if (widget.tab != old.tab && widget.tab == 'invitations') setState(() => _view = 'invitations');
+    if (widget.applicationId != old.applicationId) _openDeepLinkedApplication();
+  }
+
+  void _openDeepLinkedApplication() {
+    final id = widget.applicationId;
+    if (id == null || id.isEmpty || id == _openedApplicationId) return;
+    final apps = asList(ref.read(swr(_appsKey)).value);
+    Map<String, dynamic>? application;
+    for (final item in apps) { if (str(item['id']) == id) { application = item; break; } }
+    if (application == null || !mounted) return;
+    _openedApplicationId = id;
+    setState(() { _view = 'mine'; _group = 'closed'; });
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _openSent(ref.read(dictProvider), application!); });
   }
 
   Future<void> _answerEvent(Map<String, dynamic> inv, bool accept) async {
@@ -92,6 +107,7 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
     if (x['status'] == 'accepted') return (PaStTone.ok, truthy(x['isValidated']) ? d.s('apps.statusInCv') : d.s('apps.statusAccepted'), 'ok');
     if (_groupOf(x) == 'interview') return (PaStTone.isNew, d.s('apps.statusInterview'), 'new');
     if (x['status'] == 'rejected') return (PaStTone.bad, d.s('apps.statusRejected'), 'bad');
+    if (x['status'] == 'cancelled') return (PaStTone.off, d.s('apps.statusCancelled'), 'off');
     if (x['status'] == 'withdrawn') return (PaStTone.off, d.s('apps.statusWithdrawn'), 'off');
     if (_isExpired(x)) return (PaStTone.off, d.s('apps.statusExpired'), 'off');
     return (PaStTone.info, d.s('apps.statusPending'), '');
@@ -129,6 +145,7 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
     final invites = asList(ref.watch(swr(_invKey)).value);
     final team = asList(asMap(ref.watch(swr(_teamKey)).value)['memberships']).where((m) => m['status'] == 'invited').toList();
     final all = appsV.hasValue ? asList(appsV.value) : <Map<String, dynamic>>[];
+    if (appsV.hasValue && widget.applicationId != null && _openedApplicationId != widget.applicationId) { WidgetsBinding.instance.addPostFrameCallback((_) => _openDeepLinkedApplication()); }
     if (appsV.hasValue && !_notified) {
       _notified = true;
       api.post('/api/applications/notify-expired').catchError((_) => null);
@@ -245,6 +262,10 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: Pa.line))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (['rejected', 'cancelled'].contains(x['status']) && str(x['reviewNotes']).isNotEmpty) ...[
+            PaNote(null, tone: PaNoteTone.blue, child: Text(': ', style: PaType.text(13.5, height: 1.4))),
+            const SizedBox(height: 10),
+          ],
           if (line != null) ...[
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Container(width: 8, height: 8, decoration: BoxDecoration(color: dot == 'ok' ? Pa.e500 : Pa.b600, shape: BoxShape.circle)),
@@ -346,6 +367,12 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
           Text(str(x['opportunityTitle']), style: PaType.title.copyWith(fontSize: 17)),
           if (str(x['orgName']).isNotEmpty) Text(str(x['orgName']), style: PaType.sub),
           const SizedBox(height: 14),
+          if (['rejected', 'cancelled'].contains(x['status'])) PaNote(null, tone: PaNoteTone.blue, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(x['status'] == 'cancelled' ? (d.locale == 'ro' ? 'Organizația ți-a anulat înscrierea' : 'The organization cancelled your registration') : (d.locale == 'ro' ? 'Aplicația a fost respinsă' : 'Your application was declined'), style: PaType.text(14, weight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text('${d.locale == 'ro' ? 'Motiv' : 'Reason'}: ${str(x['reviewNotes']).isNotEmpty ? x['reviewNotes'] : (d.locale == 'ro' ? 'Organizația nu a adăugat un motiv.' : 'The organization did not provide a reason.')}', style: PaType.text(13.5, height: 1.4)),
+          ])),
+          if (['rejected', 'cancelled'].contains(x['status'])) const SizedBox(height: 14),
           PaList(children: [for (final (k, v) in rows) Container(
             constraints: const BoxConstraints(minHeight: 60), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(children: [

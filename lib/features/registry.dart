@@ -26,7 +26,7 @@ void registerScreens() {
     '/app/cv': (s) => const StudentCvScreen(),
     '/app/profile': (s) => StudentProfileScreen(section: s.uri.queryParameters['section']),
     '/app/applications': (s) =>
-        StudentApplicationsScreen(tab: s.uri.queryParameters['tab']),
+        StudentApplicationsScreen(tab: s.uri.queryParameters['tab'], applicationId: s.uri.queryParameters['applicationId']),
     '/app/opportunities/:id': (s) => StudentEventScreen(
       id: s.pathParameters['id']!,
       source: s.uri.queryParameters['source'],

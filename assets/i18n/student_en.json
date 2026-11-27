@@ -367,6 +367,7 @@
     "statusAccepted": "Accepted",
     "statusInterview": "Interview",
     "statusRejected": "Rejected",
+    "statusCancelled": "Cancelled by organization",
     "statusWithdrawn": "Withdrawn",
     "statusExpired": "Expired",
     "statusInCv": "On the CV",

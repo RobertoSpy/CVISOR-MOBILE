@@ -698,7 +698,7 @@ class _DaySheet extends ConsumerWidget {
     const icons = {'confirmed': 'checkCircle', 'meeting': 'team', 'interview': 'chat', 'applied': 'doc', 'badge': 'trophy'};
     const labels = {'confirmed': 'dayKindConfirmed', 'meeting': 'dayKindMeeting', 'interview': 'dayKindInterview', 'applied': 'dayKindApplied', 'badge': 'dayKindBadge'};
     const statusKey = {'pending': (PaStTone.info, 'statusPending'), 'accepted': (PaStTone.ok, 'statusAccepted'), 'interview': (PaStTone.warn, 'statusInterview'),
-      'rejected': (PaStTone.off, 'statusRejected'), 'withdrawn': (PaStTone.off, 'statusWithdrawn')};
+      'rejected': (PaStTone.off, 'statusRejected'), 'cancelled': (PaStTone.off, 'statusCancelled'), 'withdrawn': (PaStTone.off, 'statusWithdrawn')};
     final children = <Widget>[if (day == today) Transform.translate(offset: const Offset(0, -6), child: Text(dateText, style: PaType.sub))];
     if (v.hasError && !v.hasValue) {
       children.add(LoadError(message: d.s('home.dayLoadFailed'), onRetry: () => ref.invalidate(swr(k))));

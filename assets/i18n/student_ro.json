@@ -367,6 +367,7 @@
     "statusAccepted": "Acceptat",
     "statusInterview": "Interviu",
     "statusRejected": "Respins",
+    "statusCancelled": "Anulată de organizație",
     "statusWithdrawn": "Retras",
     "statusExpired": "Expirat",
     "statusInCv": "În CV",
