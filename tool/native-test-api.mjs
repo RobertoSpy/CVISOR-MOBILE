@@ -10,4 +10,4 @@ createServer((request, response) => {
   const body = request.method === 'GET' ? routes.get(request.url) : undefined;
   response.writeHead(body ? 200 : 404, { 'content-type': 'application/json' });
   response.end(JSON.stringify(body ?? { code: 'ROUTE_NOT_FOUND' }));
-}).listen(port, '127.0.0.1', () => console.log('Local iOS test API listening on port', port));
+}).listen(port, '127.0.0.1', () => console.log('Local native test API listening on port', port));

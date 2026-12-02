@@ -34,6 +34,8 @@ jobs:
         with: {flutter-version: '3.47.9', channel: stable, cache: true}
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
+      - name: Resolve Kotlin dependencies of the Flutter Gradle plugin from Maven Central
+        run: bash .github/scripts/flutter-gradle-repositories.sh
       - name: Prepare private upload keystore
         env:
           STORE_BASE64: ${{ secrets.CVISOR_ANDROID_KEYSTORE_BASE64 }}

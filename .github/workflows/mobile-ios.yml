@@ -40,17 +40,7 @@ jobs:
         with:
           node-version: '24'
       - name: Start the local test API before booting the simulator
-        run: |
-          node tool/native-test-api.mjs > verification/ios/fixture.log 2>&1 &
-          fixture_pid=$!
-          echo "FIXTURE_PID=$fixture_pid" >> "$GITHUB_ENV"
-          for attempt in {1..60}; do
-            kill -0 "$fixture_pid" || { cat verification/ios/fixture.log; exit 1; }
-            if curl -fsS --max-time 2 http://127.0.0.1:4371/health 2>/dev/null; then exit 0; fi
-            sleep 1
-          done
-          cat verification/ios/fixture.log
-          exit 1
+        run: bash .github/scripts/start-native-fixture.sh
       - name: Boot an available iPhone simulator
         run: |
           DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for runtime,devices in d["devices"].items() if "iOS" in runtime for x in devices if "iPhone" in x["name"]))')
@@ -61,7 +51,7 @@ jobs:
         run: |
           set -o pipefail
           flags=(--no-pub --dart-define=APP_ENV=test --dart-define=API_BASE=http://127.0.0.1:4371 --dart-define=SITE_BASE=http://127.0.0.1:4371)
-          flutter test integration_test/ios_smoke_test.dart -d "$IOS_DEVICE_ID" "${flags[@]}" 2>&1 | tee verification/ios/integration.log
+          flutter test integration_test/native_smoke_test.dart -d "$IOS_DEVICE_ID" "${flags[@]}" 2>&1 | tee verification/ios/integration.log
           flutter build ios --simulator --debug --no-codesign "${flags[@]}" 2>&1 | tee verification/ios/build.log
           xcrun simctl install "$IOS_DEVICE_ID" build/ios/iphonesimulator/Runner.app
           xcrun simctl launch "$IOS_DEVICE_ID" ro.cvisor.cvisor

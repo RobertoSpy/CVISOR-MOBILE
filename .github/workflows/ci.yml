@@ -63,48 +63,6 @@ jobs:
           path: build/web
           retention-days: 3
 
-  # ─── Stage 3b: Android build ── the phone build compiles (no web-only code reaches it) ───
-  android-mobile:
-    name: "🤖 Android build"
-    runs-on: ubuntu-latest
-    needs: quality-mobile
-    timeout-minutes: 30
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.9'
-          channel: stable
-          cache: true
-
-      # The Flutter SDK is a separate Gradle build and does not inherit android/settings.gradle.kts.
-      - name: Resolve Kotlin dependencies of the Flutter Gradle plugin from Maven Central
-        run: |
-          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
-          mkdir -p "$init_dir"
-          cat > "$init_dir/flutter-plugin-repositories.gradle" <<'GRADLE'
-          gradle.beforeSettings { settings ->
-              if (settings.settingsDir.name == 'gradle' && settings.settingsDir.parentFile.name == 'flutter_tools') {
-                  settings.pluginManagement.repositories {
-                      mavenCentral()
-                      gradlePluginPortal()
-                  }
-              }
-          }
-          GRADLE
-
-      - name: "📦 Debug APK"
-        run: flutter pub get --enforce-lockfile && flutter build apk --debug
-
   ui-mobile:
     name: Mobile UI (Playwright)
     if: github.event_name == 'push' && github.repository == 'RobertoSpy/CVISOR-MOBILE' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')

@@ -1,0 +1,71 @@
+name: Validate Android emulator and APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-mobile:
+    name: "🤖 Android build"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      # The Flutter SDK is a separate Gradle build and does not inherit android/settings.gradle.kts.
+      - name: Resolve Kotlin dependencies of the Flutter Gradle plugin from Maven Central
+        run: bash .github/scripts/flutter-gradle-repositories.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: flutter pub get --enforce-lockfile
+      - name: Start the local test API
+        run: bash .github/scripts/start-native-fixture.sh
+      - name: Allow the runner to use KVM
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+      - name: Run the app and its native plugins on Android
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: flutter test integration_test/native_smoke_test.dart -d emulator-5554 --no-pub --dart-define=APP_ENV=test --dart-define=API_BASE=http://10.0.2.2:4371 --dart-define=SITE_BASE=http://10.0.2.2:4371
+      - name: Build development APK
+        run: flutter build apk --debug --no-pub --dart-define=APP_ENV=development
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cvisor-android-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Stop the local test API
+        if: always() && env.FIXTURE_PID != ''
+        run: kill "$FIXTURE_PID" 2>/dev/null || true
