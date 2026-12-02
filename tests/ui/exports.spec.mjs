@@ -83,6 +83,8 @@ test('personal data: JSON round trip and actual PDF preview equals download', as
 test('CV opens a paged PDF preview and downloads those exact bytes', async ({ page, context }) => {
   await authenticate(context, 'student');
   await open(page, '/app/cv/preview');
+  // The download button is painted while the CV loads, but only accepts taps once the document is shown.
+  await expectText(page, 'AUDIT STUDENT');
   // As on the web, the page shows the CV document; "Descarcă PDF" opens the A4 export.
   await tapText(page, 'Descarcă PDF');
   const hash = await verifyPreview(page, 'cv');
@@ -101,6 +103,8 @@ for (const width of [320, 1440]) test(`PDF preview controls fit ${width}px and t
   await authenticate(context, 'student');
   await page.setViewportSize({width,height:900});
   await open(page, '/app/cv/preview');
+  // The download button is painted while the CV loads, but only accepts taps once the document is shown.
+  await expectText(page, 'AUDIT STUDENT');
   await tapText(page, 'Descarcă PDF');
   await expectText(page, 'Tipărește');
   await page.waitForFunction(() => window.__pdfCalls.some(r => r.rendered > 0));
