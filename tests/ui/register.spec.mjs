@@ -6,6 +6,11 @@ const initial = {id:7,student_id:1,student_name:'Ana Contract',student_email:'an
 async function setup(page,context,request,{contracts=[],failCreateOnce=false,failDefaultsOnce=false,volunteers=[{student_id:1,student_name:'Ana Contract',status:'active',org_role:'Voluntar'}]}={}) {
   await prepare(page,request);await authenticate(context,'organization');
   const state={contracts:structuredClone(contracts),writes:[]};
+  // These cases cover the supported legacy register when the registry module is disabled.
+  // The enabled module uses /api/registry and is exercised by registry-signature.spec.mjs.
+  await page.route('**/api/registry/*/context', route => route.fulfill({
+    status: 404, json: { code: 'FEATURE_COMING_SOON' },
+  }));
   await page.route('**/api/volunteers/org',route=>route.fulfill({json:{volunteers}}));
   await page.route('**/api/volunteer-contracts/**',async route=>{
     const req=route.request(),url=new URL(req.url()),p=url.pathname.replace('/api/volunteer-contracts','');
