@@ -6,7 +6,7 @@ import '../../core/external_links.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart';
-import 'overlay_editor.dart';
+import 'template_preview.dart';
 import 'reg_kit.dart';
 
 // Issued documents, attestations, the letterhead and the templates.
@@ -231,29 +231,6 @@ class OrgSignature extends StatelessWidget {
 class OrgTemplates extends StatelessWidget {
   const OrgTemplates({super.key, required this.access});
   final RegAccess access;
-  String _path(Object id, [String p = '']) => regPath(access.orgId, 'templates/$id$p');
-
-  Future<bool> _new(BuildContext context, List<Map<String, dynamic>> standards) async {
-    var source = '';
-    if (!await regForm(context, title: 'Model nou', submit: 'Continuă', fields: const [
-      RegField('source', 'Punct de pornire', type: RegType.select, required: true, options: [('standard', 'Model standard'), ('pdf', 'PDF propriu')], initial: 'pdf'),
-    ], onSubmit: (v) async => source = v['source'])) { return false; }
-    final file = source == 'pdf' ? await pickFilePdf() : null;
-    if (!context.mounted || source == 'pdf' && file == null) return false;
-    return regForm(context, title: 'Model nou', note: file?.name, fields: [
-      const RegField('name', 'Numele modelului', required: true),
-      if (source == 'standard') RegField('standard_code', 'Model standard', type: RegType.select, required: true, options: [for (final s in standards) (str(s['code']), str(s['name']))])
-      else ...[
-        RegField('kind', 'Tipul documentului', type: RegType.select, required: true, options: optionsOf(documentKindLabels)),
-        const RegField('has_letterhead', 'PDF-ul are deja antet', type: RegType.toggle, initial: true),
-      ],
-    ], onSubmit: (v) async {
-      final kind = v['kind'] ?? standards.where((s) => s['code'] == v['standard_code']).firstOrNull?['kind'];
-      final fields = {'kind': kind, 'name': v['name'], 'has_letterhead': v['has_letterhead'] == true ? 'true' : 'false', if (v['standard_code'] != null) 'standard_code': v['standard_code']};
-      if (file != null) { await uploadTo(regPath(access.orgId, 'templates'), file, fields); } else { await regApi.post<dynamic>(regPath(access.orgId, 'templates'), {...fields, 'has_letterhead': false}); }
-    });
-  }
-
   @override
   Widget build(BuildContext context) => RegCol([
         OrgLetterhead(access: access),
@@ -261,41 +238,14 @@ class OrgTemplates extends StatelessWidget {
         RegLoad<Map<String, dynamic>>(
           load: () async => asMap(await regApi.get(regPath(access.orgId, 'templates'))),
           builder: (context, data, reload) {
-            final rows = asList(data['templates']);
+            final published = asList(data['templates']).where((t) => truthy(t['is_default']) && t['status'] != 'draft');
             return RegCol([
-              RegAction('Model nou', () async { if (await _new(context, asList(data['standards']))) await reload(); }, kind: PaBtnKind.blue, icon: 'plus'),
-              if (rows.isEmpty) const PaEmpty(icon: 'doc', title: 'Niciun model', text: 'Pornește de la un model standard sau încarcă tipizatul organizației ca PDF.'),
-              for (final t in rows) RegCard(
-                title: str(t['name']), status: (templateStatusLabels[t['status']] ?? '', toneOf(str(t['status']))),
-                lines: ['${documentKindLabels[t['kind']] ?? ''} · versiunea ${t['version']}${truthy(t['is_default']) ? ' · Implicit' : ''}', '${(t['fields'] as List?)?.length ?? 0} câmpuri${truthy(t['has_letterhead']) ? ' · antet inclus' : ''}'],
-                actions: [
-                  if (asList(t['pages']).isNotEmpty) RegAction(t['status'] == 'draft' ? 'Editează câmpurile' : 'Vezi câmpurile', () async {
-                    await Navigator.of(context, rootNavigator: true).push<void>(MaterialPageRoute(builder: (_) => OverlayEditor(access: access, templateId: toInt(t['id']))));
-                    await reload();
-                  }, icon: 'edit'),
-                  RegAction('Previzualizare PDF', () async { final b = await regApi.postBytes(_path(t['id'], '/preview')); if (context.mounted) await openBytes(context, b, 'previzualizare'); }, icon: 'eye'),
-                  if (t['status'] == 'draft') ...[
-                    RegAction('Detalii', () async {
-                      final variants = asList(asMap(await regApi.get(regPath(access.orgId, 'letterhead')))['versions']);
-                      if (!context.mounted) return;
-                      if (await regForm(context, title: 'Model', fields: [
-                        RegField('name', 'Numele modelului', required: true, initial: t['name']),
-                        RegField('has_letterhead', 'PDF-ul are deja antet', type: RegType.toggle, initial: t['has_letterhead']),
-                        RegField('letterhead_id', 'Antet pentru acest model', type: RegType.select,
-                          initial: t['letterhead_id']?.toString() ?? 'default', visible: (v) => v['has_letterhead'] != true,
-                          options: [('default', 'Antetul implicit la publicare'), for (final h in variants) ('${h['id']}', str(h['name']).isEmpty ? 'Antet #${h['id']}' : str(h['name']))]),
-                      ], onSubmit: (v) async => regApi.patch<dynamic>(_path(t['id']), {
-                        ...v, 'letterhead_id': v['has_letterhead'] == true ? null : int.tryParse(str(v['letterhead_id'])),
-                      }))) { await reload(); }
-                    }),
-                    RegAction('Publică', () async {
-                      if (await regForm(context, title: 'Publică modelul', submit: 'Publică', note: 'O versiune publicată nu se mai modifică.', fields: const [RegField('is_default', 'Folosește implicit', type: RegType.toggle, initial: true)],
-                          onSubmit: (v) async => regApi.post<dynamic>(_path(t['id'], '/publish'), v))) { await reload(); }
-                    }, kind: PaBtnKind.em),
-                    RegAction('Șterge', () async { if (await confirmSheet(context, title: 'Ștergi ciorna?', confirm: 'Șterge', danger: true)) { await regApi.delete<dynamic>(_path(t['id'])); await reload(); } }, kind: PaBtnKind.red),
-                  ] else RegAction('Versiune nouă', () async { await regApi.post<dynamic>(_path(t['id'], '/new-version')); await reload(); }),
-                ],
-              ),
+              for (final standard in asList(data['standards']))
+                TemplatePreview(
+                  access: access,
+                  standard: standard,
+                  published: published.where((t) => t['kind'] == standard['kind']).firstOrNull,
+                ),
             ]);
           },
         ),

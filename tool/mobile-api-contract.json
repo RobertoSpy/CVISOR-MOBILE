@@ -1,0 +1,2565 @@
+{
+  "backendCommit": "3113fc92df3c8a30803f49d41e30f0a242ed3a79",
+  "paths": {
+    "/api/admin/opportunities": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "title",
+                  "description",
+                  "type"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/opportunities/{id}": {
+      "delete": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/opportunities/{id}/archive": {
+      "post": {}
+    },
+    "/api/admin/opportunities/{id}/pin": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "pinned": {}
+                },
+                "required": [
+                  "pinned"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/opportunities/{id}/reach": {
+      "get": {}
+    },
+    "/api/admin/profile": {
+      "get": {}
+    },
+    "/api/admin/reports": {
+      "get": {}
+    },
+    "/api/admin/reports/{id}": {
+      "delete": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/reports/{id}/resolve": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "entryType": {}
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/rewards": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "partner_id",
+                  "title",
+                  "xp_cost",
+                  "levels"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/rewards/{id}": {
+      "delete": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "partner_id",
+                  "title",
+                  "xp_cost",
+                  "levels"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/rewards/partners": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/rewards/partners/{id}": {
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/rewards/partners/{id}/scan-key": {
+      "post": {}
+    },
+    "/api/admin/rewards/stats": {
+      "get": {}
+    },
+    "/api/admin/seasons": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "name",
+                  "startDate",
+                  "endDate"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/seasons/{id}": {
+      "delete": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/seasons/{id}/end": {
+      "post": {}
+    },
+    "/api/admin/stats/dashboard": {
+      "get": {}
+    },
+    "/api/admin/stats/leadership": {
+      "get": {}
+    },
+    "/api/admin/stats/leadership/{role}/{userId}": {
+      "get": {}
+    },
+    "/api/admin/stats/leadership/history": {
+      "get": {}
+    },
+    "/api/admin/universities": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "universityName"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/universities/{id}": {
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/universities/catalog": {
+      "get": {}
+    },
+    "/api/admin/users": {
+      "get": {}
+    },
+    "/api/admin/users/{id}": {
+      "delete": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{id}/credits": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "amount": {},
+                  "idempotency_key": {},
+                  "reason": {}
+                },
+                "required": [
+                  "amount",
+                  "reason",
+                  "idempotency_key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{id}/faculty-verification": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "isVerified": {}
+                },
+                "required": [
+                  "isVerified"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{id}/profile": {
+      "get": {}
+    },
+    "/api/admin/users/{id}/student-verification": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "isVerified": {}
+                },
+                "required": [
+                  "isVerified"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{id}/verification": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "isVerified": {}
+                },
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{id}/warn": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {}
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/opportunities/{id}": {
+      "get": {}
+    },
+    "/api/admin/users/opportunities/{id}/participants/{userId}/report": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "description": {},
+                  "reason": {}
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/organization": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {},
+                  "fullName": {},
+                  "orgType": {},
+                  "verified": {}
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "departmentId": {},
+                  "externalResumeUrl": {},
+                  "opportunityId": {},
+                  "role": {}
+                },
+                "required": [
+                  "opportunityId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/invitations/{opportunityId}/accept": {
+      "post": {}
+    },
+    "/api/applications/invitations/{opportunityId}/decline": {
+      "post": {}
+    },
+    "/api/applications/notify-expired": {
+      "post": {}
+    },
+    "/api/auth/change-password": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "confirmPassword": {},
+                  "currentPassword": {},
+                  "newPassword": {}
+                },
+                "required": [
+                  "currentPassword",
+                  "newPassword",
+                  "confirmPassword"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/cookie-preferences": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "analytics": {},
+                  "marketing": {}
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {}
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/google/native": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "idToken"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {},
+                  "password": {},
+                  "rememberMe": {}
+                },
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/providers": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "google",
+                    "googleNative"
+                  ],
+                  "properties": {
+                    "google": {
+                      "type": "boolean"
+                    },
+                    "googleNative": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "email",
+                  "password",
+                  "firstName",
+                  "lastName",
+                  "location",
+                  "agreedToTerms"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/resend-verification": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {}
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "code": {},
+                  "email": {},
+                  "newPassword": {}
+                },
+                "required": [
+                  "email",
+                  "code",
+                  "newPassword"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/session": {
+      "get": {}
+    },
+    "/api/auth/sessions": {
+      "get": {}
+    },
+    "/api/auth/sessions/{sessionId}": {
+      "delete": {}
+    },
+    "/api/auth/sessions/logout-other-devices": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "code": {},
+                  "email": {},
+                  "password": {}
+                },
+                "required": [
+                  "email",
+                  "code",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cities": {
+      "get": {}
+    },
+    "/api/contact": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {},
+                  "message": {},
+                  "name": {}
+                },
+                "required": [
+                  "name",
+                  "email",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cv/checkin-mode/{oppId}": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "mode": {}
+                },
+                "required": [
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cv/checkin-pass": {
+      "get": {}
+    },
+    "/api/cv/checkin/{oppId}": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "token": {}
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cv/entries/{id}/featured": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "is_featured": {}
+                },
+                "required": [
+                  "is_featured"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cv/entries/{id}/learnings": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "learnings": {}
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cv/generate-code/{oppId}": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "duration_hours": {}
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cv/me/visibility": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "visibility": {}
+                },
+                "required": [
+                  "visibility"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cv/validate/{oppId}": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "code": {}
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/departments": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/departments/{id}": {
+      "delete": {},
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/departments/opportunity/{oppId}": {
+      "get": {}
+    },
+    "/api/departments/org": {
+      "get": {}
+    },
+    "/api/departments/public/{orgId}": {
+      "get": {}
+    },
+    "/api/dev/accounts": {
+      "get": {}
+    },
+    "/api/dev/switch": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "userId": {}
+                },
+                "required": [
+                  "userId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faculty/admin/create": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "domain": {},
+                  "email": {},
+                  "facultyId": {},
+                  "fullName": {}
+                },
+                "required": [
+                  "email",
+                  "fullName"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faculty/affiliations/{orgId}": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "status": {}
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faculty/available-badges": {
+      "get": {}
+    },
+    "/api/faculty/badges/award": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "studentEmail",
+                  "badgeCode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faculty/badges/awarded/{kind}/{awardId}": {
+      "delete": {}
+    },
+    "/api/faculty/leaderboard": {
+      "get": {}
+    },
+    "/api/faculty/opportunities": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "title",
+                  "description",
+                  "type"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faculty/opportunities/{id}": {
+      "delete": {},
+      "get": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faculty/partnerships": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "label": {},
+                  "orgUserId": {}
+                },
+                "required": [
+                  "orgUserId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faculty/partnerships/{orgId}": {
+      "delete": {}
+    },
+    "/api/faculty/partnerships/search": {
+      "get": {}
+    },
+    "/api/faculty/profile": {
+      "get": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faculty/stats": {
+      "get": {}
+    },
+    "/api/notifications": {
+      "delete": {},
+      "get": {}
+    },
+    "/api/notifications/{id}": {
+      "delete": {}
+    },
+    "/api/notifications/{id}/read": {
+      "patch": {}
+    },
+    "/api/notifications/read-all": {
+      "patch": {}
+    },
+    "/api/organizations/daily-visit": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/opportunities": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "title",
+                  "description",
+                  "type"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/opportunities/{id}": {
+      "delete": {},
+      "get": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/opportunities/{id}/confirm-participants": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "userIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/opportunities/{id}/confirmation-roster": {
+      "get": {}
+    },
+    "/api/organizations/opportunities/{id}/participants/accept-all": {
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "role": {}
+                },
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/opportunities/{id}/volunteer-applicants/{userId}/assign-role": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "role": {}
+                },
+                "required": [
+                  "role"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/opportunities/{id}/volunteers/by-email": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {}
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/opportunities/explore": {
+      "get": {}
+    },
+    "/api/organizations/opportunities/explore/{id}": {
+      "get": {}
+    },
+    "/api/organizations/partnerships/{orgId}": {
+      "delete": {}
+    },
+    "/api/organizations/points/add": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "points_delta": {},
+                  "reason": {}
+                },
+                "required": [
+                  "points_delta",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/report": {
+      "get": {}
+    },
+    "/api/organizations/season-reward": {
+      "get": {}
+    },
+    "/api/organizations/users/all": {
+      "get": {}
+    },
+    "/api/public/registry-documents/{uuid}": {
+      "get": {}
+    },
+    "/api/referrals/check": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/amendments/{id}/cancel": {
+      "post": {}
+    },
+    "/api/registry/{orgId}/amendments/{id}/countersign": {
+      "post": {}
+    },
+    "/api/registry/{orgId}/amendments/{id}/return": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/amendments/{id}/send": {
+      "post": {}
+    },
+    "/api/registry/{orgId}/attestations": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "student_id",
+                  "type",
+                  "purpose"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/attestations/{id}/issue": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "idempotency_key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/attestations/{id}/reject": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {}
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/audit": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/context": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/contracts": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "student_id",
+                  "activities",
+                  "schedule",
+                  "start_date"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/contracts/{id}": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/contracts/bulk": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "student_ids",
+                  "activities",
+                  "schedule",
+                  "start_date"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/contracts/paper": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "student_id",
+                  "register_number",
+                  "activities",
+                  "start_date"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/contracts/suggestions": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/delegations": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "student_id",
+                  "permission"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/delegations/{id}": {
+      "delete": {}
+    },
+    "/api/registry/{orgId}/documents": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "idempotency_key",
+                  "kind",
+                  "contract_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/documents/{id}/retry": {
+      "post": {}
+    },
+    "/api/registry/{orgId}/documents/{id}/revoke": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/dues": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/dues/me": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/dues/me/announce": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "period_start",
+                  "method"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/dues/payments": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "person_id",
+                  "period_start",
+                  "amount_bani",
+                  "method",
+                  "paid_on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/dues/payments/{id}/decision": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "confirm"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/dues/plan": {
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "name",
+                  "amount_bani",
+                  "period",
+                  "starts_on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/evaluation-contracts": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/export.xlsx": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/hours": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "client_key",
+                  "worked_on",
+                  "declared_minutes",
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/hours/{id}": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/hours/sync-presence": {
+      "post": {}
+    },
+    "/api/registry/{orgId}/import-mappings": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/imports": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/ledger": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/letterhead": {
+      "delete": {},
+      "get": {}
+    },
+    "/api/registry/{orgId}/meetings": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/people": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/pilot": {
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "enabled": {}
+                },
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/role-sheets": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "activities",
+                  "schedule",
+                  "protection"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/role-sheets/{id}": {
+      "delete": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "activities",
+                  "schedule",
+                  "protection"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/score/contests": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/score/decisions": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "person_id",
+                  "semester",
+                  "full_member",
+                  "decided_on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/score/entries": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "person_id",
+                  "rule_id",
+                  "occurred_on",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/score/entries/{id}/contest": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {}
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/score/entries/{id}/contest-answer": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "accept",
+                  "answer"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/score/me": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/score/presets": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/score/rulesets": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/score/rulesets/{id}/publish": {
+      "post": {}
+    },
+    "/api/registry/{orgId}/score/summary": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/settings": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/signature": {
+      "delete": {},
+      "get": {}
+    },
+    "/api/registry/{orgId}/tasks": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/templates": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/templates/{id}/preview": {
+      "post": {}
+    },
+    "/api/registry/{orgId}/templates/standard/{code}/preview": {
+      "get": {}
+    },
+    "/api/registry/me/amendments/{id}/sign": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "method": {}
+                },
+                "required": [
+                  "method"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/me/attestations": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "org_id",
+                  "type",
+                  "purpose"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/me/contracts": {
+      "get": {}
+    },
+    "/api/registry/me/documents": {
+      "get": {}
+    },
+    "/api/registry/me/identity": {
+      "get": {}
+    },
+    "/api/registry/me/organizations": {
+      "get": {}
+    },
+    "/api/rewards/{id}/buy": {
+      "post": {}
+    },
+    "/api/rewards/{id}/pass": {
+      "get": {}
+    },
+    "/api/students/account": {
+      "delete": {}
+    },
+    "/api/students/opportunities": {
+      "get": {}
+    },
+    "/api/students/opportunities/{id}": {
+      "get": {}
+    },
+    "/api/students/opportunities/{id}/intent": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "intentType": {}
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/students/saved-opportunities/{id}": {
+      "delete": {},
+      "post": {}
+    },
+    "/api/students/saved-opportunities/ids": {
+      "get": {}
+    },
+    "/api/university": {
+      "get": {}
+    },
+    "/api/university/dictionary": {
+      "get": {}
+    },
+    "/api/university/languages": {
+      "get": {}
+    },
+    "/api/university/phone-country-codes": {
+      "get": {}
+    },
+    "/api/university/verification/confirm": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "code": {}
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/university/verification/request": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {}
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/upload": {
+      "post": {}
+    },
+    "/api/upload/bunny-ticket": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "title": {}
+                },
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/upload/resume": {
+      "post": {}
+    },
+    "/api/users/{id}": {
+      "get": {}
+    },
+    "/api/users/daily-visit": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/follows": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "orgId": {}
+                },
+                "required": [
+                  "orgId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/follows/{orgId}": {
+      "delete": {}
+    },
+    "/api/users/me": {
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "name",
+                  "education",
+                  "experience",
+                  "opportunityRefs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/hall-of-fame": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "allow": {}
+                },
+                "required": [
+                  "allow"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/report": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "description": {},
+                  "reason": {},
+                  "targetId": {},
+                  "targetType": {}
+                },
+                "required": [
+                  "targetType",
+                  "targetId",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/{id}": {
+      "get": {}
+    },
+    "/api/volunteer-contracts/certificates/{id}": {
+      "get": {}
+    },
+    "/api/volunteer-contracts/me": {
+      "get": {}
+    },
+    "/api/volunteer-contracts/me/{id}/certificate-request": {
+      "post": {}
+    },
+    "/api/volunteer-contracts/me/{id}/sign": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "accepted": {},
+                  "address": {},
+                  "birth_date": {},
+                  "id_document": {},
+                  "id_number": {},
+                  "id_series": {},
+                  "legal_name": {}
+                },
+                "required": [
+                  "legal_name",
+                  "birth_date",
+                  "address",
+                  "id_document",
+                  "id_number",
+                  "accepted"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/me/{id}/terminate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {}
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/org": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "student_id",
+                  "activities",
+                  "schedule",
+                  "start_date"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/org/{id}": {
+      "delete": {},
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/org/{id}/certificate-preview": {
+      "get": {}
+    },
+    "/api/volunteer-contracts/org/{id}/certificates": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "period_start",
+                  "period_end",
+                  "activities"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/org/{id}/send": {
+      "post": {}
+    },
+    "/api/volunteer-contracts/org/{id}/terminate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/org/bulk": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "student_ids",
+                  "activities",
+                  "schedule",
+                  "start_date"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/org/defaults": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "rights_obligations",
+                    "protection"
+                  ],
+                  "properties": {
+                    "rights_obligations": {
+                      "type": "string"
+                    },
+                    "protection": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/org/legal": {
+      "get": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "legal_name",
+                  "fiscal_code",
+                  "registered_office",
+                  "legal_rep_name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/org/paper": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "student_id",
+                  "register_number",
+                  "activities",
+                  "start_date"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/org/register": {
+      "get": {}
+    },
+    "/api/volunteers/{studentId}": {
+      "delete": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/{studentId}/accept": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/{studentId}/activity": {
+      "get": {}
+    },
+    "/api/volunteers/{studentId}/interview": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "location": {},
+                  "notes": {},
+                  "scheduledAt": {}
+                },
+                "required": [
+                  "scheduledAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/{studentId}/reject": {
+      "patch": {}
+    },
+    "/api/volunteers/{studentId}/role": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/bulk-import": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "volunteers": {}
+                },
+                "required": [
+                  "volunteers"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/bulk-offboard": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "studentIds",
+                  "exitCategory"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/invitations/{orgId}/accept": {
+      "post": {}
+    },
+    "/api/volunteers/invitations/{orgId}/decline": {
+      "post": {}
+    },
+    "/api/volunteers/leave/{orgId}": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "exitCategory"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/manual-add": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/org": {
+      "get": {}
+    },
+    "/api/auth/me": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "id",
+                    "role",
+                    "email"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer-contracts/status": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "launched",
+                    "registry_available"
+                  ],
+                  "properties": {
+                    "launched": {
+                      "type": "boolean"
+                    },
+                    "registry_available": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

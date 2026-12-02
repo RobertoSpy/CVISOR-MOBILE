@@ -43,6 +43,14 @@ descărcarea și tipărirea folosesc aceiași octeți, cu fonturi locale pentru 
 PDF.js este inclus local, pentru preview web fără CDN. CSV-urile au BOM UTF-8, citare și protecție
 pentru formule; JSON-ul păstrează datele complete. QR-urile PNG au fundal alb și margine de scanare,
 iar calendarul ICS gestionează trecerea peste miezul nopții și plierea liniilor UTF-8.
+### Compatibilitatea cu API-ul
+
+Jobul mobil `Flutter API compatibility` rulează `node tool/check-api-contract.cjs` la push și la pull request.
+Compară apelurile literale din Dart cu metodele și rutele backendului, verifică obiectele JSON simple și câmpurile de răspuns cerute de client. Listează separat numărul apelurilor construite dinamic.
+Referința din `tool/mobile-api-contract.json` conține operațiile consumate de aplicație și commitul CVisor verificat.
+
+Pentru verificarea directă cu un checkout CVisor care are dependențele backend instalate, setează `CVISOR_ROOT` la rădăcina lui și rulează aceeași comandă. După o schimbare intenționată a contractului, rulează `node tool/check-api-contract.cjs --refresh`, verifică diferențele și include referința actualizată în schimbarea mobilă.
+
 Verificare suplimentară: `flutter test test/exports_test.dart`, apoi `python tool/check-exports.py`.
 Mostrele sintetice și paginile randate sunt în `verification/exports/`; testele browser verifică
 și hash-ul PDF-ului afișat față de descărcare. Dialogurile native și imprimanta fizică necesită dispozitiv.

@@ -1,7 +1,11 @@
 import 'dart:convert';
 
 import 'package:cvisor/core/api/api.dart';
-import 'package:cvisor/features/registry/overlay_editor.dart';
+import 'package:cvisor/core/i18n.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:cvisor/core/exports/preview.dart';
+import 'package:dio/dio.dart';
+import 'package:cvisor/features/registry/template_preview.dart';
 import 'package:cvisor/features/registry/overlay_geometry.dart';
 import 'package:cvisor/features/registry/reg_admin.dart';
 import 'package:cvisor/features/registry/reg_kit.dart';
@@ -11,65 +15,46 @@ import 'package:cvisor/features/registry/reg_work.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:dio/dio.dart';
 
 import 'api_test.dart' show client, jsonResponse;
 import 'fonts.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(loadAppFonts);
+  late List<int> pdf;
+  setUpAll(() async {
+    await loadAppFonts();
+    DictNotifier.initial = await loadDict('ro');
+    final fixture = pw.Document()..addPage(pw.Page(build: (_) => pw.Text('Test')));
+    pdf = await fixture.save();
+  });
   final original = regApi;
   tearDown(() => regApi = original);
 
   Widget screen(Widget child) => ProviderScope(child: MaterialApp(home: Scaffold(body: child)));
 
-  testWidgets('editing an existing compact PDF field preserves its dimensions', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final originalRaster = pageRaster;
-    addTearDown(() => pageRaster = originalRaster);
-    pageRaster = (_, _) async => base64Decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aEe0AAAAASUVORK5CYII=',
-    );
-    const field = {
-      'id': 'f131', 'key': 'volunteer_name', 'page': 0,
-      'x': 80, 'y': 60, 'width': 111.59, 'height': 6.72,
-    };
-    Map<String, dynamic>? saved;
-    regApi = client((request, bytes) async {
-      if (request.method == 'PATCH') {
-        saved = jsonDecode(utf8.decode(bytes));
-        return jsonResponse({'ok': true});
-      }
-      if (request.path.endsWith('/base')) return ResponseBody.fromBytes([37, 80, 68, 70], 200);
-      if (request.path.endsWith('/field-catalog')) {
-        return jsonResponse({'fields': [{'key': 'volunteer_name', 'label': 'Nume voluntar'}]});
-      }
-      return jsonResponse({'templates': [{
-        'id': 3, 'name': 'Fișa', 'status': 'draft', 'kind': 'volunteer_sheet',
-        'pages': [{'width': 595, 'height': 842}],
-        'fields': [field, {...field, 'id': 'f132', 'y': 71.0}],
-      }]});
+  for (final own in [false, true]) {
+    testWidgets('opens the read-only PDF for a ${own ? "published" : "standard"} template', (tester) async {
+      final requests = <String>[];
+      regApi = client((request, _) async {
+        requests.add('${request.method} ${request.path}');
+        return ResponseBody.fromBytes(pdf, 200);
+      });
+      await tester.pumpWidget(screen(TemplatePreview(
+        access: RegAccess({'org_id': 7}),
+        standard: const {'name': 'Certificat', 'code': 'certificat_v2'},
+        published: own ? const {'id': 3, 'name': 'Test', 'version': 2} : null,
+      )));
+      await tester.tap(find.text('Vezi PDF-ul'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      final preview = tester.widget<PdfExportPreview>(find.byType(PdfExportPreview, skipOffstage: false));
+      expect(await preview.document.bytes(), pdf);
+      expect(requests, [own
+          ? 'POST /api/registry/7/templates/3/preview'
+          : 'GET /api/registry/7/templates/standard/certificat_v2/preview']);
     });
-
-    await tester.pumpWidget(screen(OverlayEditor(access: RegAccess({'org_id': 7}), templateId: 3)));
-    await tester.pumpAndSettle();
-    final zone = find.byKey(const ValueKey('zone-f131'));
-    expect(tester.getSize(zone).height, greaterThanOrEqualTo(44));
-    await tester.tapAt(tester.getCenter(zone) + const Offset(0, -14));
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: zone, matching: find.byKey(const ValueKey('zone-handle'))), findsOneWidget);
-    await tester.tap(find.text('Proprietăți'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Gata'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Gata'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvează ciorna'));
-    await tester.pumpAndSettle();
-    expect((saved!['fields'] as List).firstWhere((item) => item['id'] == 'f131'), containsPair('height', 6.72));
-  });
+  }
 
   test('Excel accepts the full server field catalog, even an unfamiliar field', () {
     final catalog = {'activity_hours': ['title', 'organization_reference']};

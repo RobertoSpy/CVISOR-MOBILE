@@ -11,6 +11,16 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  api-compatibility:
+    name: Flutter API compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: node tool/check-api-contract.cjs
+
   # ─── Stage 3a: Mobile Quality ── the Flutter app: analysis, unit and widget tests, the web build ───
   # The web build carries the layout hook the UI tests read (--dart-define=VERIFY=true) and its own
   # rendering engine (--no-web-resources-cdn), so nothing is fetched from outside while testing.

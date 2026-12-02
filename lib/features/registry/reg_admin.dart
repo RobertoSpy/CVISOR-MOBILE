@@ -16,7 +16,7 @@ class OrgDelegations extends StatelessWidget {
   const OrgDelegations({super.key, required this.access});
   final RegAccess access;
   Future<bool> _new(BuildContext context) async {
-    final r = await Future.wait<dynamic>([regApi.get(regPath(access.orgId, 'people')), regApi.get('/api/departments'), regApi.get('/api/organizations/opportunities')].map((f) => f.catchError((Object e) => null)));
+    final r = await Future.wait<dynamic>([regApi.get(regPath(access.orgId, 'people')), regApi.get('/api/departments/public/${access.orgId}'), regApi.get('/api/organizations/opportunities')].map((f) => f.catchError((Object e) => null)));
     final people = asList(asMap(r[0])['people']).where((p) => p['student_id'] != null).toList();
     final departments = asList(r[1] is List ? r[1] : asMap(r[1])['departments']);
     final events = asList(r[2] is List ? r[2] : asMap(r[2])['opportunities'] ?? asMap(r[2])['items']);
