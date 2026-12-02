@@ -10,6 +10,7 @@ import 'activity_chart.dart';
 import 'admin_sheets.dart';
 import 'admin_shell.dart';
 import 'ak_kit.dart';
+import 'personal_account_status.dart';
 
 // app/(admin)/admin/page.tsx: the platform today.
 
@@ -19,7 +20,7 @@ const _kinds = [
   ('opportunities', 'Oportunități', 'oportunități publicate'),
 ];
 
-const _roleLabel = {'student': 'Student', 'organization': 'Organizație', 'faculty_official': 'Facultate', 'admin': 'Admin'};
+const _roleLabel = {'student': 'Utilizator', 'organization': 'Organizație', 'faculty_official': 'Facultate', 'admin': 'Admin'};
 
 String _comparison(num now, num before) {
   if (before == 0) return now > 0 ? 'prima activitate față de perioada anterioară' : 'la fel ca în perioada anterioară';
@@ -77,9 +78,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     final labels = [for (final d in days) roDate(d['date'], 'd MMM')];
     List<num> col(String k) => [for (final d in days) toInt(d[k])];
     final List<ChartSeries> series = _kind == 'signups'
-        ? [(label: 'Studenți', values: col('student_signups'), b: false), (label: 'Organizații', values: col('org_signups'), b: true)]
+        ? [(label: 'Utilizatori', values: col('student_signups'), b: false), (label: 'Organizații', values: col('org_signups'), b: true)]
         : _kind == 'logins'
-            ? [(label: 'Studenți', values: col('student_logins'), b: false), (label: 'Organizații', values: col('org_logins'), b: true)]
+            ? [(label: 'Utilizatori', values: col('student_logins'), b: false), (label: 'Organizații', values: col('org_logins'), b: true)]
             : [(label: 'Oportunități', values: col('opp_count'), b: false)];
     final total = series.fold<num>(0, (sum, s) => sum + s.values.fold<num>(0, (a, b) => a + b));
     final unit = _kinds.firstWhere((k) => k.$1 == _kind).$3;
@@ -100,7 +101,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     return AkPage(onRefresh: _load, children: [
       hello,
       AkGrid(children: [
-        AkStat(roNum(toInt(stats['totalStudents'])), 'studenți', color: Pa.b700),
+        AkStat(roNum(toInt(stats['totalStudents'])), 'utilizatori', color: Pa.b700),
         AkStat(roNum(toInt(stats['totalOrganizations'])), 'organizații'),
         AkStat(roNum(toInt(stats['loginsToday'])), 'logări azi'),
         AkStat(roNum(toInt(stats['opportunitiesToday'])), 'oportunități azi', color: Pa.e700),
@@ -118,7 +119,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           ]),
           ActivityChart(series: series, labels: labels, trend: _trend, smoothing: int.parse(_period) >= 30 ? 7 : 3),
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 12, children: [
-            series.length > 1 ? const AkLegend(items: [('Studenți', Pa.b600), ('Organizații', Pa.e500)]) : const SizedBox(),
+            series.length > 1 ? const AkLegend(items: [('Utilizatori', Pa.b600), ('Organizații', Pa.e500)]) : const SizedBox(),
             SizedBox(width: 150, child: AkSeg<bool>(small: true, value: _trend, options: const [(false, 'Bare'), (true, 'Trend')], onChanged: (v) => setState(() => _trend = v))),
           ]),
           Text('${roNum(total)} $unit în ultimele $_period zile · ${_comparison(total, toInt(asMap(data['previous'])[_kind]))}', style: akHint),
@@ -161,7 +162,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                     onTap: () => context.push('/admin/users/${u['id']}'),
                     leading: AkAvatar(name: str(u['full_name']), color: u['role'] == 'organization' ? Pa.e700 : Pa.b600),
                     title: str(u['full_name']), bold: true, clipTitle: true, clipSub: true,
-                    sub: '${_roleLabel[u['role']] ?? str(u['role'])}${u['role'] == 'organization' && u['org_verified'] == false ? ' · neverificată' : ''} · ${timeAgo(u['created_at'])}',
+                    sub: '${u['role'] == 'student' ? personalAccountStatus(u).$1 : _roleLabel[u['role']] ?? str(u['role'])}${u['role'] == 'organization' && u['org_verified'] == false ? ' · neverificată' : ''} · ${timeAgo(u['created_at'])}',
                     trailing: u['role'] == 'organization' && u['org_verified'] == false ? const AkTag('Verifică', kind: AkTagKind.am) : null,
                   ),
                 ]),

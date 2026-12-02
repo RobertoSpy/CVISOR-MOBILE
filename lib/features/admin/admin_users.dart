@@ -14,12 +14,13 @@ import '../common/profile_previews.dart';
 import '../registry/reg_admin.dart' show PilotToggle;
 import 'admin_sheets.dart';
 import 'ak_kit.dart';
+import 'personal_account_status.dart';
 
 // app/(admin)/admin/users, users/[id] and users/[id]/profile.
 
 const _filters = [
   ('all', 'Toți'),
-  ('student', 'Studenți'),
+  ('student', 'Utilizatori'),
   ('organization', 'Organizații'),
   ('faculty_official', 'Facultăți'),
   ('admin', 'Admini'),
@@ -35,10 +36,7 @@ const _tints = {
 
 /// The status tag of a row: what matters about this account at a glance.
 (String, AkTagKind) _status(Map<String, dynamic> u) => switch (u['role']) {
-  'student' =>
-    truthy(u['is_verified_student'])
-        ? ('Student verificat', AkTagKind.ok)
-        : ('Neverificat', AkTagKind.am),
+  'student' => personalAccountStatus(u),
   'organization' =>
     u['org_type'] == 'platform'
         ? ('Cont oficial', AkTagKind.ok)
@@ -183,7 +181,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         ),
         if (_filter == 'pending' && toInt(_counts?['pending']) > 0)
           Text(
-            'Așteaptă verificarea: ${toInt(_counts?['pending_student'])} studenți · ${toInt(_counts?['pending_organization'])} organizații · ${toInt(_counts?['pending_faculty_official'])} facultăți',
+            'Așteaptă verificarea: ${toInt(_counts?['pending_student'])} utilizatori · ${toInt(_counts?['pending_organization'])} organizații · ${toInt(_counts?['pending_faculty_official'])} facultăți',
             style: akHint,
           ),
         if (_error.isNotEmpty)
@@ -195,7 +193,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             _search.text.isNotEmpty
                 ? 'Niciun cont nu se potrivește căutării.'
                 : _filter == 'pending'
-                ? 'Toate conturile sunt verificate: studenți, organizații și facultăți.'
+                ? 'Nicio verificare în așteptare.'
                 : 'Niciun cont aici încă.',
           )
         else
@@ -235,7 +233,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 // ── /admin/users/:id ──────────────────────────────────────────────────────────
 
 const _roleLabel = {
-  'student': 'Student',
+  'student': 'Utilizator',
   'organization': 'Organizație',
   'faculty_official': 'Facultate',
   'admin': 'Administrator',
@@ -443,8 +441,10 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
         : role == 'faculty_official'
         ? facultyVerified
         : true;
+    final personal = role == 'student' ? personalAccountStatus(user) : null;
+    final roleLabel = isOfficial ? 'Cont oficial' : personal?.$1 ?? _roleLabel[role] ?? role;
     final facts = <(String, String)>[
-      ('Rol', isOfficial ? 'Cont oficial' : (_roleLabel[role] ?? role)),
+      ('Rol', roleLabel),
       ('Email confirmat', truthy(user['is_verified']) ? 'Da' : 'Nu'),
       if (str(user['university_domain']).isNotEmpty) ('Domeniu universitar', str(user['university_domain'])),
       if (str(pd?['faculty_name']).isNotEmpty) ('Facultate', str(pd?['faculty_name'])),
@@ -495,7 +495,7 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
         AkSec(kicker: 'Credite', children: [
           AkList(children: [
             AkRow(onTap: () => showGiftCreditsSheet(context, id: user['id'], name: name, onGiven: _load),
-                leading: const AkIco('GiftLine', tone: AkTone.em), title: 'Dă credite cadou', sub: 'Cu un motiv pe care studentul îl vede', chevron: true),
+                leading: const AkIco('GiftLine', tone: AkTone.em), title: 'Dă credite cadou', sub: 'Cu un motiv pe care utilizatorul îl vede', chevron: true),
           ]),
         ]),
       if (manage)
@@ -514,7 +514,7 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
                 id: user['id'],
                 name: name,
                 email: str(user['email']),
-                roleLabel: _roleLabel[role] ?? role,
+                roleLabel: roleLabel,
                 onDeleted: () {
                   refreshSignals(ref);
                   if (mounted) context.go('/admin/users');
@@ -548,8 +548,8 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
                     CssText(str(user['email']), style: akSub),
                     const SizedBox(height: 6),
                     Wrap(spacing: 6, runSpacing: 6, children: [
-                      AkTag(isOfficial ? 'Cont oficial' : (_roleLabel[role] ?? role), kind: isOfficial ? AkTagKind.ok : AkTagKind.brand),
-                      if (manage) AkTag(verified ? 'Verificat' : 'Neverificat', kind: verified ? AkTagKind.ok : AkTagKind.am),
+                      AkTag(roleLabel, kind: isOfficial ? AkTagKind.ok : personal?.$2 ?? AkTagKind.brand),
+                      if (manage && role != 'student') AkTag(verified ? 'Verificat' : 'Neverificat', kind: verified ? AkTagKind.ok : AkTagKind.am),
                     ]),
                   ],
                 ),

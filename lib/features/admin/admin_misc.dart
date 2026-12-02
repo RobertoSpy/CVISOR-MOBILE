@@ -83,7 +83,7 @@ const _links = [
   ('/admin/leadership', 'Sezoane și clasamente', 'Sezonul curent, istoric, campioni', 'TrophyLine', AkTone.am),
   ('/admin/rewards', 'Recompense și parteneri', 'Reduceri, linkuri de scanare, statistici', 'Gift2Line', AkTone.em),
   ('/admin/universities', 'Universități', 'Domenii de email și facultăți', 'GraduationCapLine', AkTone.blue),
-  ('/admin/profile', 'Profilul oficial CVISOR', 'Ce văd studenții la contul oficial', 'VerifiedBadgeLine', AkTone.blue),
+  ('/admin/profile', 'Profilul oficial CVISOR', 'Ce văd utilizatorii la contul oficial', 'VerifiedBadgeLine', AkTone.blue),
   ('/settings', 'Setări', 'Cont, parolă, sesiuni, limbă', 'Settings3Line', AkTone.blue),
 ];
 

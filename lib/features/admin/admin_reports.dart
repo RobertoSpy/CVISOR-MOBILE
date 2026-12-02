@@ -8,10 +8,13 @@ import '../../core/ui/overlays.dart';
 import 'admin_home.dart' show refreshSignals;
 import 'admin_sheets.dart';
 import 'ak_kit.dart';
+import 'personal_account_status.dart';
 
 // app/(admin)/admin/reports: reports from users and the warnings sent, open and solved.
 
-const _targetLabel = {'student': 'Student', 'organization': 'Organizație', 'opportunity': 'Eveniment'};
+const _targetLabel = {'organization': 'Organizație', 'opportunity': 'Eveniment'};
+String _targetName(Map<String, dynamic> report) => report['target_type'] == 'student'
+    ? personalAccountStatus(report).$1 : _targetLabel[report['target_type']] ?? str(report['target_type']);
 String _key(Map<String, dynamic> r) => '${r['entry_type']}-${r['id']}';
 
 class AdminReportsScreen extends ConsumerStatefulWidget {
@@ -93,7 +96,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                 Text('De la', style: akSub), Text(str(r['reporter_name']), style: PaType.text(15, weight: FontWeight.w600, color: Pa.ink)), mail(str(r['reporter_email'])),
               ])),
               AkRow(body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Despre · ${_targetLabel[r['target_type']] ?? str(r['target_type'])}', style: akSub),
+                Text('Despre · ${_targetName(r)}', style: akSub),
                 Text(str(r['targetName']), style: PaType.text(15, weight: FontWeight.w600, color: Pa.ink)),
                 if (str(r['targetEmail']).isNotEmpty && r['targetEmail'] != '?') mail(str(r['targetEmail'])),
               ])),
@@ -123,7 +126,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
           final ownerName = r['target_type'] == 'opportunity' && str(r['target_owner_name']).isNotEmpty ? str(r['target_owner_name']) : str(r['targetName']);
           return AkCard(pad: true, child: Gap(gap: 8, children: [
             Row(children: [
-              AkTag(warning ? 'Avertisment trimis' : (_targetLabel[r['target_type']] ?? str(r['target_type'])),
+              AkTag(warning ? 'Avertisment trimis' : (_targetName(r)),
                   kind: warning ? AkTagKind.am : r['target_type'] == 'student' ? AkTagKind.plain : AkTagKind.brand),
               const Spacer(),
               Text(timeAgo(r['created_at']), style: akHint),

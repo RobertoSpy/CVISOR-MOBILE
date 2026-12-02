@@ -891,7 +891,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
         ),
         const AkNote(
           icon: 'InformationLine',
-          text: 'Prezența: după publicare alegi din pagina evenimentului dacă studenții scanează QR-ul vostru sau îi scanați voi. E opțională.',
+          text: 'Prezența: după publicare alegi din pagina evenimentului dacă participanții scanează QR-ul vostru sau îi scanați voi. E opțională.',
         ),
       ]);
     } else if (_step == _last) {
