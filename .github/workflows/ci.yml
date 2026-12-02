@@ -83,6 +83,22 @@ jobs:
           channel: stable
           cache: true
 
+      # The Flutter SDK is a separate Gradle build and does not inherit android/settings.gradle.kts.
+      - name: Resolve Kotlin dependencies of the Flutter Gradle plugin from Maven Central
+        run: |
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/flutter-plugin-repositories.gradle" <<'GRADLE'
+          gradle.beforeSettings { settings ->
+              if (settings.settingsDir.name == 'gradle' && settings.settingsDir.parentFile.name == 'flutter_tools') {
+                  settings.pluginManagement.repositories {
+                      mavenCentral()
+                      gradlePluginPortal()
+                  }
+              }
+          }
+          GRADLE
+
       - name: "📦 Debug APK"
         run: flutter pub get && flutter build apk --debug
 
