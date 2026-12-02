@@ -1,21 +1,26 @@
 // Own the two Node servers directly: Playwright's Windows shell teardown can hang after tests pass.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cvisorRoot, mobileRoot } from './repositories.mjs';
 import net from 'node:net';
 
 const cwd = fileURLToPath(new URL('.', import.meta.url));
-const root = fileURLToPath(new URL('../../../', import.meta.url));
+const fixtureUrl = process.env.CVISOR_FIXTURE_URL || 'http://127.0.0.1:4311';
+const mobileOrigin = process.env.CVISOR_UI_ORIGIN || 'http://127.0.0.1:4320';
+const fixturePort = Number(new URL(fixtureUrl).port || 4311);
+const mobilePort = Number(new URL(mobileOrigin).port || 4320);
 const children = [];
 async function free(port) {
   await new Promise((resolve, reject) => {
     const socket = net.createServer();
     socket.once('error', reject);
-    socket.listen(port, '127.0.0.1', () => socket.close(resolve));
+    socket.listen({ port, host: '::', ipv6Only: false }, () => socket.close(resolve));
   });
 }
-function start(script, args = [], env = {}) {
-  const child = spawn(process.execPath, [script, ...args], { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } });
+function start(script, args = [], env = {}, workingDirectory = cwd) {
+  const child = spawn(process.execPath, [script, ...args], { cwd: workingDirectory, stdio: 'inherit', env: { ...process.env, ...env } });
   children.push(child);
   return child;
 }
@@ -31,10 +36,10 @@ function cleanup() { for (const child of children) if (child.exitCode == null) c
 process.on('SIGINT', () => { cleanup(); process.exitCode = 130; });
 process.on('SIGTERM', () => { cleanup(); process.exitCode = 143; });
 try {
-  await Promise.all([free(4311), free(4320)]);
-  const fixture = start('frontend/tests/e2e/fixture-server.mjs');
-  const app = start('mobile/tool/serve.mjs', ['4320'], { API: 'http://127.0.0.1:4311', SITE: 'http://127.0.0.1:4311', ORIGIN: 'http://127.0.0.1:4320' });
-  await Promise.all([ready('http://127.0.0.1:4311/health', fixture), ready('http://127.0.0.1:4320/', app)]);
+  await Promise.all([free(fixturePort), free(mobilePort)]);
+  const fixture = start(path.join(cvisorRoot, 'frontend', 'tests', 'e2e', 'fixture-server.mjs'), [], {}, cvisorRoot);
+  const app = start(path.join(mobileRoot, 'tool', 'serve.mjs'), [String(mobilePort)], { API: fixtureUrl, SITE: fixtureUrl, ORIGIN: mobileOrigin }, mobileRoot);
+  await Promise.all([ready(fixtureUrl + '/health', fixture), ready(mobileOrigin + '/', app)]);
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
   const tests = spawn(process.execPath, [cli, 'test', ...process.argv.slice(2)], { cwd, stdio: 'inherit', env: { ...process.env, CVISOR_EXTERNAL_SERVERS: '1' } });
   children.push(tests);

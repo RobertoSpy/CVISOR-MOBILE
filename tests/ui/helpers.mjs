@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 
 export { expect };
-export const fixture = 'http://127.0.0.1:4311';
+export const fixture = process.env.CVISOR_FIXTURE_URL || 'http://127.0.0.1:4311';
 
 /** Phone sizes the web app's UI tests use too (student-home-header.spec.mjs). */
 export const PHONES = [

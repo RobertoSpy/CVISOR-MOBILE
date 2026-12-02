@@ -1,4 +1,4 @@
-import { test, expect, prepare, authenticate, open, expectText, tapText, typeInto, revealText, route, PHONES, expectNothingOffScreen, findText, texts, tapLabel, expectLabel } from './helpers.mjs';
+import { fixture, test, expect, prepare, authenticate, open, expectText, tapText, typeInto, revealText, route, PHONES, expectNothingOffScreen, findText, texts, tapLabel, expectLabel } from './helpers.mjs';
 import fs from 'node:fs';
 import { expectValidProfile } from './contracts.mjs';
 
@@ -40,7 +40,7 @@ test('the tabs switch screens without leaving the shell', async ({ page }) => {
 });
 
 test('profile uses the shared preview and saves the about section without dropping other sections', async ({ page, request }) => {
-  const before = await (await request.get('http://127.0.0.1:4311/__profile/student')).json();
+  const before = await (await request.get(fixture + '/__profile/student')).json();
   let submitted;
   page.on('request', req => {
     if (new URL(req.url()).pathname === '/api/users/me' && req.method() === 'PUT') submitted = req.postDataJSON();
@@ -86,7 +86,7 @@ test('profile photo is cropped before uploading with the image MIME type accepte
 });
 
 test('compound first names reach the real profile contract and a slow refresh does not trap the editor', async ({ page, request }) => {
-  const before = await (await request.get('http://127.0.0.1:4311/__profile/student')).json();
+  const before = await (await request.get(fixture + '/__profile/student')).json();
   let submitted;
   await page.route('**/api/users/me', async route => {
     if (route.request().method() === 'PUT') {
@@ -117,7 +117,7 @@ test('compound first names reach the real profile contract and a slow refresh do
 });
 
 test('CV adopts the fresh server copy after optimistic visibility changes and opens its profile editor', async ({ page, request }) => {
-  const before = await (await request.get('http://127.0.0.1:4311/api/cv/me')).json();
+  const before = await (await request.get(fixture + '/api/cv/me')).json();
   let isPublic = false;
   await page.route('**/api/cv/me/visibility', async route => {
     isPublic = route.request().postDataJSON().visibility === 'public';
@@ -188,5 +188,5 @@ test('an event: its facts, applying from the action bar, and the share sheet', a
 
   // Share: the sheet with the public link.
   await page.mouse.click(page.viewportSize().width - 16 - 22, 64 + 16 + 22);
-  await expectText(page, '127.0.0.1:4320/oportunitati/workshop-ui', { partial: true });
+  await expectText(page, new URL(page.url()).host + '/oportunitati/workshop-ui', { partial: true });
 });

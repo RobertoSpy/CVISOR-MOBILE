@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, dev]
 
+permissions:
+  contents: read
+
 env:
   NODE_VERSION: '24'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -40,7 +43,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: "🔍 Analyze"
         run: flutter analyze --no-fatal-infos
@@ -48,7 +51,7 @@ jobs:
       # Logic checked against the web app's own results, the dictionaries against the web app's files,
       # components and the login screen on six phone sizes (with the app's real fonts).
       - name: "✅ Unit and widget tests"
-        run: flutter test
+        run: flutter test --no-pub
 
       - name: Build web (UI test build)
         run: flutter build web --release --no-web-resources-cdn --dart-define=APP_ENV=test --dart-define=VERIFY=true --dart-define=FEATURE_VOLUNTEER_CONTRACTS=true
@@ -100,23 +103,39 @@ jobs:
           GRADLE
 
       - name: "📦 Debug APK"
-        run: flutter pub get && flutter build apk --debug
+        run: flutter pub get --enforce-lockfile && flutter build apk --debug
 
-  # ─── Stage 3c: Mobile UI ── the Flutter app on phones, on the web app's simulated API ───
-  # tests/ui starts ../../frontend/tests/e2e/fixture-server.mjs (no database, no secrets) and serves the
-  # web build through tool/serve.mjs; the tests read where every text is painted.
   ui-mobile:
-    name: "📱 Mobile UI (Playwright)"
-    # DISABLED after the split from the CVisor repo: tests/ui starts ../../frontend/tests/e2e/fixture-server.mjs and
-    # loads backend validators from ../../backend, which do not exist here. Re-enable once the fixture
-    # server is vendored into this repo or the web repo is checked out next to it.
-    if: false
+    name: Mobile UI (Playwright)
+    if: github.event_name == 'push' && github.repository == 'RobertoSpy/CVISOR-MOBILE' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     needs: quality-mobile
-    timeout-minutes: 25
-
+    timeout-minutes: 45
+    env:
+      CVISOR_ROOT: ${{ github.workspace }}/cvisor-web
+      NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check access to the private test fixture
+        env:
+          HAS_TOKEN: ${{ secrets.CVISOR_READ_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::error::Set the CVISOR_READ_TOKEN Actions secret with Contents read access to RobertoSpy/CVisor, then rerun this job."
+            exit 1
+          fi
+
+      - name: Check out the paired backend and its test fixture
+        uses: actions/checkout@v4
+        with:
+          repository: RobertoSpy/CVisor
+          ref: ${{ vars.CVISOR_PARITY_REF || github.ref_name }}
+          path: cvisor-web
+          token: ${{ secrets.CVISOR_READ_TOKEN }}
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -130,8 +149,11 @@ jobs:
         run: npm ci
 
       - name: Install shared backend payload validators
-        working-directory: backend
+        working-directory: cvisor-web/backend
         run: npm ci
+
+      - name: Verify the live backend contract
+        run: node tool/check-api-contract.cjs
 
       - name: Install Chromium
         working-directory: tests/ui

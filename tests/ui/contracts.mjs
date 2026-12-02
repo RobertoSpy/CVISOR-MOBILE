@@ -1,9 +1,8 @@
-import { createRequire } from 'node:module';
+import { backendRequire } from './repositories.mjs';
 import { expect } from '@playwright/test';
-const require = createRequire(new URL('../../../backend/package.json', import.meta.url));
-const { userProfileSchema } = require('./src/modules/users/users.validation.js');
-const { orgProfileSchema } = require('./src/modules/organizations/organizations.validation.js');
-const { adminProfileSchema } = require('./src/modules/admin/admin.validator.js');
+const { userProfileSchema } = backendRequire('./src/modules/users/users.validation.js');
+const { orgProfileSchema } = backendRequire('./src/modules/organizations/organizations.validation.js');
+const { adminProfileSchema } = backendRequire('./src/modules/admin/admin.validator.js');
 
 // Check the payload the running Flutter build emitted against the real server validator.
 export function expectValidProfile(role, payload) {

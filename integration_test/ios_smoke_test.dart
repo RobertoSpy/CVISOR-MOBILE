@@ -1,4 +1,5 @@
 import 'package:cvisor/core/api/api.dart';
+import 'package:cvisor/core/environment.dart';
 import 'package:cvisor/features/auth/auth_screens.dart';
 import 'package:cvisor/main.dart' as app;
 import 'package:cvisor/router.dart';
@@ -10,23 +11,27 @@ import 'package:integration_test/integration_test.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('native storage, public API and protected login navigation', (
+  testWidgets('native storage, test API and protected login navigation', (
     tester,
   ) async {
-    // Exercise the actual iOS Keychain and preferences plugins, without account credentials.
+    final environment = AppEnvironment.current;
+    expect(environment.name, 'test');
+    expect(Uri.parse(environment.api).host, anyOf('127.0.0.1', '10.0.2.2'));
+
+    // Exercise the device's secure storage and preferences plugins.
     final store = TokenStore();
     await store.load();
     expect(store.deviceId, isNotEmpty);
-    await store.save(access: 'ios-ci-storage-probe');
+    await store.save(access: 'native-ci-storage-probe');
     final restored = TokenStore();
     await restored.load();
-    expect(restored.access, 'ios-ci-storage-probe');
+    expect(restored.access, 'native-ci-storage-probe');
     await restored.clear();
     final cleared = TokenStore();
     await cleared.load();
     expect(cleared.access, isNull);
 
-    // A real, read-only request: no login, registration or production data mutation.
+    // Check HTTP connectivity to the fixture from inside the emulator or simulator.
     final providers = asMap(await api.get('/api/auth/providers'));
     expect(providers['google'], isTrue);
 

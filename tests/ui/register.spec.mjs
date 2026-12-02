@@ -1,7 +1,6 @@
-import { createRequire } from 'node:module';
+import { backendRequire } from './repositories.mjs';
 import { test, expect, prepare, authenticate, open, expectText, revealText, tapText, findText } from './helpers.mjs';
-const require = createRequire(new URL('../../../backend/package.json', import.meta.url));
-const schemas = require('./src/modules/volunteer-contracts/volunteerContracts.validator.js');
+const schemas = backendRequire('./src/modules/volunteer-contracts/volunteerContracts.validator.js');
 const clauses = 'Clauzele contractului și protecția voluntarului sunt respectate de ambele părți.';
 const initial = {id:7,student_id:1,student_name:'Ana Contract',student_email:'ana@example.test',status:'active',register_number:12,registered_at:'2026-01-01',start_date:'2026-01-01',end_date:null,activities:'Organizarea evenimentelor educaționale',schedule:'4 ore pe săptămână',rights_obligations:clauses,protection:clauses,volunteer_signed_at:'2026-01-02',certificate_list:[]};
 async function setup(page,context,request,{contracts=[],failCreateOnce=false,failDefaultsOnce=false,volunteers=[{student_id:1,student_name:'Ana Contract',status:'active',org_role:'Voluntar'}]}={}) {

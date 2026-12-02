@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-const root = fileURLToPath(new URL('../../', import.meta.url));
-const declarations = fs.readFileSync(path.join(root,'mobile/lib/features/routes.dart'),'utf8');
+import { cvisorRoot, mobileRoot } from '../tests/ui/repositories.mjs';
+const declarations = fs.readFileSync(path.join(mobileRoot,'lib/features/routes.dart'),'utf8');
 export function declaredRoutes(name) {
   const block = new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];`).exec(declarations)?.[1];
   if (!block) throw new Error(`Missing ${name}`);
@@ -17,7 +16,7 @@ export function concreteRoute(value) {
 function shape(value) { return value.replace(/\[[^\]]+\]|:[^/]+/g,':param'); }
 export function routeCatalog() {
   const pages=[];
-  const app = path.join(root,'frontend/src/app');
+  const app = path.join(cvisorRoot,'frontend/src/app');
   function walk(dir) {
     for (const item of fs.readdirSync(dir,{withFileTypes:true})) {
       const file=path.join(dir,item.name);
