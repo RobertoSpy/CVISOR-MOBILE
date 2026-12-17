@@ -8,13 +8,13 @@ Fișierele private, inclusiv CV-urile încărcate, rămân pe API și folosesc s
 
 | Mediu | Configurație | Utilizare |
 | --- | --- | --- |
-| Android local | `config/development.json` | API pe `10.0.2.2:5000`, site pe `10.0.2.2:3000` |
+| Android și iOS local | `config/development.json` | Emulatorul Android folosește `10.0.2.2`, simulatorul iOS folosește `127.0.0.1`. Porturile sunt 5000 pentru API și 3000 pentru site. |
 | Web local | `config/development-web.json` | API și imagini locale prin proxy-ul `tool/serve.mjs` |
 | Producție Android/iOS | `config/production.json` | API HTTPS, site și CDN existente |
 | Producție web | `config/production-web.json` | `/api` pe originea site-ului, aceleași cookie-uri ca React |
 | Staging | copiază `config/staging.example.json` în `config/staging.json` | înlocuiește domeniile exemplu cu infrastructura reală |
 
-Din `mobile/`:
+Din rădăcina CVisor-mobile:
 
 ```bash
 node tool/build.mjs web production --check
@@ -186,13 +186,17 @@ Push nativ rămâne neimplementat. Google Sign-In nativ este implementat; autent
 real necesită clienții OAuth ai platformelor și o verificare interactivă separată.
 Contractele de voluntariat rămân sub același feature flag ca backendul.
 
-## Validare iOS pe macOS CI
+## Validare în CI
 
-Workflowul `.github/workflows/mobile-ios.yml` compilează și pornește aplicația în simulator,
-rulează analiza, cele 68 de teste Flutter și `integration_test/ios_smoke_test.dart`.
-Testul nativ verifică Keychain/preferințe, endpointul public real `/api/auth/providers`,
-redirecționarea unei rute protejate spre login și navigarea spre recuperarea parolei.
-Nu introduce conturi sau tokenuri de utilizator și nu modifică date de producție.
+CI verifică analiza Dart, testele de logică și widgeturi cu raport de acoperire și UI-ul Flutter
+cu Playwright. Jobul Playwright folosește fixture-ul și validatorii din repo-ul privat
+`RobertoSpy/CVisor`. Adaugă secretul `CVISOR_READ_TOKEN` cu permisiune doar de citire
+pentru acel repo. Variabila `CVISOR_PARITY_REF` poate fixa un commit CVisor pentru verificarea
+unei versiuni, iar valoarea implicită este `dev`.
+
+Android și iOS rulează `integration_test/native_smoke_test.dart` pe emulator, respectiv simulator.
+Scenariul verifică stocarea securizată, răspunsul unui API local de test, redirecționarea spre login
+și navigarea spre recuperarea parolei. Fiecare job compilează și aplicația nativă de dezvoltare.
 
 [Rularea din 16 noiembrie 2026](https://github.com/RobertoSpy/CVisor/actions/runs/43864807878)
 a trecut cu Flutter 3.47.9, Dart 3.13.7 și Xcode 16.4. Logurile și captura sunt în

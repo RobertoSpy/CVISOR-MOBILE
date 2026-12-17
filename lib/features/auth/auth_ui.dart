@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,7 +58,10 @@ class _SiteHeaderState extends ConsumerState<SiteHeader> {
       ('/studies', d.t('siteNav.studies')),
       ('/contact', d.t('siteNav.contact')),
     ];
-    void go(String href) { setState(() => _open = false); context.go(href); }
+    void go(String href) {
+      setState(() => _open = false);
+      if (GoRouterState.of(context).uri.path != href) context.go(href);
+    }
     Widget sheetLink(String label, VoidCallback onTap) => PaPressable(
           onTap: onTap, scale: .98,
           child: Container(height: 48, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.centerLeft,
@@ -89,7 +93,7 @@ class _SiteHeaderState extends ConsumerState<SiteHeader> {
                 PaPressable(
                   onTap: () => setState(() => _open = !_open), semanticLabel: _open ? d.t('siteNav.closeMenu') : d.t('siteNav.openMenu'),
                   child: Container(width: 44, height: 44, decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Pa.b100)),
-                      child: Center(child: _open ? const PaIcon('x', size: 20) : const _MenuGlyph())),
+                      child: Center(child: MorphIcon(child: _open ? const PaIcon('x', key: ValueKey('x'), size: 20) : const _MenuGlyph(key: ValueKey('menu'))))),
                 ),
               ]),
             ),
@@ -140,7 +144,7 @@ class _SiteHeaderState extends ConsumerState<SiteHeader> {
 
 /// PaperIcon "menu": three lines, the last shorter.
 class _MenuGlyph extends StatelessWidget {
-  const _MenuGlyph();
+  const _MenuGlyph({super.key});
   @override
   Widget build(BuildContext context) => SizedBox(width: 20, height: 20, child: CustomPaint(painter: _MenuPainter()));
 }
@@ -220,8 +224,8 @@ class AuthTitle extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 24),
         child: Column(crossAxisAlignment: center ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
           Text(title, textAlign: center ? TextAlign.center : TextAlign.start, style: PaType.disp(32, height: 1, tracking: -.02, color: gradientTitle ? Pa.b700 : Pa.ink)),
-          // The web's `mb-2` on the h1 computes to 0 (measured): the subtitle sits directly under it.
-          if (sub != null) ...[Text(sub!, textAlign: center ? TextAlign.center : TextAlign.start, style: PaType.text(14, color: _slate600, height: 1.625))],
+          // The compiled site applies the h1's `mb-2` (only the old Turbopack dev server computed it as 0).
+          if (sub != null) ...[const SizedBox(height: 8), Text(sub!, textAlign: center ? TextAlign.center : TextAlign.start, style: PaType.text(14, color: _slate600, height: 1.625))],
         ]),
       );
 }
@@ -320,12 +324,13 @@ class _AuthInputState extends State<AuthInput> {
             )),
           )),
           if (icon != null) Positioned(left: 19, top: 0, bottom: 0, child: Center(child: PaIcon(icon, size: 16, color: focused ? Pa.b700 : _slate500, strokeWidth: 2))),
-          if (widget.password) Positioned(right: 7, top: 0, bottom: 0, child: Center(child: PaPressable(
+          // Out of the focus order, so the keyboard's "next" goes to the following field.
+          if (widget.password) Positioned(right: 7, top: 0, bottom: 0, child: Center(child: ExcludeFocusTraversal(child: PaPressable(
             onTap: () => setState(() => _visible = !_visible),
             semanticLabel: _visible ? 'Ascunde parola' : 'Arată parola',
             child: Container(width: 44, height: 44, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: Pa.b100)),
-                child: Center(child: PaIcon(_visible ? 'eyeOff' : 'fiEye', size: 16, color: Pa.b700, strokeWidth: 2))),
-          ))),
+                child: Center(child: MorphIcon(child: PaIcon(_visible ? 'eyeOff' : 'fiEye', key: ValueKey(_visible), size: 16, color: Pa.b700, strokeWidth: 2)))),
+          )))),
         ]),
       ),
     ]);
@@ -371,10 +376,10 @@ class AuthGhostButton extends StatelessWidget {
           onTap: onTap, semanticLabel: label,
           child: Container(
             constraints: BoxConstraints(minHeight: small ? 36 : 46),
-            padding: EdgeInsets.symmetric(horizontal: small ? 12 : 20, vertical: 10),
+            padding: EdgeInsets.symmetric(horizontal: icon != null ? 8 : small ? 12 : 20, vertical: icon != null ? 8 : 10),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) ...[PaIcon(icon!, size: 14, color: color, strokeWidth: 2), const SizedBox(width: 6)],
+              if (icon != null) ...[PaIcon(icon!, size: 14, color: color, strokeWidth: 2), const SizedBox(width: 8)],
               Flexible(child: Text(label, textAlign: TextAlign.center, style: PaType.text(small ? 12 : 14, weight: FontWeight.w600, color: color, height: small ? 16 / 12 : 20 / 14))),
             ]),
           ),
@@ -393,7 +398,8 @@ class AuthBackLink extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.only(bottom: gap),
           child: PaPressable(
-            onTap: () => context.canPop() ? context.pop() : context.go(href), semanticLabel: label,
+            // BackLink without preferHistory: always its href (register/cont/page.tsx:131, verify/page.tsx:158).
+            onTap: () => context.go(href), semanticLabel: label,
             child: Container(
               height: 46, padding: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFFE2E8F0)),
@@ -469,7 +475,7 @@ class AuthCheck extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         checked: value,
         child: PaPressable(
-          onTap: () => onChanged(!value), scale: 1,
+          onTap: () => onChanged(!value),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -540,7 +546,7 @@ class _SelectListState extends State<_SelectList> {
   @override
   Widget build(BuildContext context) {
     final items = widget.options.where((o) => _q.isEmpty || _fold(o.$2).contains(_fold(_q))).toList();
-    return Flexible(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.search) ...[PaSearchField(hint: 'Caută…', onChanged: (v) => setState(() => _q = v)), const SizedBox(height: 10)],
       Flexible(child: ListView.builder(
         shrinkWrap: true,
@@ -562,7 +568,7 @@ class _SelectListState extends State<_SelectList> {
           );
         },
       )),
-    ]));
+    ]);
   }
 }
 
@@ -584,7 +590,7 @@ class AuthFootLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(alignment: center ? WrapAlignment.center : WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Text('$text ', style: PaType.text(14, color: _slate600, height: 20 / 14)),
-        PaPressable(onTap: onTap, scale: 1, child: Text(link, style: PaType.text(14, weight: FontWeight.w600, color: Pa.b700, height: 20 / 14))),
+        PaPressable(onTap: onTap, child: Text(link, style: PaType.text(14, weight: FontWeight.w600, color: Pa.b700, height: 20 / 14))),
       ]);
 }
 

@@ -61,6 +61,10 @@
                 <data android:pathPrefix="/en/faculty/"/>
             </intent-filter>
         </activity>
+        <!-- Pre-install Google Play Services MLKit barcode module for unbundled mobile_scanner. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -9,6 +9,7 @@ import 'organization/organization_more_registry.dart';
 import 'public/public_more_registry.dart';
 import 'registry/reg_screens.dart';
 import 'routes.dart';
+import 'partner/partner_registry.dart';
 import 'student/applications.dart';
 import 'student/credits.dart';
 import 'student/cv.dart';
@@ -43,7 +44,8 @@ void registerScreens() {
     '/app/sedinte': (s) => const StudentMeetingsScreen(),
     '/app/discovery': (s) => const StudentDiscoveryScreen(),
     '/app/invite': (s) => const StudentInviteScreen(),
-    '/app/credits': (s) => const StudentCreditsScreen(),
+    '/app/credits': (s) => StudentCreditsScreen(tab: s.uri.queryParameters['tab'], fragment: s.uri.fragment),
+    '/app/credits/castiga': (s) => const EarnCreditsScreen(),
     '/app/credits/cum': (s) => const CreditStoriesScreen(),
     '/app/partners/:id': (s) =>
         StudentPartnerScreen(id: s.pathParameters['id']!),
@@ -61,4 +63,5 @@ void registerScreens() {
   registerOrganizationMoreScreens();
   registerPublicMoreScreens();
   registerRegistryScreens();
+  registerPartnerScreens();
 }

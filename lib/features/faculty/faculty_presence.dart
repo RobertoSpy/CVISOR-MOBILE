@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -71,12 +72,12 @@ class _FacPresenceState extends ConsumerState<FacPresence> {
     setState(() { _generating = true; _error = ''; });
     try {
       final data = asMap(await api.post('/api/cv/generate-code/${widget.oppId}', {'duration_hours': duration}));
-      setState(() {
+      if (mounted) { setState(() {
         _code = str(data['code']);
         _expiresAt = data['expires_at']?.toString();
         _duration = toInt(data['valid_duration_hours']) > 0 ? toInt(data['valid_duration_hours']) : duration;
         _qrExpired = false;
-      });
+      }); }
     } catch (e) {
       setState(() => _error = e is ApiError && e.message.isNotEmpty && e.message != 'Something went wrong' ? e.message : 'Eroare la generare cod QR.');
     } finally {
@@ -90,10 +91,10 @@ class _FacPresenceState extends ConsumerState<FacPresence> {
     setState(() { _savingMode = true; _error = ''; });
     try {
       await api.patch('/api/cv/checkin-mode/${widget.oppId}', {'mode': mode});
-      setState(() {
+      if (mounted) { setState(() {
         _mode = mode;
         if (mode == 'organizer_scans') { _code = null; _expiresAt = null; }
-      });
+      }); }
     } catch (e) {
       setState(() => _error = e is ApiError && e.message.isNotEmpty && e.message != 'Something went wrong' ? e.message : 'Nu am putut schimba modul de prezență.');
     } finally {
@@ -171,7 +172,7 @@ class _FacPresenceState extends ConsumerState<FacPresence> {
       ),
       if (expired) PaNote(p('expired'), tone: PaNoteTone.amber),
       if (_error.isNotEmpty) PaNote(_error, tone: PaNoteTone.red),
-      PaRise(key: ValueKey(_loadingInitial ? 'l' : _organizerScans && !expired ? 'scan' : 'show'), child: pane),
+      DirectionalSwitcher(index: _organizerScans ? 1 : 0, child: pane),
     ]);
   }
 }

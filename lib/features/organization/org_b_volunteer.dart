@@ -1,8 +1,12 @@
+import '../common/image_lightbox.dart';
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'registry_availability.dart';
 import '../../core/api/api.dart';
+import '../../core/external_links.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
@@ -15,6 +19,9 @@ import '../../core/ui/widgets.dart';
 import 'org_b_common.dart';
 import 'org_b_icons.dart';
 import 'org_b_volunteer_sheets.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+import '../../core/gamification.dart';
+import '../common/badges.dart';
 
 // app/(organization)/organization/students/[id]/page.tsx: one volunteer as the organization sees
 // them (their place in the team and its actions), then shared/components/profile/StudentProfilePreview.
@@ -23,15 +30,17 @@ final _profileProvider = FutureProvider.autoDispose.family<Map<String, dynamic>?
   try {
     final r = await api.get('/api/users/$id');
     return r is Map ? asMap(r) : null;
-  } catch (_) {
-    // A refusal (404 when the organization has no link to this student) is not a profile.
-    return null;
+  } on ApiError catch (error) {
+    if (error.status == 404) return null;
+    rethrow;
   }
 });
 
 class OrgBVolunteerScreen extends ConsumerStatefulWidget {
-  const OrgBVolunteerScreen({super.key, required this.id});
+  const OrgBVolunteerScreen({super.key, required this.id, this.onlyProfile = false});
   final String id;
+  /// Asked for the profile itself (from the file in the register).
+  final bool onlyProfile;
   @override
   ConsumerState<OrgBVolunteerScreen> createState() => _OrgBVolunteerScreenState();
 }
@@ -52,6 +61,9 @@ class _OrgBVolunteerScreenState extends ConsumerState<OrgBVolunteerScreen> {
     if (pv.isLoading && !pv.hasValue) {
       return PaPage(animate: false, children: const [PaSkeleton(height: 200), PaSkeleton(height: 300)]);
     }
+    if (pv.hasError) {
+      return PaPage(children: [OrgBLoadError(message: d.t('orgApp.team.loadFailed'), onRetry: () => ref.invalidate(_profileProvider(widget.id)))]);
+    }
     final profile = pv.value;
     if (profile == null) {
       return PaPage(children: [
@@ -62,6 +74,11 @@ class _OrgBVolunteerScreenState extends ConsumerState<OrgBVolunteerScreen> {
     final team = asList(asMap(ref.watch(swr(orgBVolunteersKey)).value)['volunteers']);
     final member = team.where((v) => '${v['student_id']}' == widget.id).firstOrNull;
     final active = member?['status'] == 'active';
+    final registryAvailable = ref.watch(organizationRegistryAvailable);
+    if (registryAvailable && !widget.onlyProfile && (active || member?['status'] == 'former')) {
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (context.mounted) context.replace('/organization/registru-voluntari?student=${widget.id}'); });
+      return PaPage(animate: false, children: const [PaSkeleton(height: 200), PaSkeleton(height: 300)]);
+    }
     final name = str(profile['name']);
     final publicCv = profile['cv_visibility'] == 'public' && str(profile['cv_slug']).isNotEmpty ? '/cv/${profile['cv_slug']}' : null;
     final stateLabel = member == null ? null : active ? d.t('$c.inTeam') : member['status'] == 'former' ? d.t('$c.former') : member['status'] == 'invited' ? d.t('$c.invitedState') : d.t('$c.pending');
@@ -79,6 +96,9 @@ class _OrgBVolunteerScreenState extends ConsumerState<OrgBVolunteerScreen> {
           ? OrgBRow(leading: const PaIco('doc'), title: d.t('$sp.viewCv'), sub: d.t('$sp.cvPublicHint'), subEllipsis: false, subInline: true,
               tail: const PaIcon('link', size: 20, color: Pa.b300), onTap: () => context.push(publicCv))
           : OrgBRow(leading: const PaIco('lock'), title: d.t('$sp.cvTitle'), sub: d.t('$sp.cvPrivateHint'), subEllipsis: false, subInline: true)),
+      // The CV the student attached when applying here (only one sent to this organization).
+      if (str(member?['external_resume_url']).isNotEmpty) PaCard(child: OrgBRow(leading: const PaIco('doc'), title: d.t('$sp.sentCv'), sub: d.t('$sp.sentCvHint'), subEllipsis: false, subInline: true,
+          tail: const PaIcon('link', size: 20, color: Pa.b300), onTap: () => openExternal(mediaUrl(str(member!['external_resume_url']))))),
       if (member != null) PaCard(pad: true, child: orgBStack(gap: 14, [
         Row(children: [
           PaStatus(stateLabel ?? '', tone: active ? PaStTone.ok : PaStTone.off),
@@ -105,7 +125,7 @@ class _OrgBVolunteerScreenState extends ConsumerState<OrgBVolunteerScreen> {
         OrgBRow(leading: const PaIco('mail'), title: d.t('$c.invite'), sub: d.t('$c.inviteHint'), subEllipsis: false, subInline: true, onTap: () => context.go('/organization/opportunities')),
         orgBSep,
         OrgBRow(leading: const PaIco('doc'), title: d.t('$c.contract'), onTap: () => context.push('/organization/registru-voluntari'),
-            tail: orgBContractsLaunched ? null : PaStatus(d.t('$c.soon'))),
+            tail: registryAvailable ? null : PaStatus(d.t('$c.soon'))),
         if (active) ...[
           orgBSep,
           OrgBRow(
@@ -114,24 +134,7 @@ class _OrgBVolunteerScreenState extends ConsumerState<OrgBVolunteerScreen> {
           ),
         ],
       ])),
-      // StudentProfilePreview's BackLink (backHref): the white pill with the arrow in a blue-50 dot.
-      Padding(padding: const EdgeInsets.only(top: 11), child: Align(alignment: Alignment.centerLeft, child: PaPressable(
-        onTap: () => context.canPop() ? context.pop() : context.go('/organization/students'),
-        scale: .97,
-        child: Container(
-          height: 46,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: const [BoxShadow(color: Color(0x0A0F172A), blurRadius: 2, offset: Offset(0, 1))]),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 24, height: 24, decoration: const BoxDecoration(color: Color(0xFFEFF6FF), shape: BoxShape.circle),
-                child: const Center(child: PaIcon('arrowLeft', size: 14, color: Color(0xFF2563EB), strokeWidth: 2))),
-            const SizedBox(width: 8),
-            Text(d.t('common.back'), style: PaType.text(14, weight: FontWeight.w600, color: const Color(0xFF0F172A), height: 20 / 14)),
-          ]),
-        ),
-      ))),
-      OrgBStudentPreview(profile: profile),
+      OrgBStudentPreview(profile: profile, hideGamification: true),
       const SizedBox(height: 148),
     ]);
   }
@@ -190,6 +193,9 @@ class _EndSheetState extends ConsumerState<_EndSheet> {
     ]);
   }
 }
+
+/// The first letters of the first two names.
+String _initialsOf(String name) => name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).take(2).map((part) => part.substring(0, 1).toUpperCase()).join();
 
 // ── StudentProfilePreview ──────────────────────────────────────────────────
 
@@ -262,8 +268,16 @@ class _Timeline extends StatelessWidget {
 }
 
 class OrgBStudentPreview extends ConsumerStatefulWidget {
-  const OrgBStudentPreview({super.key, required this.profile});
+  const OrgBStudentPreview({super.key, required this.profile, this.hideGamification = false, this.onEditSection, this.editLabel, this.emptyLabel, this.cardActions});
   final Map<String, dynamic> profile;
+  /// The badges tab is not shown (the organization's view).
+  final bool hideGamification;
+  /// The student's own, editable profile: every section shows even when empty, with a pen that opens its editor.
+  final ValueChanged<String>? onEditSection;
+  final String Function(String section)? editLabel;
+  final String? emptyLabel;
+  /// StudentProfilePreview.tsx `cardActions`: at the end of the identity card (the student's CV links).
+  final Widget? cardActions;
   @override
   ConsumerState<OrgBStudentPreview> createState() => _OrgBStudentPreviewState();
 }
@@ -272,6 +286,26 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
   String _tab = 'overview';
   bool _bioOpen = false;
   final Set<String> _open = {};
+  String? _badge;
+
+  /// The section pen: 36 round, white, slate-200 border, shadow-sm, a 16px pencil.
+  Widget _pen(String section) {
+    final label = widget.editLabel?.call(section) ?? section;
+    return Tooltip(message: label, child: PaPressable(
+      onTap: () => widget.onEditSection!(section), semanticLabel: label, scale: .94,
+      child: Container(
+        width: 36, height: 36,
+        decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: _s200),
+            boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))]),
+        child: const Center(child: PaIcon('edit', size: 16, color: _s600)),
+      ),
+    ));
+  }
+
+  /// A card of the preview, with its section's pen in the corner when the profile is editable.
+  Widget _penned(String section, Widget card, {double inset = 16}) => widget.onEditSection == null
+      ? card
+      : Stack(children: [card, Positioned(right: inset, top: inset, child: _pen(section))]);
 
   String _monthYear(dynamic v, String locale) {
     if (v == null || '$v'.isEmpty) return '';
@@ -300,26 +334,46 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
     final active = p['active_volunteer_role'] is Map ? asMap(p['active_volunteer_role']) : null;
     final skills = (p['verified_skills'] as List?) ?? const [];
 
+    final editing = widget.onEditSection != null;
+    final emptyNote = Text(widget.emptyLabel ?? '—', style: PaType.text(14, color: _s400, height: 20 / 14));
+    // BADGES order for the levels, then the achievements as owned.
+    final codes = [for (final b in (p['badges'] as List? ?? const [])) b is Map ? str(b['code']) : '$b'].where((c) => c.isNotEmpty).toSet().toList();
+    final badges = [
+      for (var i = 1; i <= levelPoints.length; i++) if (codes.contains('lvl$i')) 'lvl$i',
+      ...codes.where((c) => !c.startsWith('lvl')),
+    ];
+
     final tabs = <(String, String, String)>[
       ('overview', 'fiUser', d.t('$sp.tabOverviewShort')),
-      if (exp.isNotEmpty || edu.isNotEmpty || hasAffiliation) ('experience', 'briefcase', d.t('$sp.tabEducationShort')),
-      if (opps.isNotEmpty) ('opportunities', 'fiCheckCircle', d.t('$sp.tabEventsShort')),
+      if (editing || exp.isNotEmpty || edu.isNotEmpty || hasAffiliation) ('experience', 'briefcase', d.t('$sp.tabEducationShort')),
+      if (!editing && opps.isNotEmpty) ('opportunities', 'fiCheckCircle', d.t('$sp.tabEventsShort')),
+      if (!widget.hideGamification && badges.isNotEmpty) ('badges', 'star', d.t('$sp.tabBadgesShort')),
     ];
     final current = tabs.any((t) => t.$1 == _tab) ? _tab : 'overview';
     final activeIndex = tabs.indexWhere((t) => t.$1 == current);
 
     Widget mainCard = _UiCard(child: Column(children: [
-      Container(
+      Stack(clipBehavior: Clip.none, children: [zoomablePhoto(context, src: avatar, alt: str(p['name']), child: Container(
         width: 128, height: 128, clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4, strokeAlign: BorderSide.strokeAlignOutside),
             boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 15, spreadRadius: -3, offset: Offset(0, 10)), BoxShadow(color: Color(0x1A000000), blurRadius: 6, spreadRadius: -4, offset: Offset(0, 4))]),
         child: avatar.isNotEmpty
             ? Image.network(mediaUrl(avatar), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox())
-            : Container(color: _s100, alignment: Alignment.center, child: Text('Avatar', style: PaType.text(16, weight: FontWeight.w500, color: _s400))),
-      ),
+            : Container(color: const Color(0xFFEFF6FF), alignment: Alignment.center, child: _initialsOf(str(p['name'])).isEmpty
+                ? const PaIcon('user', size: 40, color: Color(0xFF1D4ED8))
+                : Text(_initialsOf(str(p['name'])), style: PaType.text(30, weight: FontWeight.w700, color: const Color(0xFF1D4ED8)))),
+      )),
+      if (editing) Positioned(right: 0, bottom: 0, child: _pen('photo')),
+      ]),
       const SizedBox(height: 14),
-      Text(str(p['name']), textAlign: TextAlign.center, style: PaType.disp(24, weight: FontWeight.w700, color: _s900, height: 32 / 24)),
+      Text.rich(TextSpan(children: [
+        TextSpan(text: str(p['name'])),
+        if (truthy(p['is_verified_student'])) const WidgetSpan(alignment: PlaceholderAlignment.middle,
+            child: Padding(padding: EdgeInsets.only(left: 6), child: OrgBFi('fiCheckCircle', size: 20, color: _em600))),
+      ]), textAlign: TextAlign.center, style: PaType.disp(24, weight: FontWeight.w700, color: _s900, height: 32 / 24)),
       const SizedBox(height: 4),
+      if (truthy(p['is_verified_student'])) Padding(padding: const EdgeInsets.only(bottom: 8),
+          child: Text(d.t('$sp.verifiedStudent'), style: PaType.text(12, weight: FontWeight.w700, color: _em700, height: 16 / 12))),
       if (str(p['headline']).isNotEmpty) ...[
         Text(str(p['headline']), textAlign: TextAlign.center, style: PaType.text(12, weight: FontWeight.w600, color: _blue600, height: 1.375)),
         const SizedBox(height: 10),
@@ -351,7 +405,7 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
         ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240), child: _pill(const OrgBFi('fiBookOpen', size: 12, color: _blue500), currentStudy)),
         const SizedBox(height: 8),
       ],
-      if (p['cv_visibility'] == 'public' && str(p['cv_slug']).isNotEmpty) ...[
+      if (!editing && p['cv_visibility'] == 'public' && str(p['cv_slug']).isNotEmpty) ...[
         const SizedBox(height: 8),
         PaPressable(
           onTap: () => context.push('/cv/${p['cv_slug']}'), semanticLabel: d.t('$sp.viewCv'),
@@ -365,7 +419,9 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
           ),
         ),
       ],
+      if (widget.cardActions != null) ...[const SizedBox(height: 4), widget.cardActions!],
     ]));
+    mainCard = _penned('about', mainCard, inset: 12);
 
     Widget smallHead(String t) => Padding(padding: const EdgeInsets.only(bottom: 12),
         child: Text(t.toUpperCase(), style: PaType.text(12, weight: FontWeight.w900, color: _s400, tracking: 1.2, height: 16 / 12)));
@@ -379,48 +435,50 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
 
     final left = <Widget>[
       mainCard,
-      if (socials.isNotEmpty) _UiCard(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (editing || socials.isNotEmpty) _penned('links', inset: 12, _UiCard(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         smallHead(d.t('profileWizard.basics.social')),
+        if (socials.isEmpty) emptyNote,
         for (var i = 0; i < socials.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
           linkRow(_Favicon(url: '${socials[i].value}'),
               socials[i].key.toLowerCase() == 'website' ? d.t('$sp.website') : names[socials[i].key.toLowerCase()] ?? socials[i].key,
               () => launchUrl(Uri.parse('${socials[i].value}'), mode: LaunchMode.externalApplication)),
         ],
-      ])),
-      if (email.isNotEmpty || mobile.isNotEmpty || landline.isNotEmpty) _UiCard(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ]))),
+      if (editing || email.isNotEmpty || mobile.isNotEmpty || landline.isNotEmpty) _penned('contact', inset: 12, _UiCard(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         smallHead(d.t('profileWizard.basics.contact')),
-        ...[
+        if (email.isEmpty && mobile.isEmpty && landline.isEmpty) emptyNote else ...[
           if (email.isNotEmpty) linkRow(const OrgBFi('fiMail', size: 12, color: _blue600), email, () => launchUrl(Uri.parse('mailto:$email'))),
           if (mobile.isNotEmpty && _phoneHref(p['mobile_phone_prefix'], mobile) != null)
             linkRow(const OrgBFi('fiPhone', size: 12, color: _em600), '${d.t('profileWizard.basics.mobilePhone')}: ${_phoneLabel(p['mobile_phone_prefix'], mobile)}', () => launchUrl(Uri.parse(_phoneHref(p['mobile_phone_prefix'], mobile)!))),
           if (landline.isNotEmpty && _phoneHref(p['landline_phone_prefix'], landline) != null)
             linkRow(const OrgBFi('fiPhone', size: 12, color: _blue600), '${d.t('profileWizard.basics.landlinePhone')}: ${_phoneLabel(p['landline_phone_prefix'], landline)}', () => launchUrl(Uri.parse(_phoneHref(p['landline_phone_prefix'], landline)!))),
-        ].expand((w) => [w, const SizedBox(height: 8)]).toList()..removeLast(),
-      ])),
+        ].expand((w) => [w, const SizedBox(height: 8)]),
+      ]))),
     ];
 
     Widget detailsText(String key, String text, int limit, int lines, {double size = 12, Color color = _s600}) {
       final long = text.length > limit;
       final open = _open.contains(key);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(text, maxLines: long && !open ? lines : null, overflow: long && !open ? TextOverflow.ellipsis : null, style: PaType.text(size, color: color, height: 1.625)),
+        AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topLeft, child: Text(text, maxLines: long && !open ? lines : null, overflow: long && !open ? TextOverflow.ellipsis : null, style: PaType.text(size, color: color, height: 1.625))),
         if (long) _ghost(open ? d.t('common.showLess') : d.t('common.readMore'), () => setState(() => open ? _open.remove(key) : _open.add(key))),
       ]);
     }
 
     final overview = <Widget>[
-      if (str(p['bio']).isNotEmpty) _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (editing || str(p['bio']).isNotEmpty) _penned('about', _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _sectionTitle('fiUser', d.t('$sp.aboutMe'), _blue50, _blue600),
         const SizedBox(height: 16),
-        Text(str(p['bio']), maxLines: !_bioOpen && str(p['bio']).length > 300 ? 4 : null, overflow: !_bioOpen && str(p['bio']).length > 300 ? TextOverflow.ellipsis : null,
-            style: PaType.text(14, color: _s700, height: 1.625)),
+        if (str(p['bio']).isEmpty) emptyNote else AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topLeft,
+            child: Text(str(p['bio']), maxLines: !_bioOpen && str(p['bio']).length > 300 ? 4 : null, overflow: !_bioOpen && str(p['bio']).length > 300 ? TextOverflow.ellipsis : null,
+                style: PaType.text(14, color: _s700, height: 1.625))),
         if (str(p['bio']).length > 300) ...[const SizedBox(height: 12), _ghost(_bioOpen ? d.t('common.showLess') : d.t('common.readMore'), () => setState(() => _bioOpen = !_bioOpen))],
-      ])),
-      if (languages.isNotEmpty) _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ]))),
+      if (editing || languages.isNotEmpty) _penned('languages', _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _sectionTitle('fiGlobe', d.t('profileWizard.languages.title'), _blue50, _blue600),
         const SizedBox(height: 16),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        if (languages.isEmpty) emptyNote else Wrap(spacing: 8, runSpacing: 8, children: [
           for (final l in languages) Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(color: _blue50.withValues(alpha: .7), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFDBEAFE))),
@@ -430,8 +488,8 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
             ])),
           ),
         ]),
-      ])),
-      if (journey.isNotEmpty || volunteerEvents.isNotEmpty) _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ]))),
+      if (!editing && (journey.isNotEmpty || volunteerEvents.isNotEmpty)) _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _sectionTitle('users', d.t('$sp.volunteerJourney'), _em50, _em600),
         const SizedBox(height: 20),
         ...[
@@ -516,18 +574,20 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
 
     final degrees = d.node('profileWizard.edu.degreeOptions');
     final experience = <Widget>[
-      if (exp.isNotEmpty) _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (editing || exp.isNotEmpty) _penned('experience', _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _sectionTitle('briefcase', d.t('$sp.workExperience'), _blue50, _blue600),
         const SizedBox(height: 20),
+        if (exp.isEmpty) emptyNote,
         for (var i = 0; i < exp.length; i++) ...[
           if (i > 0) const SizedBox(height: 20),
           entry(exp[i], 'exp_${exp[i]['id'] ?? i}', _blue500, str(exp[i]['role']), str(exp[i]['company']), _blue600),
         ],
-      ])),
-      if (edu.isNotEmpty || hasAffiliation) _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ]))),
+      if (editing || edu.isNotEmpty || hasAffiliation) _penned('studies', _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _sectionTitle('fiBookOpen', d.t('$sp.educationStudies'), _amber50, _amber600),
         const SizedBox(height: 20),
-        if (edu.isEmpty)
+        if (edu.isEmpty && !hasAffiliation) emptyNote,
+        if (edu.isEmpty && hasAffiliation)
           _Timeline(dot: _amber500, bottom: 8, child: Text([str(p['faculty_name']), str(p['university_name'], str(p['university_domain']))].where((x) => x.isNotEmpty).join(' · '),
               style: PaType.text(12, weight: FontWeight.w600, color: _amber600, height: 1.375))),
         for (var i = 0; i < edu.length; i++) ...[
@@ -536,7 +596,7 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
               (degrees is Map ? degrees[str(edu[i]['degree'])]?.toString() : null) ?? str(edu[i]['degree']),
               [str(edu[i]['faculty']), str(edu[i]['school'])].where((x) => x.isNotEmpty).join(' · '), _amber600),
         ],
-      ])),
+      ]))),
     ];
 
     Widget oppCard(Map<String, dynamic> o, int i) {
@@ -579,8 +639,8 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
           Container(
             width: double.infinity, padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: _s100)),
-            child: Text('“$testimonial”', maxLines: !open && testimonial.length > 150 ? 3 : null, overflow: !open && testimonial.length > 150 ? TextOverflow.ellipsis : null,
-                style: PaType.text(12, color: _s600, height: 16 / 12).copyWith(fontStyle: FontStyle.italic)),
+            child: AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topLeft, child: Text('“$testimonial”', maxLines: !open && testimonial.length > 150 ? 3 : null, overflow: !open && testimonial.length > 150 ? TextOverflow.ellipsis : null,
+                style: PaType.text(12, color: _s600, height: 16 / 12).copyWith(fontStyle: FontStyle.italic))),
           ),
           if (testimonial.length > 150) _ghost(open ? d.t('common.showLess') : d.t('common.readMore'), () => setState(() => open ? _open.remove(key) : _open.add(key))),
         ],
@@ -613,32 +673,65 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
       ])),
     ];
 
-    final tabBar = _UiCard(padding: const EdgeInsets.all(6), child: LayoutBuilder(builder: (context, box) {
-      final w = (box.maxWidth - (tabs.length - 1) * 4) / tabs.length;
-      return SizedBox(height: 54, child: Stack(children: [
-        AnimatedPositioned(
-          duration: const Duration(milliseconds: 300), curve: Curves.easeOut,
-          left: activeIndex * (w + 4), top: 0, bottom: 0, width: w,
-          child: DecoratedBox(decoration: BoxDecoration(color: const Color(0x1A2563EB), borderRadius: BorderRadius.circular(12),
-              boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 1, offset: Offset(0, 1))])),
-        ),
-        Row(children: [
-          for (var i = 0; i < tabs.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(child: Semantics(selected: tabs[i].$1 == current, child: PaPressable(
-              onTap: () => setState(() => _tab = tabs[i].$1), scale: 1, semanticLabel: tabs[i].$3,
-              child: SizedBox(height: 54, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                OrgBFi(tabs[i].$2, size: 18, color: tabs[i].$1 == current ? Pa.b700 : _s600),
-                const SizedBox(height: 2),
-                Text(tabs[i].$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(11, weight: FontWeight.w600, color: tabs[i].$1 == current ? Pa.b700 : _s600, height: 1.25)),
-              ])),
-            ))),
-          ],
-        ]),
-      ]));
-    }));
+    final tabBar = _UiCard(padding: const EdgeInsets.all(6), child: SlidingTabIndicator(
+      index: activeIndex, spacing: 4, flex: [for (final _ in tabs) 1],
+      indicator: BoxDecoration(color: const Color(0x1A2563EB), borderRadius: BorderRadius.circular(12),
+          boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 1, offset: Offset(0, 1))]),
+      tabs: [
+        for (var i = 0; i < tabs.length; i++) Semantics(selected: tabs[i].$1 == current, child: PaPressable(
+          onTap: () => setState(() => _tab = tabs[i].$1), semanticLabel: tabs[i].$3,
+          child: SizedBox(height: 54, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            tabs[i].$2 == 'star' ? Icon(PhosphorIconsRegular.star, size: 18, color: tabs[i].$1 == current ? Pa.b700 : _s600)
+                : OrgBFi(tabs[i].$2, size: 18, color: tabs[i].$1 == current ? Pa.b700 : _s600),
+            const SizedBox(height: 2),
+            Text(tabs[i].$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(11, weight: FontWeight.w600, color: tabs[i].$1 == current ? Pa.b700 : _s600, height: 1.25)),
+          ])),
+        )),
+      ],
+    ));
 
-    final pane = switch (current) { 'experience' => experience, 'opportunities' => opportunities, _ => overview };
+    // Small and quiet: the medallion, the name and its tier; the description on a tap.
+    Widget badgeCard(String code) {
+      final open = _badge == code;
+      final level = RegExp(r'^lvl(\d+)$').firstMatch(code);
+      final leader = RegExp(r'^leader_(student|org)_lvl(\d+)$', caseSensitive: false).firstMatch(code);
+      final tier = level != null ? '${d.locale == 'en' ? 'Level' : 'Nivel'} ${badges.indexOf(code) + 1}' : leader != null ? 'LVL ${leader[2]}' : null;
+      return PaPressable(
+        onTap: () => setState(() => _badge = open ? null : code), semanticLabel: badgeName(code, locale: d.locale),
+        child: AnimatedContainer(
+          duration: Motion.of(context, Motion.fast),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: open ? const Color(0x66FFFBEB) : Colors.white, borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: open ? const Color(0xFFFCD34D) : _s100)),
+          child: AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, child: Column(children: [
+            BadgeMedallion(code: code, size: 36),
+            const SizedBox(height: 6),
+            Text(badgeName(code, locale: d.locale), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: PaType.text(12.5, weight: FontWeight.w600, color: _s800, height: 1.25)),
+            if (tier != null) Padding(padding: const EdgeInsets.only(top: 6),
+                child: Text(tier.toUpperCase(), style: PaType.text(10.5, weight: FontWeight.w700, color: const Color(0xFFB45309), tracking: .26))),
+            if (open) Padding(padding: const EdgeInsets.only(top: 10),
+                child: Text(badgeDescription(code, locale: d.locale), textAlign: TextAlign.center, style: PaType.text(11.5, color: _s600, height: 1.375))),
+          ])),
+        ),
+      );
+    }
+
+    final badgesPane = <Widget>[
+      _UiCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitle('star', d.t('$sp.badgesTab'), _amber50, _amber600),
+        const SizedBox(height: 10),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(color: const Color(0xE6FEF3C7), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xB3FDE68A))),
+            child: Text('${badges.length} ${d.t('$sp.badgesUnlockedCount')}', style: PaType.text(12, weight: FontWeight.w700, color: const Color(0xFF78350F), height: 16 / 12))),
+        const SizedBox(height: 20),
+        LayoutBuilder(builder: (context, box) => Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final code in badges) SizedBox(width: (box.maxWidth - 16) / 3, child: badgeCard(code)),
+        ])),
+      ])),
+    ];
+
+    final pane = switch (current) { 'experience' => experience, 'opportunities' => opportunities, 'badges' => badgesPane, _ => overview };
     final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ...left.expand((w) => [w, const SizedBox(height: 16)]).toList()..removeLast(),
       const SizedBox(height: 24),
@@ -651,11 +744,7 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
           final next = activeIndex + (v < 0 ? 1 : -1);
           if (next >= 0 && next < tabs.length) setState(() => _tab = tabs[next].$1);
         },
-        child: TweenAnimationBuilder<double>(
-          key: ValueKey(current), tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 320), curve: const Cubic(.2, .8, .2, 1),
-          builder: (_, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 10 * (1 - v)), child: c)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: pane.isEmpty ? const [] : (pane.expand((w) => [w, const SizedBox(height: 24)]).toList()..removeLast())),
-        ),
+        child: DirectionalSwitcher(index: activeIndex, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: pane.isEmpty ? const [] : (pane.expand((w) => [w, const SizedBox(height: 24)]).toList()..removeLast()))),
       ),
     ]);
 
@@ -700,6 +789,8 @@ class _Favicon extends StatelessWidget {
     final host = Uri.tryParse(url)?.host.replaceFirst(RegExp(r'^www\.', caseSensitive: false), '') ?? '';
     const fallback = OrgBFi('fiShare', size: 16, color: _blue600);
     if (host.isEmpty) return fallback;
-    return ClipRRect(borderRadius: BorderRadius.circular(2), child: Image.network('https://$host/favicon.ico', width: 16, height: 16, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback));
+    return ClipRRect(borderRadius: BorderRadius.circular(2), child: Image.network('https://$host/favicon.ico', width: 16, height: 16, fit: BoxFit.contain,
+        // Another site's icon carries no CORS header: on the web draw it with an <img>, as the site does, not a blocked fetch.
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer, errorBuilder: (_, _, _) => fallback));
   }
 }

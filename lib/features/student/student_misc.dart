@@ -92,10 +92,12 @@ class StudentCheckinScreen extends ConsumerWidget {
 
     final uses = <({String key, String title, String? time, String? where, bool done, String how, String? tag, String? scannedAt})>[
       for (final a in apps ?? const <Map<String, dynamic>>[])
-        if (a['status'] == 'accepted' && a['opportunityType'] != 'petrecere' && runsToday(a))
+        // checkin/page.tsx:31-38: a party is listed too, tagged staff (volunteer, project manager) or guest.
+        if (a['status'] == 'accepted' && runsToday(a))
           (
             key: 'a${a['id']}', title: str(a['opportunityTitle']), time: a['eventTime']?.toString(), where: a['location']?.toString(),
-            done: truthy(a['isValidated']), how: a['checkinMode'] == 'student_scans' ? p('youScan') : p('orgScans'), tag: null,
+            done: truthy(a['isValidated']), how: a['checkinMode'] == 'student_scans' ? p('youScan') : p('orgScans'),
+            tag: a['opportunityType'] == 'petrecere' ? (a['role'] == 'volunteer' || a['role'] == 'project_manager' ? p('partyStaff') : p('partyGuest')) : null,
             scannedAt: a['validatedAt'] != null && bucharestDay(DateTime.parse('${a['validatedAt']}')) == today ? _clock(a['validatedAt']) : null,
           ),
       for (final a in apps ?? const <Map<String, dynamic>>[])
@@ -373,7 +375,7 @@ class _StudentValidateScreenState extends ConsumerState<StudentValidateScreen> {
     setState(() { _busy = true; _error = ''; });
     try {
       final r = asMap(await api.post('/api/cv/validate/${widget.oppId}', {'code': widget.code}));
-      setState(() => _done = r);
+      if (mounted) setState(() => _done = r);
     } catch (e) {
       final err = e is ApiError ? e : null;
       final byCode = err?.code == null ? null : d.sNode('validate.errors.${err!.code}');
@@ -404,7 +406,11 @@ class _StudentValidateScreenState extends ConsumerState<StudentValidateScreen> {
       body = const PaSkeleton(height: 320);
     } else if (done != null) {
       final attendance = asMap(done['attendance']);
-      final text = truthy(done['meeting'])
+      // validate/page.tsx:86-94: a guest gets its own message and no CV button.
+      final guest = truthy(done['guest']);
+      final text = guest
+          ? (truthy(done['already_checked_in']) ? v('doneGuestAgain') : v('doneGuest'))
+          : truthy(done['meeting'])
           ? (truthy(done['already_checked_in']) ? v('doneMeetingAgain') : v('doneMeeting'))
           : attendance.isNotEmpty ? v('doneProgram', {'attended': attendance['attended'], 'held': attendance['held']})
           : v('doneCv', {'title': str(opp?['title'])});
@@ -427,7 +433,7 @@ class _StudentValidateScreenState extends ConsumerState<StudentValidateScreen> {
               Text(text, textAlign: TextAlign.center, style: PaType.text(15, color: Pa.e50, height: 1.4)),
               if (credits > 0) ...[const SizedBox(height: 14), Text(v('credits', {'n': credits}), textAlign: TextAlign.center, style: PaType.disp(26, color: Colors.white, tracking: -.02))],
               const SizedBox(height: 14),
-              if (!truthy(done['meeting'])) ...[PaButton(v('seeCv'), size: PaBtnSize.lg, block: true, onTap: () => context.go('/app/cv')), const SizedBox(height: 8)],
+              if (!truthy(done['meeting']) && !guest) ...[PaButton(v('seeCv'), size: PaBtnSize.lg, block: true, onTap: () => context.go('/app/cv')), const SizedBox(height: 8)],
               PaButton(v('myApps'), kind: PaBtnKind.soft, block: true, onTap: () => context.go(truthy(done['meeting']) ? '/app/sedinte' : '/app/applications')),
             ]),
           ),
@@ -503,8 +509,10 @@ class StudentInviteScreen extends ConsumerWidget {
     final d = ref.watch(dictProvider);
     String i(String k, [Map<String, Object?> v = const {}]) => d.s('invite.$k', v);
     final verified = isVerifiedStudent(ref);
-    final v = verified ? ref.watch(swr(_referralKey)) : null;
-    final data = asMap(v?.value);
+    // Also for an unverified student: whether invitations are on is not tied to verification.
+    final v = ref.watch(swr(_referralKey));
+    final closed = asMap(v.value)['open'] == false;
+    final data = asMap(v.value);
     final stats = asMap(data['stats']);
     final reward = stats['rewardPerReferral'] ?? 10;
     final bonus = stats['refereeBonus'] ?? 15;
@@ -536,7 +544,7 @@ class StudentInviteScreen extends ConsumerWidget {
         const SizedBox(width: 12),
         Expanded(child: Text(i('title'), style: PaType.stitle)),
       ]),
-      PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!closed) PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PaCover(tone: CoverTone.amber, height: 170, wave: true, seed: 'invite', child: Positioned(left: 18, bottom: 32,
             child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240),
                 child: Text(i('headline', {'reward': reward, 'bonus': bonus}), style: PaType.disp(34, height: .95))))),
@@ -545,13 +553,26 @@ class StudentInviteScreen extends ConsumerWidget {
       ])),
     ];
 
-    if (!verified) {
+    if (closed) {
+      // Invitations are off: the dates are the admin's secret, the student is only told to keep an eye out.
+      children.add(PaCard(pad: true, child: Column(children: [
+        const SizedBox(height: 16),
+        const ExcludeSemantics(child: Text('🤫', style: TextStyle(fontSize: 44))),
+        const SizedBox(height: 12),
+        PaTag(i('closedTag'), kind: PaTagKind.credit),
+        const SizedBox(height: 10),
+        Text(i('closedTitle'), textAlign: TextAlign.center, style: PaType.disp(28)),
+        const SizedBox(height: 8),
+        Text(i('closedText'), textAlign: TextAlign.center, style: PaType.sub.copyWith(fontSize: 14, height: 1.5)),
+        const SizedBox(height: 16),
+      ])));
+    } else if (!verified) {
       children.add(PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(i('verifiedOnly'), style: PaType.sub.copyWith(fontSize: 14)),
         const SizedBox(height: 10),
         PaButton(i('verify'), onTap: () => openVerifyStudentSheet(context, ref)),
       ])));
-    } else if (v!.hasError && !v.hasValue) {
+    } else if (v.hasError && !v.hasValue) {
       children.add(LoadError(message: i('loadFailed'), onRetry: () => revalidate(ref, _referralKey)));
     } else if (!v.hasValue) {
       children.add(const PaSkeleton(height: 220));

@@ -77,19 +77,33 @@ publică schimbările pe linkul Claude; acesta necesită acces la editorul artef
 - **Android Studio** cu un emulator (sau un telefon Android cu depanare USB), JDK 17
 - pentru iOS: un Mac cu Xcode
 - **Node.js 24** (doar pentru serverul web local și testele UI)
-- backend-ul pornit: din rădăcina repo-ului, `docker compose up -d` (API pe `http://localhost:5000`)
+- backend-ul pornit: din repo-ul CVisor, `docker compose up -d` (API pe `http://localhost:5000`)
 
 ## Pornire
 
 ```bash
-cd mobile
-flutter pub get
-flutter run --dart-define=API_BASE=http://10.0.2.2:5000 --dart-define=SITE_BASE=http://10.0.2.2:3000
+flutter pub get --enforce-lockfile
+flutter run --dart-define-from-file=config/development.json
 ```
 
-`10.0.2.2` este calculatorul tău văzut din emulatorul Android. Pe un telefon real din aceeași rețea Wi-Fi
-pune IP-ul calculatorului (ex. `http://192.168.1.10:5000`). În VS Code configurațiile sunt gata în
-`.vscode/launch.json`. Fără `--dart-define`, aplicația folosește `10.0.2.2` pe telefon și adresa paginii pe web.
+Profilul de dezvoltare folosește API-ul de pe calculator prin `10.0.2.2:5000` pe emulatorul Android
+și `127.0.0.1:5000` pe simulatorul iOS. Activează `FEATURE_VOLUNTEER_CONTRACTS=true` și în
+stackul local CVisor ca să poți testa registrul.
+
+Pentru un telefon din aceeași rețea Wi-Fi, setează `CVISOR_LAN_HOST` la IPv4-ul calculatorului și
+pornește Compose în CVisor cu `docker compose -f docker-compose.yml -f docker-compose.phone.yml up -d`.
+Override-ul publică API-ul la acel IP, pe portul 5001.
+
+```bash
+node tool/build.mjs apk development --device-host 192.168.1.10
+# Pentru rulare directă pe un iPhone de pe Mac:
+flutter run --dart-define-from-file=config/development.json --dart-define=API_BASE=http://192.168.1.10:5001 --dart-define=SITE_BASE=http://192.168.1.10:3000
+```
+
+Înlocuiește IP-ul din exemple cu cel setat în `CVISOR_LAN_HOST`. Pe iPhone, permite accesul la
+rețeaua locală când îl cere iOS. Buildurile de distribuție
+folosesc `config/production.json`, cu API la `https://api.cvisor.ro`. Accesul la registru rămâne
+controlat de API pentru fiecare organizație.
 
 Conturi de test (după scenariile din `backend/`): `student@cvisor.test`, `organizatie@cvisor.test`,
 `facultate@cvisor.test`, `admin@cvisor.test` — parola `CvisorTest1!`.
@@ -97,7 +111,7 @@ Conturi de test (după scenariile din `backend/`): `student@cvisor.test`, `organ
 ### În browser
 
 ```bash
-flutter build web --release --no-web-resources-cdn
+flutter build web --release --no-web-resources-cdn --dart-define-from-file=config/development-web.json
 node tool/serve.mjs 8090          # http://localhost:8090 ; /api merge la backend-ul de pe :5000
 ```
 
@@ -112,7 +126,7 @@ node tool/sync-i18n.mjs
 python tool/sync-hero.py          # exportă vectorul existent din React după modificarea lui
 ```
 
-`flutter test` pică dacă cele două copii diferă.
+`node tool/sync-i18n.mjs --check` verifică în CI că dicționarele Flutter coincid cu versiunea React folosită la test.
 
 ## Unelte de dev: schimbarea contului (`DEV_TOOLS`)
 

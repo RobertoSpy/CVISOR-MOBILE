@@ -1,5 +1,21 @@
 {
+  "bannerCrop": {
+    "title": "Încadrează bannerul",
+    "description": "Mută poza și dă zoom până se vede ce contează. Cine apasă pe banner vede poza întreagă.",
+    "cardHint": "Pe carduri se vede doar partea dintre liniile punctate.",
+    "zoom": "Zoom",
+    "reset": "Centrează",
+    "cancel": "Renunță",
+    "save": "Folosește așa",
+    "failed": "Nu am putut încărca imaginea. Încearcă din nou sau alege altă poză.",
+    "open": "Vezi poza întreagă",
+    "close": "Închide",
+    "reframe": "Schimbă încadrarea"
+  },
   "common": {
+    "edit": "Editează",
+    "search": "Caută…",
+    "nothingFound": "Nimic găsit.",
     "credits": "credite",
     "seasonPoints": "puncte de sezon",
     "videoLimitsHint": "MP4, MOV sau WEBM · maxim {seconds} de secunde · maxim {mb} MB",
@@ -146,7 +162,7 @@
     "gdpr": "Politică de Confidențialitate (GDPR)",
     "copyright": "Toate drepturile rezervate.",
     "madeWith": "Creat cu",
-    "forStudents": "pentru studenți."
+    "forStudents": "pentru comunitate."
   },
   "cookie": {
     "title": "Folosim cookie-uri",
@@ -219,18 +235,7 @@
         "noNotifications": "Nicio notificare momentan",
         "markRead": "Marchează citit",
         "delete": "Șterge",
-        "viewAll": "Vezi toate notificările",
-        "pwa": {
-          "pushNotActive": "Notificările push nu sunt active",
-          "pushNotActiveDesc": "Aplicația e instalată, dar notificările sunt blocate. Mergi la Setări → Notificări și activează-le pentru CVISOR.",
-          "pushNotifications": "Notificări Push",
-          "installTitle": "Instalează aplicația pentru notificări",
-          "installDesc": "Notificările instant funcționează doar dacă ai instalat CVISOR pe telefon. Ai nevoie de aplicație pentru a primi alerte despre oportunități noi, badge-uri și milestone-uri.",
-          "installDescOrg": "Notificările instant funcționează doar dacă ai instalat CVISOR pe telefon. Ai nevoie de aplicație pentru a primi alerte despre candidați noi și evenimente importante.",
-          "installAndroid": "Android: apasă ↓ în bara browserului → \"Instalează\"",
-          "installIphone": "iPhone: apasă ⬆ Share → \"Adaugă la ecranul principal\"",
-          "installNow": "Instalează Acum"
-        }
+        "viewAll": "Vezi toate notificările"
       }
     },
     "streak": {
@@ -686,7 +691,7 @@
   "auth": {
     "login": {
       "title": "Autentificare",
-      "subtitle": "Reintră în pulsul comunității CVISOR",
+      "subtitle": "Intră în contul tău CVISOR.",
       "emailLabel": "Adresă Email",
       "emailPlaceholder": "nume@exemplu.ro",
       "passwordLabel": "Parolă",
@@ -704,12 +709,12 @@
     "register": {
       "title": "Creează-ți",
       "titleHighlight": "contul",
-      "subtitle": "Vezi ce se întâmplă și mergi la evenimente. Dacă ești student, primești și beneficiile tale.",
-      "studentTitle": "Sunt student",
-      "studentDesc": "Îți creezi contul cu datele facultății. Confirmarea emailului activează contul; statutul de student se verifică separat, din cont.",
-      "studentCta": "Începe ca student",
-      "accountTitle": "Creează cont",
-      "accountDesc": "Un singur cont pentru toată lumea: vezi ce se întâmplă și mergi la evenimente. Ești student? După ce intri în cont te verifici cu emailul facultății și deblochezi sezonul și reducerile.",
+      "subtitle": "Alege cum vrei să folosești CVISOR.",
+      "studentTitle": "Cont de utilizator",
+      "studentDesc": "Creează-ți contul cu adresa ta de email.",
+      "studentCta": "Creează cont",
+      "accountTitle": "Cont de utilizator",
+      "accountDesc": "Cu un cont de utilizator te poți înscrie la evenimentele deschise tuturor.",
       "accountCta": "Creează cont",
       "orgTitle": "Sunt organizație",
       "orgDesc": "Dorești să postezi oportunități? Contactează-ne pentru a stabili un parteneriat și a-ți crea contul oficial.",
@@ -718,8 +723,8 @@
       "loginLink": "Autentificare",
       "inviteBanner": "Invitație activă: primești +15 credite bonus după ce te verifici ca student.",
       "student": {
-        "title": "Cont de student",
-        "accountTitleGeneral": "Cont nou",
+        "title": "Cont de utilizator",
+        "accountTitleGeneral": "Creează un cont de utilizator",
         "subtitle": "Pulsul comunității așteaptă contribuția ta.",
         "accountSubtitle": "Vezi ce se întâmplă și înscrie-te la evenimentele deschise tuturor.",
         "fullNameLabel": "Nume Complet",
@@ -736,10 +741,10 @@
         "confirmPasswordPlaceholder": "Introdu din nou parola",
         "passwordMismatch": "Parolele nu coincid.",
         "emailLabel": "Adresă Email",
-        "emailPlaceholder": "nume@student.uaic.ro",
+        "emailPlaceholder": "nume@exemplu.ro",
         "studentEmailHint": "Codul activează contul. Statutul de student verificat se confirmă separat, după autentificare, cu adresa instituțională.",
         "accountEmailPlaceholder": "nume@exemplu.ro",
-        "accountEmailHint": "Ești student? După ce intri în cont, te verifici cu emailul facultății și deblochezi beneficiile de student.",
+        "accountEmailHint": "Îți trimitem un cod pe această adresă pentru a-ți activa contul.",
         "passwordLabel": "Parolă",
         "passwordPlaceholder": "Minim 8 caractere, cifre și simboluri",
         "termsPrefix": "Sunt de acord cu",
@@ -758,6 +763,7 @@
         "enterVerificationCode": "Introdu Codul de Verificare",
         "registrationError": "Eroare la înregistrare. Încearcă din nou.",
         "referralHint": "Primești +15 credite bonus după ce te verifici ca student din cont și îți completezi profilul sau aplici prima dată.",
+        "referralClosed": "Invitațiile nu sunt deschise acum. Poți continua fără cod.",
         "referralChecking": "Verificăm codul…",
         "referralValid": "Cod valid.",
         "referralNotFound": "Codul nu există. Verifică-l sau lasă câmpul gol.",
@@ -1143,7 +1149,7 @@
       "cta": {
         "heading": "Începe să-ți documentezi activitatea",
         "subtitle": "Cifrele arată câți studenți sunt. CV-ul verificat arată ce ai făcut tu.",
-        "button": "Creează cont de student"
+        "button": "Creează cont de utilizator"
       },
       "eyebrow": "Studii și date publice",
       "visitSource": "Vezi sursa",
@@ -1371,6 +1377,17 @@
     }
   },
   "gamification": {
+    "levelUp": {
+      "cta": "Urcă la nivelul {n}",
+      "ready": "Ai destule credite pentru nivelul {n}. Urci când vrei.",
+      "title": "Urci la nivelul {n}?",
+      "textStudent": "Costă {cost} credite din sold. Nivelul rămâne al tău, iar la parteneri primești reducerea nivelului {n}. Poți păstra creditele și pentru un card de reducere.",
+      "textOrg": "Costă {cost} credite din sold. Nivelul rămâne al organizației. Creditele rămase le poți folosi pentru insignele voluntarilor.",
+      "confirm": "Urcă",
+      "cancel": "Nu acum",
+      "done": "Ai urcat la nivelul {n}.",
+      "error": "Nu am putut urca nivelul. Încearcă din nou."
+    },
     "badges": {
       "lvl1": {
         "label": "Level 1",
@@ -1621,6 +1638,10 @@
     "allOpportunities": "Toate oportunitățile"
   },
   "studentProfilePreview": {
+    "verifiedStudent": "Student verificat",
+    "sentCv": "CV-ul trimis la aplicare",
+    "sentCvHint": "Fișierul atașat de student când a aplicat la voi.",
+    "verifiedStudentHint": "A confirmat adresa de e-mail a universității.",
     "volunteerJourney": "Parcurs de voluntariat",
     "journeyActive": "Activ",
     "journeyFormer": "Încheiat",
@@ -2146,8 +2167,8 @@
     "bulkImportFailed": "Eroare la import",
     "title": "Import din CSV",
     "description": "Invită dintr-o singură acțiune voluntarii dintr-un CSV sau dintr-un fișier. Fiecare primește invitația pe email: cine are cont o acceptă din aplicație, cine nu are își face cont din email și intră direct în echipă.",
-    "structureTitle": "Coloane: email, rol, departament, data de început",
-    "rolesHint": "Rol: Voluntar General, Președinte, Vicepreședinte sau Coordonator Departament (merge și fără diacritice sau cu litere mici). Orice alt text devine rol personalizat.",
+    "structureTitle": "Coloane: email, nume, rol, departament, data de început (numele e opțional)",
+    "rolesHint": "Rol: Voluntar General, Președinte, Vicepreședinte, Secretar General sau Coordonator Departament. Se recunosc oricum ar fi scrise: cu litere mari sau mici, fără diacritice, la feminin sau prescurtat (voluntar, membru, VP, secretar, coordonator, șef departament). Orice alt text devine rol personalizat, fără drepturile rolurilor de mai sus.",
     "downloadSample": "Descarcă modelul",
     "pasteLabel": "Lipește rândurile CSV",
     "uploadLabel": "Alege un fișier .csv sau .txt",
@@ -2169,7 +2190,84 @@
     "createHint": "Se creează departamentul „{name}”. Îi completați descrierea apoi, din Departamente.",
     "noneHint": "Voluntarii intră fără departament; îl puteți alege mai târziu.",
     "continueImport": "Continuă importul",
-    "createDeptFailed": "Departamentul „{name}” nu a putut fi creat: {reason}"
+    "createDeptFailed": "Departamentul „{name}” nu a putut fi creat: {reason}",
+    "lineLabel": "Linia {line}",
+    "listLabel": "Lista",
+    "problemEmail": "„{value}” nu este o adresă de email validă.",
+    "problemTooLong": "{column} are mai mult de {max} de caractere.",
+    "problemTooMany": "Lista are {n} voluntari; un import poate avea cel mult {max}. Împarte lista în mai multe fișiere.",
+    "columns": { "email": "Emailul", "fullName": "Numele", "orgRole": "Rolul", "departmentName": "Departamentul", "joinedAt": "Data" },
+    "notStarted": "Importul nu a pornit. Nicio invitație nu a fost trimisă. Corectează lista și trimite-o din nou.",
+    "notStartedCount": "Importul nu a pornit: {n} probleme în listă. Nicio invitație nu a fost trimisă. Corectează-le și trimite lista din nou.",
+    "seeInvitations": "Vezi invitațiile și răspunsurile"
+  },
+  "orgAwards": {
+    "cvTitle": "Distincții de la organizații",
+    "title": "Distincții pentru voluntari",
+    "lead": "Recunoaște voluntarii care au ieșit în evidență. Distincția apare pe profilul și CV-ul lor, cu numele organizației, iar ei primesc {points} credite. O plătești din creditele organizației.",
+    "back": "Înapoi",
+    "balance": "Creditele organizației",
+    "kinds": {
+      "volunteer_of_month": {
+        "name": "Voluntarul lunii",
+        "hint": "O dată pe lună."
+      },
+      "volunteer_of_semester": {
+        "name": "Voluntarul semestrului",
+        "hint": "O dată pe semestru (sept.–ian., feb.–aug.)."
+      },
+      "volunteer_of_year": {
+        "name": "Voluntarul anului",
+        "hint": "O dată pe an universitar (sept.–aug.)."
+      },
+      "best_newcomer": {
+        "name": "Cel mai bun nou venit",
+        "hint": "O dată pe semestru, pentru cine a intrat în ultimele {months} luni."
+      },
+      "outstanding_organizer": {
+        "name": "Organizator de excepție",
+        "hint": "O dată pe eveniment, pentru cineva din echipa lui."
+      }
+    },
+    "cost": "{n} credite",
+    "give": "Acordă",
+    "kind": "Distincția",
+    "period": "Perioada",
+    "periodTaken": "{label} (acordată deja)",
+    "event": "Evenimentul",
+    "eventTaken": "{title} (acordată deja)",
+    "noEvents": "Niciun eveniment în ultimele 90 de zile.",
+    "recipient": "Voluntarul",
+    "searchVolunteer": "Caută după nume, rol sau departament",
+    "searchMore": "Sunt {n} voluntari: scrie numele ca să-l găsești.",
+    "noMatch": "Niciun voluntar cu acest nume.",
+    "choose": "Alege",
+    "noMembers": "Nu ai membri activi care să poată primi distincția.",
+    "note": "Mesaj pentru voluntar (opțional)",
+    "notEnough": "Organizația are {have} credite; distincția costă {cost}.",
+    "confirmTitle": "Acorzi „{name}”?",
+    "confirmText": "{student} primește distincția și {points} credite. Din creditele organizației se scad {cost}.",
+    "done": "Distincția a fost acordată.",
+    "failed": "Nu am putut acorda distincția.",
+    "history": "Acordate",
+    "empty": "Nu ai acordat încă nicio distincție.",
+    "loadFailed": "Nu am putut încărca distincțiile.",
+    "link": "Distincții"
+  },
+  "orgInvitations": {
+    "title": "Invitații",
+    "back": "Înapoi la echipă",
+    "lead": "Toate invitațiile trimise în echipă și ce s-a întâmplat cu fiecare. Pentru o invitație deschisă sau refuzată vezi doar adresa la care ai trimis-o.",
+    "filters": { "all": "Toate", "sent": "Trimise", "accepted": "Acceptate", "declined": "Refuzate", "withdrawn": "Retrase", "expired": "Expirate" },
+    "status": { "sent": "Trimisă", "accepted": "Acceptată", "declined": "Refuzată", "withdrawn": "Retrasă", "expired": "Expirată" },
+    "defaultRole": "Voluntar General",
+    "sentOn": "Trimisă pe {date} · expiră pe {expires}",
+    "answeredOn": "Pe {date}",
+    "empty": "Nu ai trimis încă nicio invitație.",
+    "emptyFilter": "Nicio invitație cu acest status.",
+    "loadFailed": "Invitațiile nu au putut fi încărcate.",
+    "more": "Mai multe",
+    "expiryNote": "Orice invitație expiră la 30 de zile după ce a fost trimisă. O poți trimite din nou oricând."
   },
   "bulkOffboardModal": {
     "title": "Muți în alumni?",
@@ -2556,7 +2654,7 @@
     "candidateFallback": "Candidat",
     "locationFallback": "România",
     "officialQr": "QR oficial",
-    "summary": "Profil profesional",
+    "summary": "Descriere",
     "education": "Educație",
     "educationFallback": "Studii superioare",
     "present": "Prezent",
@@ -2588,7 +2686,7 @@
     "institutionalRecord": "Înregistrare instituțională oficială",
     "emptyTitle": "CV-ul este în curs de completare",
     "emptyText": "Pe acest CV public apar doar roluri organizaționale verificate, activități oficiale și studii confirmate.",
-    "footer": "CV digital oficial, verificat prin platforma universitară",
+    "footer": "CV digital oficial, verificat prin platforma",
     "verificationUrl": "Link de verificare:",
     "roles": {
       "participant": "Participant",
@@ -3066,7 +3164,7 @@
     "cta": {
       "title": "Facultatea, cadru cu cadru.",
       "text": "Creează-ți contul gratuit, ieși la primul eveniment și lasă organizația să confirme. CV-ul se scrie singur.",
-      "primary": "Creează cont de student",
+      "primary": "Creează cont de utilizator",
       "secondary": "Vezi evenimente",
       "titleLead": "Facultatea,",
       "titleAccent": "cadru cu cadru."
@@ -3292,7 +3390,9 @@
     "allEvents": "Toate evenimentele"
   },
   "orgReport": {
-    "title": "Raport de activitate",
+    "title": "Statistici și impact",
+    "official": "Raportul de activitate oficial, cu antetul și semnătura organizației, se emite din Voluntari → Documente și rămâne în arhiva documentelor.",
+    "officialCta": "Emite raportul de activitate",
     "subtitle": "Cifrele evenimentelor voastre pe o perioadă: pentru raportul anual, facultate sau sponsori.",
     "open": "Raport de activitate",
     "pdf": "Descarcă PDF",
@@ -3341,6 +3441,7 @@
     "notes": "Vizualizări: un cont se numără o singură dată pe eveniment, iar un vizitator fără cont la fiecare vizită. Prezență: confirmată de organizație sau prin check-in. Înscrierile retrase nu sunt numărate."
   },
   "orgApp": {
+    "meetingSeries": {"alreadyHas": "Ai deja o ședință care se repetă. O oprești din pagina ei, apoi poți porni alta.", "stopOnSave": "La salvare seria se oprește: ședința asta rămâne, dar următoarele nu se mai postează.", "oneScopeHint": "Ședința face parte dintr-o serie. Regula o schimbi din „Aceasta și următoarele”; dacă oprești aici, seria se oprește.", "converted": "Gata: ședința se repetă de acum.", "repeat": "Se repetă", "repeatHint": "Aplicația o postează singură: următoarea ședință apare imediat după ce s-a încheiat cea de acum, iar voluntarii primesc invitația ca de obicei.", "frequency": "Cât de des", "weekly": "Săptămânal", "biweekly": "La 2 săptămâni", "monthly": "Lunar", "end": "Până când", "endNever": "Fără sfârșit", "endDate": "Până la o dată", "endCount": "Un număr de ședințe", "until": "Ultima zi", "count": "Câte ședințe", "ruleWeekly": "În fiecare {day}", "ruleBiweekly": "La două săptămâni, {day}", "ruleMonthly": "În {nth} {day} a fiecărei luni", "weekdays": ["duminică", "luni", "marți", "miercuri", "joi", "vineri", "sâmbătă"], "nth": ["prima", "a doua", "a treia", "a patra", "ultima"], "pickDay": "Alege ziua primei ședințe: de la ea se ia ziua săptămânii.", "scopeTitle": "Ce modifici?", "scopeOne": "Doar această ședință", "scopeOneHint": "Celelalte rămân cum erau.", "scopeAll": "Aceasta și următoarele", "scopeAllHint": "Se schimbă și regula: ziua, cât de des, până când.", "panelTitle": "Ședință care se repetă", "next": "Următoarea: {date}", "noneNext": "Nicio ședință programată acum.", "held": "{n} ținute", "statusActive": "Pornită", "statusPaused": "Pe pauză", "statusStopped": "Oprită", "statusEnded": "Încheiată", "endsOn": "până pe {date}", "endsAfter": "{n} ședințe în total", "skip": "Sari peste aceasta", "skipHint": "Ședința programată se scoate, iar următoarea apare imediat.", "pause": "Pune pe pauză", "resume": "Reia", "stop": "Oprește seria", "stopTitle": "Oprești seria?", "stopBody": "Nu se mai postează nicio ședință. Ședințele ținute rămân, cu prezențele lor. Nu o mai poți porni: faci una nouă.", "stopRemove": "Șterge și ședința programată ({date})", "stopConfirm": "Oprește", "cancel": "Renunță", "created": "Ședința se repetă: următoarea apare singură după fiecare.", "saved": "Am schimbat ședința și pe cele următoare.", "skipped": "Am sărit peste ședință: următoarea e programată.", "paused": "Seria e pe pauză.", "resumed": "Seria merge din nou.", "stopped": "Seria e oprită.", "failed": "Nu am putut salva. Încearcă din nou.", "chip": "Se repetă"},
     "partners": {"partners": "Parteneri", "partnerLabel": "Partener · apare pe profilul vostru", "partnersEmpty": "Nu ați adăugat încă parteneri.", "addTitle": "Adaugă un partener", "removeBody": "{name} nu mai apare pe profilul vostru."},
     "shell": {
       "home": "Acasă",
@@ -3486,6 +3587,8 @@
       "regenerateHint": "Dacă o poză cu QR-ul ajunge pe un grup, apăsați „Regenerează”: cel vechi nu mai merge.",
       "scanIdle": "Porniți camera și scanați QR-ul din telefonul studentului",
       "scanHint": "Țineți QR-ul studentului în cadru",
+      "inAppOnly": "Scanează de aici, din aplicație. Camera telefonului citește doar un cod fără sens, care se schimbă la câteva secunde.",
+      "scanNext": "Scanează următorul",
       "startCamera": "Pornește scanerul",
       "stopCamera": "Oprește camera",
       "scannedNow": "Scanați acum: {n}",
@@ -3498,16 +3601,16 @@
     "confirm": {
       "title": "Cine a venit",
       "programTitle": "Cine a terminat programul",
-      "body": "Bifați participanții acceptați care au fost acolo, dar n-au fost scanați. Cei scanați sunt deja în CV.",
+      "body": "Bifați participanții acceptați care au fost acolo, dar n-au fost scanați. Cei scanați sunt deja confirmați.",
       "programBody": "Fiecare zi în care ați scanat participanți e o întâlnire. Confirmați la final cine a terminat: programul intră în CV-ul lor cu prezența de acum. După sfârșitul programului aveți 30 de zile.",
       "held": "Întâlniri ținute până acum: {n}",
       "more": "Arată mai multe",
       "selectGood": "Selectează pe cei cu cel puțin {pct}%",
-      "already": "Deja în CV · {n}",
-      "inCv": "În CV",
+      "already": "Deja confirmați · {n}",
+      "inCv": "Confirmat",
       "of": "{n} din {held}",
       "none": "Niciun participant acceptat încă.",
-      "allDone": "Toți participanții acceptați sunt deja în CV.",
+      "allDone": "Toți participanții acceptați sunt deja confirmați.",
       "loadFailed": "Nu am putut încărca participanții.",
       "retry": "Reîncearcă",
       "cta": "Confirmă {n} prezențe",
@@ -3539,6 +3642,7 @@
       "spots": "locuri ocupate",
       "candidates": "candidați",
       "volunteersLink": "voluntarii voștri",
+      "meetingAttendance": "prezența la ședință",
       "qr": "QR prezență",
       "interviewQr": "Scanare la interviu",
       "stats": "Statistici",
@@ -3661,7 +3765,7 @@
       "accepted": "Acceptați",
       "rejected": "Respinși",
       "search": "Caută după nume sau email",
-      "manualNote": "Cei scanați sunt deja în CV. Pentru cei care au venit, dar n-au fost scanați:",
+      "manualNote": "Cei scanați sunt deja confirmați. Pentru cei care au venit, dar n-au fost scanați:",
       "manualCta": "Confirmă cine a venit",
       "applied": "a aplicat pe {date}",
       "resume": "CV extern",
@@ -3796,6 +3900,9 @@
       "deadlineProgram": "Ultima zi de înscriere",
       "deadlineRecruitment": "Aplicări până pe",
       "deadlineAnnouncement": "Afișat până pe",
+      "meetingDuration": "Durata ședinței (ore)",
+      "meetingDurationHint": "Din ea se trec orele voluntarilor prezenți. „Adunare Generală” o bifezi după publicare, din Registru → Activitate → Ședințe → Editează.",
+      "fieldMeetingDuration": "durata ședinței",
       "deadlineMeeting": "Data ședinței",
       "eventDay": "Data evenimentului",
       "deadlineHint": "Poate fi înainte de eveniment. Prezența cu QR se ia în ziua evenimentului.",
@@ -3810,7 +3917,7 @@
       "titlePh": "Numele evenimentului",
       "description": "Descrierea",
       "descriptionPh": "Ce se întâmplă, cât durează și ce primesc participanții.",
-      "descriptionCount": "{n}/2000 · minim 80",
+      "descriptionCount": "{n}/2000 · minim 50",
       "descriptionOptional": "Ce vor face (opțional)",
       "competencies": "Competențe dezvoltate",
       "competenciesCount": "{n} din 2 alese",
@@ -3908,7 +4015,7 @@
       "fieldTitle": "titlul",
       "fieldDeadline": "data",
       "fieldLocation": "locul",
-      "fieldDescription": "descrierea (minim 80 de caractere)",
+      "fieldDescription": "descrierea (minim 50 de caractere)",
       "fieldDepartments": "cel puțin un departament",
       "fieldRoles": "cel puțin un rol",
       "fieldProgram": "zilele programului",
@@ -3931,6 +4038,7 @@
       "departments": "Departamente",
       "anyActivity": "Orice activitate",
       "selectMany": "Selectează mai mulți",
+      "invitations": "Invitații",
       "done": "Gata",
       "endFor": "Încheie pentru {n}",
       "cancel": "Renunță",

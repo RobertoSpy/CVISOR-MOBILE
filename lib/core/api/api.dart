@@ -97,6 +97,7 @@ String extractErrorMessage(dynamic data) {
 /// auth.endpoints.ts: these handle their own 401 and never trigger the session-expired redirect.
 const _authEndpoints = [
   '/api/auth/login',
+  '/api/auth/google/native',
   '/api/auth/register',
   '/api/auth/verify-email',
   '/api/auth/resend-verification',
@@ -182,7 +183,8 @@ class Api {
           receiveTimeout: const Duration(seconds: 40), validateStatus: (_) => true,
           responseType: ResponseType.json,
         ));
-  static final Api I = Api();
+  // Settable so a test can open the app against a fixture server.
+  static Api I = Api();
 
   final TokenStore tokens;
   final Dio _dio;
@@ -214,6 +216,10 @@ class Api {
         e.key: e.value is bool ? e.value.toString() : e.value!,
   };
 
+  /// The last token refresh failed only because the server could not be reached (no signal, timeout, 5xx),
+  /// not because the session was refused: the phone is still signed in.
+  bool refreshUnreachable = false;
+
   Future<bool> _refresh() async {
     if (kIsWeb || tokens.refresh == null) return false;
     if (_refreshing != null) return _refreshing!.future;
@@ -234,8 +240,10 @@ class Api {
       final ok =
           r.statusCode == 200 && r.data is Map && r.data['token'] is String && tokens.refresh == credential;
       if (ok) await tokens.save(access: r.data['token']);
+      refreshUnreachable = !ok && (r.statusCode ?? 0) >= 500;
       c.complete(ok);
     } catch (_) {
+      refreshUnreachable = true;
       c.complete(false);
     } finally {
       _refreshing = null;

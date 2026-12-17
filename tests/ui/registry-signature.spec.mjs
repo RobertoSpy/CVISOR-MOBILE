@@ -19,7 +19,7 @@ test('the organization sees where to upload its signature and stamp', async ({ p
   // The link of a notification or of the site opens the tab directly.
   await open(page, '/organization/registru-voluntari?tab=letterhead');
   await revealText(page, 'Semnătura și ștampila organizației');
-  await expectText(page, 'Încarcă semnătura');
+  await revealText(page, 'Încarcă semnătura');
   await page.screenshot({ path: info.outputPath('signature-card.png') });
 });
 
@@ -35,7 +35,10 @@ test('the volunteer picks the attestation purpose from a list', async ({ page, c
 
 test('the organization sees how to upload the copy it signed by hand', async ({ page, context }, info) => {
   await authenticate(context, 'organization');
+  // The archive is read only: a line opens the document in its volunteer's file, where it is signed.
   await open(page, '/organization/registru-voluntari?tab=documents');
+  await revealText(page, 'Ana Voluntar');
+  await tapText(page, 'Ana Voluntar');
   await revealText(page, 'Încarcă exemplarul semnat');
   await expectText(page, 'Dacă semnezi olograf sau cu ROeID', { partial: true });
   await page.screenshot({ path: info.outputPath('signed-copy.png') });
@@ -51,7 +54,8 @@ test('the public CV shows the confirmed hours, a result and the certificate', as
 
 test('the organization previews an attestation before issuing it', async ({ page, context }) => {
   await authenticate(context, 'organization');
-  await open(page, '/organization/registru-voluntari?tab=attestations');
+  // What waits for the organization is in „De făcut”.
+  await open(page, '/organization/registru-voluntari');
   await revealText(page, 'Previzualizează');
   await expectText(page, 'Emite');
 });

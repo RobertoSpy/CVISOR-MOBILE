@@ -17,14 +17,12 @@ import '../../core/ui/widgets.dart';
 import '../common/badges.dart' show badgeName;
 import 'event_card.dart' show opportunityTypeLabel;
 import 'event_detail.dart' show FaqItem, GlassTag, endOfDay;
-import 'home.dart' show PaPane;
 import 'more_kit.dart';
 import 'student_common.dart';
-
+import '../../core/ui/motion.dart';
 // app/(student)/app/organizations/[id]/page.tsx: an organization as a student sees it
 // (Student-Organizatie): follow, what it does, its events, its team and its badges.
 
-const _minVolunteersShown = 10;
 const _tabs = ['about', 'events', 'team', 'badges'];
 const _tints = [Pa.b700, Pa.b600, Pa.b500, Pa.e600, Pa.b800];
 
@@ -154,12 +152,12 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
     final history = past.where((e) => yearOf(e) == shownYear).toList()
       ..sort((a, b) => _s(b['event_start_date'] ?? b['deadline']).compareTo(_s(a['event_start_date'] ?? a['deadline'])));
     final recruitment = upcoming.where((e) => e['type'] == 'recrutare' && e['status'] == 'active').firstOrNull;
-    final showVolunteers = toInt(profile['volunteers']) >= _minVolunteersShown;
     String shortDay(Map<String, dynamic> e) {
       final value = _day10(e['event_start_date'] ?? e['deadline']);
       return value.isEmpty ? '' : fmtDate(value, 'dd MMM', l, capitalize: false).replaceFirst('.', '');
     }
-    final infoLine = [c('level', {'n': progress.level}), if (showVolunteers) '${profile['volunteers']} ${c('volunteers')}'].join(' · ');
+    // The head count stays with the organization and the admin: students do not see it.
+    final infoLine = c('level', {'n': progress.level});
 
     // ── cover with the back and share buttons and the avatar hanging below it
     final cover = Bleed(child: Stack(clipBehavior: Clip.none, children: [
@@ -203,15 +201,10 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
         ],
         const SizedBox(height: 10),
         Text.rich(TextSpan(style: PaType.text(14, color: Pa.muted), children: [
-          TextSpan(text: '$followers', style: PaType.num(PaType.text(14, weight: FontWeight.w700, color: Pa.ink))),
+          WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: AnimatedNumberText('$followers', style: PaType.text(14, weight: FontWeight.w700, color: Pa.ink))),
           TextSpan(text: ' ${c('followers')}'),
-          if (showVolunteers) ...[
-            const TextSpan(text: ' · '),
-            TextSpan(text: '${profile['volunteers']}', style: PaType.num(PaType.text(14, weight: FontWeight.w700, color: Pa.ink))),
-            TextSpan(text: ' ${c('volunteers')}'),
-          ],
           const TextSpan(text: ' · '),
-          TextSpan(text: '${events.length}', style: PaType.num(PaType.text(14, weight: FontWeight.w700, color: Pa.ink))),
+          WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: AnimatedNumberText('${events.length}', style: PaType.text(14, weight: FontWeight.w700, color: Pa.ink))),
           TextSpan(text: ' ${c('events')}'),
         ])),
         if (socials.isNotEmpty) ...[
@@ -230,20 +223,16 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
     final seg = Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: const Color(0xFFE6EEFC), borderRadius: BorderRadius.circular(16)),
-      child: Semantics(label: c('sections'), child: Row(children: [
-        for (var i = 0; i < _tabs.length; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
-          Expanded(child: Semantics(selected: _tab == _tabs[i], child: PaPressable(
-            onTap: () => setState(() => _tab = _tabs[i]), scale: 1, semanticLabel: c('tabs.${_tabs[i]}'),
+      child: Semantics(label: c('sections'), child: SlidingTabIndicator(index: _tabs.indexOf(_tab), spacing: 4, flex: [for (final _ in _tabs) 1], tabs: [
+        for (var i = 0; i < _tabs.length; i++)
+          Semantics(selected: _tab == _tabs[i], child: PaPressable(
+            onTap: () => setState(() => _tab = _tabs[i]), semanticLabel: c('tabs.${_tabs[i]}'),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200), height: 42, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 2),
-              decoration: BoxDecoration(color: _tab == _tabs[i] ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(12),
-                  boxShadow: _tab == _tabs[i] ? const [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))] : null),
-              child: Text(c('tabs.${_tabs[i]}'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                            child: Text(c('tabs.${_tabs[i]}'), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: PaType.text(13.5, weight: FontWeight.w600, color: _tab == _tabs[i] ? Pa.b800 : Pa.soft, height: PaType.normalGeist)),
             ),
-          ))),
-        ],
+          )),
       ])),
     );
 
@@ -375,20 +364,20 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   PaPressable(
-                    onTap: () => setState(() => open ? _deptOpen.remove(id) : _deptOpen.add(id)), scale: 1,
+                    onTap: () => setState(() => open ? _deptOpen.remove(id) : _deptOpen.add(id)),
                     child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 56), child: Row(children: [
                       Expanded(child: Text(_s(dep['name']), style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink))),
                       const SizedBox(width: 10),
                       AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 250), child: const PaIcon('down', size: 20, color: Pa.b300)),
                     ])),
                   ),
-                  if (open) Padding(padding: const EdgeInsets.only(bottom: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ExpandableSection(open: open, child: Padding(padding: const EdgeInsets.only(bottom: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     for (final (j, w) in <Widget>[
                       if (_s(dep['description']).isNotEmpty) Text(_s(dep['description']), style: PaType.sub.copyWith(height: 1.5)),
                       if (roles.isNotEmpty) ...[Text(c('roles'), style: lbl), Text(roles.join(', '), style: PaType.sub.copyWith(height: 1.5))],
                       if (_s(dep['expectations_benefits']).isNotEmpty) ...[Text(c('expectations'), style: lbl), Text(_s(dep['expectations_benefits']), style: PaType.sub.copyWith(height: 1.5))],
                     ].indexed) ...[if (j > 0) const SizedBox(height: 6), w],
-                  ])),
+                  ]))),
                 ]),
               );
             }(),
@@ -447,7 +436,7 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
         PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Container(width: 60, height: 60, decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(140), colors: [Pa.b700, Pa.e500])),
-                child: Center(child: Text('${progress.level}', style: PaType.disp(30, height: 1, color: Colors.white, tracking: -.02)))),
+                child: Center(child: AnimatedNumberText('${progress.level}', style: PaType.disp(30, height: 1, color: Colors.white, tracking: -.02)))),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(c('levelOf', {'n': progress.level, 'max': levelPoints.length}), style: PaType.disp(24, height: 1, tracking: -.02)),
@@ -481,7 +470,7 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
       sticky: 2, stickyTop: 8,
       padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
       onRefresh: () async => revalidate(ref, _orgKey(widget.id)),
-      children: [cover, identity, seg, PaPane(key: ValueKey(_tab), child: pane)],
+      children: [cover, identity, seg, DirectionalSwitcher(index: _tabs.indexOf(_tab), child: pane)],
     );
   }
 }

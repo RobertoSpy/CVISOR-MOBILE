@@ -1,6 +1,7 @@
+import '../../core/ui/motion.dart';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:dio/dio.dart' show Dio, FormData, Options;
+import 'package:dio/dio.dart' show Dio, Options;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api.dart';
@@ -14,13 +15,16 @@ import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart';
 import '../auth/auth_ui.dart' show citiesProvider;
+import '../common/banner_frame.dart';
 import '../student/event_detail.dart' show DashedBox;
 import 'org_a_common.dart';
+import 'org_b_common.dart' show OrgBTimeField;
+import 'org_meeting_series.dart';
 
 // features/organization/publish/PaPublishFlow.tsx with the form state, uploads and submit of
 // app/(organization)/organization/opportunities/hooks/useOpportunityHandlers.tsx.
 
-const _minDescription = 80;
+const _minDescription = 50;
 const _maxTags = 2;
 const _types = ['autodezvoltare', 'petrecere', 'recrutare', 'anunt', 'sedinta'];
 
@@ -38,12 +42,20 @@ class OaForm extends ChangeNotifier {
   String title = '', deadline = '', type = '', availableSpots = '', price = '', location = '', city = '', description = '';
   String bannerImage = '', promoVideo = '', tags = '', skills = '', ctaUrl = '', durationHours = '';
   String? audience;
+  /// banner_original: the whole picture the banner was framed from; null until a banner is picked or an event is opened (not sent).
+  String? bannerOriginal;
   List<String> roles = ['participant'];
   List<int> departmentIds = [], competencies = [];
   bool isProgram = false;
   String eventStart = '', eventEnd = '';
   List<(String, String)> agenda = [('', '')];
   List<(String, String)> faq = [('', '')];
+  // A meeting that repeats (features/organization/meetings): its first day is `deadline`.
+  bool repeat = false;
+  String repeatFrequency = 'weekly', repeatEnd = 'never', repeatUntil = '', repeatCount = '';
+  /// Editing a meeting of a series: only this one ('one'), or this one and the next ones ('all', the series itself).
+  int? seriesId;
+  String seriesScope = 'one';
   // Upload state (useOpportunityHandlers' files and progress).
   Uint8List? bannerBytes;
   bool promoPicked = false;
@@ -54,9 +66,30 @@ class OaForm extends ChangeNotifier {
   /// The reset after a successful save.
   void reset() {
     title = ''; deadline = ''; type = ''; availableSpots = ''; price = ''; location = ''; city = ''; description = '';
-    bannerImage = ''; promoVideo = ''; tags = ''; skills = ''; ctaUrl = ''; durationHours = ''; audience = null;
+    bannerImage = ''; promoVideo = ''; tags = ''; skills = ''; ctaUrl = ''; durationHours = ''; audience = null; bannerOriginal = null;
     roles = ['participant']; departmentIds = []; competencies = []; isProgram = false; eventStart = ''; eventEnd = '';
     agenda = [('', '')]; faq = [('', '')]; bannerBytes = null; promoPicked = false;
+    _resetSeries();
+    notifyListeners();
+  }
+
+  void _resetSeries() {
+    repeat = false; repeatFrequency = 'weekly'; repeatEnd = 'never'; repeatUntil = ''; repeatCount = ''; seriesId = null; seriesScope = 'one';
+  }
+
+  /// openEditModal's series part: a running (or paused) series fills the switch and the rule; a stopped one does not.
+  void fillSeries(Map<String, dynamic>? series, String scope) {
+    _resetSeries();
+    if (series != null) {
+      seriesId = toInt(series['id']);
+      seriesScope = scope;
+      repeat = true;
+      repeatFrequency = str(series['frequency']).isEmpty ? 'weekly' : str(series['frequency']);
+      final until = oaDay(series['until_date']);
+      repeatEnd = until.isNotEmpty ? 'date' : series['max_count'] != null ? 'count' : 'never';
+      repeatUntil = until;
+      repeatCount = series['max_count'] != null ? '${series['max_count']}' : '';
+    }
     notifyListeners();
   }
 
@@ -76,7 +109,7 @@ class OaForm extends ChangeNotifier {
     availableSpots = o['available_spots'] == null ? '' : '${o['available_spots']}';
     price = o['price'] == null ? '' : '${o['price']}';
     location = str(o['location']); city = str(o['city']); description = str(o['description']);
-    bannerImage = str(o['banner_image']); promoVideo = str(o['promo_video']);
+    bannerImage = str(o['banner_image']); bannerOriginal = str(o['banner_original']); promoVideo = str(o['promo_video']);
     tags = o['tags'] is List ? (o['tags'] as List).join(', ') : str(o['tags']);
     skills = o['skills'] is List ? (o['skills'] as List).join(', ') : str(o['skills']);
     ctaUrl = str(o['cta_url']);
@@ -91,6 +124,7 @@ class OaForm extends ChangeNotifier {
     agenda = _agendaRows(o['agenda']);
     faq = _faqRows(o['faq']);
     bannerBytes = null; promoPicked = false;
+    _resetSeries();
     notifyListeners();
   }
 
@@ -152,6 +186,8 @@ bool _checkTags(String tags) {
 }
 
 bool _isProgram(OaForm f) => f.isProgram && f.type == 'autodezvoltare';
+/// opportunity.ts hasEventDay: a one-day workshop or party has its own day; the deadline then only closes sign-ups.
+bool _oneDay(OaForm f) => !f.isProgram && (f.type == 'autodezvoltare' || f.type == 'petrecere');
 
 bool _checkProgramDates(OaForm f) {
   if (!_isProgram(f)) return true;
@@ -176,6 +212,7 @@ Map<String, dynamic> _payload(OaForm f, {required bool edit}) {
   final noHours = f.type == 'recrutare' || f.type == 'petrecere';
   final out = <String, dynamic>{
     'title': f.title, 'deadline': f.deadline, 'location': f.location, 'banner_image': f.bannerImage, 'promo_video': f.promoVideo,
+    if (f.bannerOriginal != null) 'banner_original': f.bannerOriginal,
     'recruiting_roles': f.roles, 'departmentIds': f.departmentIds, 'agenda': [
       for (final a in f.agenda) if (a.$1.trim().isNotEmpty || a.$2.trim().isNotEmpty) {'time': a.$1.trim(), 'title': a.$2.trim()},
     ], 'faq': [
@@ -186,7 +223,7 @@ Map<String, dynamic> _payload(OaForm f, {required bool edit}) {
     'type': f.type.isEmpty ? null : f.type,
     'competency_group_ids': f.competencies,
     'is_program': program,
-    'event_start_date': program && f.eventStart.isNotEmpty ? f.eventStart : null,
+    'event_start_date': (program || _oneDay(f)) && f.eventStart.isNotEmpty ? f.eventStart : null,
     'event_end_date': program && f.eventEnd.isNotEmpty ? f.eventEnd : null,
     if (f.audience != null) 'audience': f.audience,
     if (f.ctaUrl.isNotEmpty) 'cta_url': f.ctaUrl,
@@ -226,9 +263,39 @@ void _toastSaveError(Object err, String fallback) {
   }
 }
 
+/// seriesInput: a repeating meeting's rule and what each of its meetings is posted with, as /api/meeting-series takes it.
+Map<String, dynamic> _seriesInput(OaForm f) {
+  final description = f.description.trim(), location = f.location.trim();
+  return {
+    'title': f.title.trim(),
+    if (description.isNotEmpty) 'description': description,
+    if (location.isNotEmpty) 'location': location,
+    'duration_hours': num.tryParse(f.durationHours),
+    'agenda': [
+      for (final a in f.agenda) if (a.$1.trim().isNotEmpty || a.$2.trim().isNotEmpty) {'time': a.$1.trim(), 'title': a.$2.trim()},
+    ],
+    'frequency': f.repeatFrequency,
+    'starts_on': oaDay(f.deadline),
+    'until_date': f.repeatEnd == 'date' && f.repeatUntil.isNotEmpty ? f.repeatUntil : null,
+    'max_count': f.repeatEnd == 'count' ? num.tryParse(f.repeatCount) : null,
+  };
+}
+
 /// handleSubmit: POST the new event; true when saved. [onBadges] gets the badges it unlocked.
-Future<Map<String, dynamic>?> oaCreateEvent(OaForm f, {void Function(List<Map<String, dynamic>> badges)? onBadges}) async {
+/// A meeting that repeats starts a series instead (submitSeries); its first meeting comes back.
+Future<Map<String, dynamic>?> oaCreateEvent(OaForm f, {void Function(List<Map<String, dynamic>> badges)? onBadges, Dict? d}) async {
   if (_deadlineInPast(f.deadline)) { toast('Deadline-ul nu poate fi în trecut! Te rugăm să alegi o dată din viitor.', error: true); return null; }
+  if (f.type == 'sedinta' && f.repeat) {
+    try {
+      final data = await MeetingSeriesApi.create(_seriesInput(f));
+      toast(d?.t('$msCopy.created') ?? '', success: true);
+      f.reset();
+      return asMap(data['opportunity']);
+    } catch (e) {
+      _toastSaveError(e, '❌ ${d?.t('$msCopy.failed') ?? ''}');
+      return null;
+    }
+  }
   final payload = _payload(f, edit: false);
   if (!_checkProgramDates(f) || !_checkTags(f.tags)) return null;
   if (payload['description'] == null) {
@@ -249,12 +316,48 @@ Future<Map<String, dynamic>?> oaCreateEvent(OaForm f, {void Function(List<Map<St
 }
 
 /// handleEditSubmit: PUT the event; the saved event when done.
-Future<Map<String, dynamic>?> oaUpdateEvent(Object id, OaForm f) async {
+/// A meeting of a series: "this one and the next ones" changes the series (submitSeriesEdit); the switch turned off
+/// stops the series, turned on makes this meeting a series' first one ([onAdded] gets the next meeting it posted).
+Future<Map<String, dynamic>?> oaUpdateEvent(Object id, OaForm f, {Map<String, dynamic>? original, Dict? d, void Function(Map<String, dynamic> next)? onAdded}) async {
   if (_deadlineInPast(f.deadline)) { toast('Deadline-ul nu poate fi în trecut! Te rugăm să alegi o dată din viitor.', error: true); return null; }
+  final failed = '❌ ${d?.t('$msCopy.failed') ?? ''}';
+  if (f.seriesScope == 'all' && f.seriesId != null && f.repeat) {
+    try {
+      final series = await MeetingSeriesApi.update(f.seriesId!, _seriesInput(f));
+      toast(d?.t('$msCopy.saved') ?? '', success: true);
+      final day = series['upcoming'] is Map ? str(series['upcoming']['meeting_day']) : '';
+      f.reset();
+      return {...?original, 'title': series['title'], 'location': series['location'], 'description': series['description'] ?? '', if (day.isNotEmpty) 'deadline': day};
+    } catch (e) {
+      _toastSaveError(e, failed);
+      return null;
+    }
+  }
+  final stopSeries = f.seriesId != null && !f.repeat ? f.seriesId : null;
+  final startSeries = f.seriesId == null && f.type == 'sedinta' && f.repeat ? _seriesInput(f) : null;
   final payload = _payload(f, edit: true);
   if (!_checkProgramDates(f) || !_checkTags(f.tags)) return null;
   try {
-    final data = asMap(await api.put('/api/organizations/opportunities/$id', payload));
+    var data = asMap(await api.put('/api/organizations/opportunities/$id', payload));
+    if (stopSeries != null) {
+      try {
+        await MeetingSeriesApi.stop(stopSeries, false);
+        toast(d?.t('$msCopy.stopped') ?? '', success: true);
+      } catch (e) {
+        _toastSaveError(e, failed);
+      }
+    }
+    if (startSeries != null) {
+      try {
+        final created = await MeetingSeriesApi.create({...startSeries, 'opportunity_id': toInt(id)});
+        toast(d?.t('$msCopy.converted') ?? '', success: true);
+        final saved = data['opportunity'] is Map ? asMap(data['opportunity']) : data;
+        data = {...data, 'opportunity': {...saved, 'meeting_series_id': asMap(created['series'])['id']}};
+        if (created['opportunity'] is Map) onAdded?.call(asMap(created['opportunity']));
+      } catch (e) {
+        _toastSaveError(e, failed);
+      }
+    }
     toast('Oportunitate actualizată!', success: true);
     f.reset();
     return data['opportunity'] is Map ? asMap(data['opportunity']) : data;
@@ -266,29 +369,46 @@ Future<Map<String, dynamic>?> oaUpdateEvent(Object id, OaForm f) async {
 
 const _imageExt = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'];
 
-/// handleBannerChange / handleEditBannerChange: pick, upload to /api/upload (category banner), keep its address.
+/// handleBannerChange / handleEditBannerChange: pick, frame (uploadBanner), upload the cut and the whole picture, keep both addresses.
 Future<void> oaUploadBanner(OaForm f, {required bool edit}) async {
   final picked = await pickFile(images: true);
   if (picked == null) return;
   final ext = picked.name.split('.').last.toLowerCase();
-  f.bannerBytes = picked.bytes;
   if (!_imageExt.contains(ext)) {
     toast(edit ? 'Format nedorit! Te rugăm să încarci o imagine validă.' : 'Format nedorit! Te rugăm să încarci o imagine (JPG, PNG, WEBP).', error: true);
-    f.bannerBytes = null; f.bannerProgress = null; f.changed();
+    f.bannerProgress = null; f.changed();
     return;
   }
-  f.bannerProgress = 0; f.changed();
   try {
-    final form = FormData.fromMap({'category': 'banner', 'file': multipartFile(picked)});
-    final r = asMap(await api.post('/api/upload', form, (p) { f.bannerProgress = p; f.changed(); }));
+    final framed = await uploadBanner(picked, (p) { f.bannerProgress = p; f.changed(); });
+    if (framed == null) return;
+    f.bannerBytes = framed.bytes;
     f.bannerProgress = 100;
-    f.bannerImage = str(r['url']);
+    f.bannerImage = framed.bannerImage;
+    f.bannerOriginal = framed.bannerOriginal;
     f.changed();
     toast(edit ? 'Banner actualizat!' : 'Banner încărcat!', success: true);
   } catch (_) {
     f.bannerBytes = null; f.bannerProgress = null; f.changed();
     toast('Bannerul nu s-a încărcat, deci nu va apărea pe eveniment. Alege imaginea din nou.', error: true, duration: const Duration(seconds: 7));
   } finally {
+    Future.delayed(const Duration(milliseconds: 450), () { f.bannerProgress = null; f.changed(); });
+  }
+}
+
+/// reframe(): opens the framing again for the banner the form has, from its whole picture.
+Future<void> oaReframeBanner(OaForm f, Dict d) async {
+  try {
+    final framed = await reframeBanner(bannerImage: f.bannerImage, bannerOriginal: f.bannerOriginal ?? '', onProgress: (p) { f.bannerProgress = p; f.changed(); });
+    if (framed == null) return;
+    f.bannerBytes = framed.bytes;
+    f.bannerImage = framed.bannerImage;
+    f.bannerOriginal = framed.bannerOriginal;
+    f.changed();
+  } catch (_) {
+    toast(d.t('bannerCrop.failed'), error: true);
+  } finally {
+    if (f.bannerProgress != null) { f.bannerProgress = 100; f.changed(); }
     Future.delayed(const Duration(milliseconds: 450), () { f.bannerProgress = null; f.changed(); });
   }
 }
@@ -407,11 +527,11 @@ Future<T?> _showFlowSheet<T>(BuildContext context, {required ValueNotifier<Strin
 
 /// Opens the publish flow. [onSubmit] saves the form and answers whether it worked (the sheet closes then).
 Future<void> openPublishFlow(BuildContext context, {required String mode, required OaForm form, required List<Map<String, dynamic>> departments,
-    required Future<bool> Function() onSubmit, String orgBanner = ''}) {
+    required Future<bool> Function() onSubmit, String orgBanner = '', int startAt = 0}) {
   final title = ValueNotifier<String>('');
   final busy = ValueNotifier<bool>(false);
   return _showFlowSheet(context, title: title, busy: busy, builder: (ctx) => _PublishFlow(
-        mode: mode, form: form, departments: departments, title: title, busy: busy, orgBanner: orgBanner,
+        mode: mode, form: form, departments: departments, title: title, busy: busy, orgBanner: orgBanner, startAt: startAt,
         onSubmit: () async {
           busy.value = true;
           final ok = await onSubmit();
@@ -422,8 +542,10 @@ Future<void> openPublishFlow(BuildContext context, {required String mode, requir
 }
 
 class _PublishFlow extends ConsumerStatefulWidget {
-  const _PublishFlow({required this.mode, required this.form, required this.departments, required this.title, required this.busy, required this.onSubmit, required this.orgBanner});
+  const _PublishFlow({required this.mode, required this.form, required this.departments, required this.title, required this.busy, required this.onSubmit, required this.orgBanner, this.startAt = 0});
   final String mode, orgBanner;
+  /// The step it opens on: past the kind's step when the kind is already chosen.
+  final int startAt;
   final OaForm form;
   final List<Map<String, dynamic>> departments;
   final ValueNotifier<String> title;
@@ -434,7 +556,7 @@ class _PublishFlow extends ConsumerStatefulWidget {
 }
 
 class _PublishFlowState extends ConsumerState<_PublishFlow> {
-  int _index = 0;
+  late int _index = widget.startAt;
   late bool _ticketLink = widget.form.ctaUrl.isNotEmpty;
   final _scroll = ScrollController();
   final Map<String, TextEditingController> _ctl = {};
@@ -443,6 +565,20 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
 
   OaForm get f => widget.form;
   bool get _create => widget.mode == 'create';
+
+  // A meeting can repeat: set when publishing, turned on when editing a meeting posted on its own, changed with
+  // "this one and the next ones", or turned off (the series stops). An organization runs one series at a time.
+  List<Map<String, dynamic>>? _allSeries;
+  bool _seriesRequested = false;
+  bool get _inSeries => !_create && f.seriesId != null;
+  bool get _repeatBlocked => !_inSeries && (_allSeries ?? const []).any((s) => isOpenSeries(s) && toInt(s['id']) != f.seriesId);
+  bool get _repeats => f.type == 'sedinta' && f.repeat && !_repeatBlocked && (!_inSeries || f.seriesScope == 'all');
+
+  void _loadSeries() {
+    if (_seriesRequested) return;
+    _seriesRequested = true;
+    MeetingSeriesApi.list().then((all) { if (mounted) setState(() => _allSeries = all); }).catchError((_) {});
+  }
 
   @override
   void initState() {
@@ -491,11 +627,18 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     const p = 'orgApp.publish';
     final out = <String>[];
     final isRec = f.type == 'recrutare';
-    final needsDescription = !isRec && f.description.trim().length < _minDescription;
+    final isMeeting = f.type == 'sedinta';
+    // Optional for a recruitment and a meeting (as the server says); when written, the minimum does not apply.
+    final needsDescription = !isRec && !isMeeting && f.description.trim().length < _minDescription;
     if (['when', 'period', 'details'].contains(key)) {
-      if (f.deadline.isEmpty) out.add(d.t('$p.fieldDeadline'));
+      if (f.deadline.isEmpty) out.add(_oneDay(f) ? d.t('$p.fieldRegistration') : d.t('$p.fieldDeadline'));
+      if (key == 'when' && _oneDay(f) && f.eventStart.isEmpty) out.add(d.t('$p.fieldEventDay'));
       if (key != 'period' && f.location.trim().isEmpty) out.add(d.t('$p.fieldLocation'));
       if (f.isProgram && f.type == 'autodezvoltare' && (f.eventStart.isEmpty || f.eventEnd.isEmpty)) out.add(d.t('$p.fieldProgram'));
+      // A meeting's length is what the volunteers present get as hours.
+      if (key == 'when' && isMeeting && !((num.tryParse(f.durationHours) ?? 0) > 0)) out.add(d.t('$p.fieldMeetingDuration'));
+      if (key == 'when' && _repeats && f.repeatEnd == 'date' && f.repeatUntil.isEmpty) out.add(d.t('$msCopy.until'));
+      if (key == 'when' && _repeats && f.repeatEnd == 'count' && !((num.tryParse(f.repeatCount) ?? 0) >= 1)) out.add(d.t('$msCopy.count'));
     }
     if (['about', 'content', 'agenda'].contains(key)) {
       if (f.title.trim().length < 3) out.add(d.t('$p.fieldTitle'));
@@ -524,6 +667,52 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     _pushAgenda();
     _pushFaq();
     widget.onSubmit();
+  }
+
+  /// PaPublishFlow repeatSection: the "Se repetă" switch, and with it how often and until when.
+  Widget _repeatSection(Dict d, String todayIso, bool submitting) {
+    _loadSeries();
+    final blocked = _repeatBlocked;
+    final hint = blocked ? d.t('$msCopy.alreadyHas')
+        : _inSeries && !f.repeat ? d.t('$msCopy.stopOnSave')
+            : _inSeries && f.seriesScope != 'all' ? d.t('$msCopy.oneScopeHint')
+                : d.t('$msCopy.repeatHint');
+    void toggle(bool v) { f.repeat = v; f.changed(); }
+    const frequencies = ['weekly', 'biweekly', 'monthly'];
+    const ends = ['never', 'date', 'count'];
+    final rule = ruleLabel(d, f.repeatFrequency, oaDay(f.deadline));
+    Widget labelled(String label, Widget control, [String? hint]) => OaStack(gap: 6, children: [OaLbl(label), control, if (hint != null) Text(hint, style: PaType.hint)]);
+    return OaStack(gap: 10, children: [
+      Opacity(
+        opacity: blocked ? .7 : 1,
+        child: PaPressable(
+          key: const ValueKey('repeat-switch'),
+          onTap: submitting || blocked ? null : () => toggle(!f.repeat),
+          child: _Panel(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(d.t('$msCopy.repeat'), style: PaType.title.copyWith(color: Pa.ink)),
+              Text(hint, style: PaType.hint),
+            ])),
+            const SizedBox(width: 12),
+            PaSwitch(value: f.repeat && !blocked, label: d.t('$msCopy.repeat'), onChanged: submitting || blocked ? null : toggle),
+          ])),
+        ),
+      ),
+      ExpandableSection(open: _repeats, child: OaStack(gap: 10, children: [
+        labelled(d.t('$msCopy.frequency'), PaSegmented(
+          items: [for (final x in frequencies) d.t('$msCopy.$x')], index: frequencies.indexOf(f.repeatFrequency).clamp(0, 2),
+          onChanged: (i) { if (submitting) return; f.repeatFrequency = frequencies[i]; f.changed(); },
+        ), rule.isNotEmpty ? rule : d.t('$msCopy.pickDay')),
+        labelled(d.t('$msCopy.end'), PaSegmented(
+          items: [d.t('$msCopy.endNever'), d.t('$msCopy.endDate'), d.t('$msCopy.endCount')], index: ends.indexOf(f.repeatEnd).clamp(0, 2),
+          onChanged: (i) { if (submitting) return; f.repeatEnd = ends[i]; f.changed(); },
+        )),
+        if (f.repeatEnd == 'date') labelled(d.t('$msCopy.until'), _DateField(value: f.repeatUntil, min: f.deadline.isNotEmpty ? oaDay(f.deadline) : todayIso, required: true,
+            title: d.t('$msCopy.until'), enabled: !submitting, onChanged: (v) { f.repeatUntil = v; f.changed(); })),
+        if (f.repeatEnd == 'count') labelled(d.t('$msCopy.count'), _Ctl(controller: _c('repeatCount', () => f.repeatCount, (v) => f.repeatCount = v),
+            keyboard: TextInputType.number, maxLength: 3, enabled: !submitting)),
+      ])),
+    ]);
   }
 
   @override
@@ -563,8 +752,17 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     Widget input(String name, String Function() value, void Function(String) set, {String? hint, int maxLength = 255, TextInputType? keyboard, bool area = false, double minHeight = 100}) =>
         _Ctl(controller: _c(name, value, set), hint: hint, maxLength: maxLength, keyboard: keyboard, area: area, minHeight: minHeight, enabled: !submitting);
 
-    final deadlineField = field(deadlineLabel, _DateField(value: oaDay(f.deadline), min: _create ? todayIso : null, required: true, title: deadlineLabel,
-        enabled: !submitting, onChanged: (v) { f.deadline = v; f.changed(); }));
+    final oneDay = _oneDay(f);
+    final deadlineField = field(deadlineLabel, _DateField(value: oaDay(f.deadline), min: _create ? todayIso : null, max: oneDay && f.eventStart.isNotEmpty ? f.eventStart : null, required: true, title: deadlineLabel,
+        enabled: !submitting, onChanged: (v) { f.deadline = v; f.changed(); }), oneDay ? d.t('$p.deadlineHint') : null);
+    // PaPublishFlow setEventDay: picking the day first fills the deadline with it; moving the day before the deadline pulls it along.
+    final eventDayField = field(d.t('$p.eventDay'), _DateField(value: f.eventStart, min: _create ? todayIso : null, required: true, title: d.t('$p.eventDay'),
+        enabled: !submitting, onChanged: (v) {
+          final dl = oaDay(f.deadline);
+          f.eventStart = v;
+          if (dl.isEmpty || (v.isNotEmpty && dl.compareTo(v) > 0)) f.deadline = v;
+          f.changed();
+        }));
     final locationField = field(d.t('$p.location'), input('location', () => f.location, (v) => f.location = v, hint: d.t('$p.locationPh')));
     final cities = ref.watch(citiesProvider);
     final cityField = field(d.t('$p.city'), CustomSelect(
@@ -615,8 +813,9 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
               Text(current ? d.t('$p.change') : isBanner ? d.t('$p.bannerPick') : d.t('$p.videoPick'), style: PaType.title.copyWith(color: Pa.ink)),
               if (progress != null || isBanner) Text(progress != null ? d.t('$p.uploading', {'n': progress}) : d.t('$p.bannerHint'), style: PaType.hint),
             ])),
+            if (isBanner && f.bannerImage.isNotEmpty && progress == null) ...[const SizedBox(width: 12), OaSmallIconButton('crop', label: d.t('bannerCrop.reframe'), color: Pa.ink, onTap: submitting ? null : () => oaReframeBanner(f, d))],
             if (current) ...[const SizedBox(width: 12), OaSmallIconButton('trash', label: d.t('$p.remove'), color: Pa.ink, onTap: submitting ? null : () {
-              if (isBanner) { f.bannerImage = ''; f.bannerBytes = null; } else { f.promoVideo = ''; f.promoPicked = false; }
+              if (isBanner) { f.bannerImage = ''; f.bannerOriginal = ''; f.bannerBytes = null; } else { f.promoVideo = ''; f.promoPicked = false; }
               f.changed();
             })],
           ])),
@@ -630,7 +829,10 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     final agendaEditor = OaStack(children: [
       OaLbl(d.t('$p.agenda')),
       for (var i = 0; i < _agenda.length; i++) _Panel(child: Row(children: [
-        SizedBox(width: 110, child: _Ctl(controller: _agenda[i].$1, hint: d.t('$p.agendaTime'), maxLength: 50, enabled: !submitting, onChanged: (_) => _pushAgenda())),
+        // A program's agenda names a day or a span ("Ziua 1"); a one-day event's an hour, picked on the round clock.
+        f.isProgram
+            ? SizedBox(width: 110, child: _Ctl(controller: _agenda[i].$1, hint: d.t('$p.agendaTime'), maxLength: 50, enabled: !submitting, onChanged: (_) => _pushAgenda()))
+            : SizedBox(width: 120, child: OrgBTimeField(value: _agenda[i].$1.text, title: d.t('$p.agendaTime'), onChanged: (v) => setState(() { _agenda[i].$1.text = v; _pushAgenda(); }))),
         const SizedBox(width: 8),
         Expanded(child: _Ctl(controller: _agenda[i].$2, hint: d.t('$p.agendaWhat'), maxLength: 255, enabled: !submitting, onChanged: (_) => _pushAgenda())),
         if (_agenda.length > 1) ...[const SizedBox(width: 8), removeButton(() => setState(() {
@@ -668,7 +870,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
                   child: Positioned(left: 12, top: 12, child: OaFlag(typeCopy(type).first))),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(f.title.isNotEmpty ? f.title : '…', style: PaType.text(16, weight: FontWeight.w700, color: Pa.foreground)),
-            Text([oaDay(f.deadline), f.location, f.city].where((s) => s.isNotEmpty).join(' · '), style: PaType.sub),
+            Text([oneDay && f.eventStart.isNotEmpty ? f.eventStart : oaDay(f.deadline), f.location, f.city].where((s) => s.isNotEmpty).join(' · '), style: PaType.sub),
           ])),
         ]),
       ),
@@ -691,7 +893,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
       case 'when':
         body = [
           if (type == 'autodezvoltare') PaPressable(
-            onTap: submitting ? null : () { f.isProgram = !f.isProgram; f.changed(); }, scale: 1,
+            onTap: submitting ? null : () { f.isProgram = !f.isProgram; f.changed(); },
             child: _Panel(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(d.t('$p.program'), style: PaType.title.copyWith(color: Pa.ink)),
@@ -706,10 +908,13 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
             const SizedBox(width: 10),
             Expanded(child: field(d.t('$p.programEnd'), _DateField(value: f.eventEnd, min: f.eventStart.isEmpty ? null : f.eventStart, title: d.t('$p.programEnd'), enabled: !submitting, onChanged: (v) { f.eventEnd = v; f.changed(); }))),
           ]),
+          if (oneDay) eventDayField,
           deadlineField,
           locationField,
           if (!isMeeting) cityField,
           if (type == 'autodezvoltare') field(d.t('$p.duration'), input('duration', () => f.durationHours, (v) => f.durationHours = v, keyboard: TextInputType.number, maxLength: 4), d.t('$p.durationHint')),
+          if (isMeeting) field(d.t('$p.meetingDuration'), input('meetingDuration', () => f.durationHours, (v) => f.durationHours = v, keyboard: TextInputType.number, maxLength: 2), d.t('$p.meetingDurationHint')),
+          if (isMeeting) _repeatSection(d, todayIso, submitting),
           if (isMeeting) PaNote(d.t('$p.meetingNote'), tone: PaNoteTone.blue),
         ];
       case 'about':
@@ -796,7 +1001,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
       case 'details':
         body = [deadlineField, locationField, externalField, tagsField, agendaEditor];
       case 'agenda':
-        body = [titleField, descriptionField(), agendaEditor, PaNote(d.t('$p.meetingCv'), tone: PaNoteTone.blue)];
+        body = [titleField, descriptionField(true), agendaEditor, PaNote(d.t('$p.meetingCv'), tone: PaNoteTone.blue)];
       case 'send':
         body = [?preview, PaNote(d.t('$p.meetingSent'))];
       default:
@@ -814,7 +1019,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
               Text(d.t('$p.step', {'n': _index + 1, 'total': steps.length}), style: PaType.hint),
             ]),
           ]),
-          OaPane(key: ValueKey(step), child: IgnorePointer(ignoring: submitting, child: OaStack(gap: 14, children: body))),
+          DirectionalSwitcher(index: _index, child: IgnorePointer(ignoring: submitting, child: OaStack(gap: 14, children: body))),
         ]),
       )),
       if (step != 'pick') Container(
@@ -845,7 +1050,7 @@ class _Ctl extends StatelessWidget {
   Widget build(BuildContext context) {
     OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c, width: w));
     final field = TextField(
-      controller: controller, keyboardType: area ? TextInputType.multiline : keyboard, maxLength: maxLength, enabled: enabled, onChanged: onChanged,
+      controller: controller, keyboardType: area ? TextInputType.multiline : keyboard, maxLength: maxLength, enabled: enabled, onChanged: onChanged, textInputAction: area ? null : TextInputAction.next,
       minLines: area ? ((minHeight - 26) / 22.5).floor().clamp(1, 10) : 1, maxLines: area ? null : 1,
       style: PaType.text(15, weight: FontWeight.w500, color: Pa.ink, height: area ? 1.5 : PaType.normalGeist),
       decoration: InputDecoration(
@@ -933,9 +1138,9 @@ class _ThinProgress extends StatelessWidget {
 
 /// app-kit DateField: the date in words ("27 octombrie 2026"), a calendar in a sheet with Today and Clear.
 class _DateField extends ConsumerWidget {
-  const _DateField({required this.value, required this.onChanged, required this.title, this.min, this.required = false, this.enabled = true});
+  const _DateField({required this.value, required this.onChanged, required this.title, this.min, this.max, this.required = false, this.enabled = true});
   final String value, title;
-  final String? min;
+  final String? min, max;
   final bool required, enabled;
   final ValueChanged<String> onChanged;
 
@@ -947,7 +1152,7 @@ class _DateField extends ConsumerWidget {
     final label = parsed == null ? '' : _monthDay(parsed, en);
     return PaPressable(
       onTap: enabled ? () async {
-        final picked = await showPaSheet<String>(context, title: title, builder: (ctx) => _Calendar(value: value, min: min, clearable: !required, en: en));
+        final picked = await showPaSheet<String>(context, title: title, builder: (ctx) => _Calendar(value: value, min: min, max: max, clearable: !required, en: en));
         if (picked != null) onChanged(picked);
       } : null,
       scale: .99,
@@ -972,9 +1177,9 @@ String _monthDay(DateTime d, bool en) => '${d.day} ${(en ? _monthsEn : _monthsRo
 String _iso(int y, int m, int d) => '${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
 
 class _Calendar extends StatefulWidget {
-  const _Calendar({required this.value, required this.min, required this.clearable, required this.en});
+  const _Calendar({required this.value, required this.min, this.max, required this.clearable, required this.en});
   final String value;
-  final String? min;
+  final String? min, max;
   final bool clearable, en;
   @override
   State<_Calendar> createState() => _CalendarState();
@@ -994,7 +1199,7 @@ class _CalendarState extends State<_Calendar> {
     _view = DateTime(start.year, start.month);
   }
 
-  bool _outside(String c) => widget.min != null && c.compareTo(oaDay(widget.min)) < 0;
+  bool _outside(String c) => (widget.min != null && c.compareTo(oaDay(widget.min)) < 0) || (widget.max != null && c.compareTo(oaDay(widget.max)) > 0);
 
   @override
   Widget build(BuildContext context) {

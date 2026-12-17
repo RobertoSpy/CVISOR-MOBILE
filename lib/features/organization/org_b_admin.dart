@@ -11,19 +11,16 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/exports/files.dart';
-import '../../core/exports/pdf_document.dart';
-import '../../core/exports/preview.dart';
-import 'report_export.dart';
 import '../student/event_card.dart' show opportunityTypeLabel;
 import '../student/student_common.dart' show levelProgress, levelPoints;
+import 'org_a_common.dart' show oaPct;
 import 'org_b_common.dart';
-import '../../core/format.dart';
 import '../faculty/faculty_ui.dart' show fmtNum;
-
+import '../../core/ui/motion.dart';
 // app/(organization)/organization: sezon, raport and registru-voluntari.
 
 Widget _backTitle(BuildContext context, Dict d, String title, {Widget? trailing}) => Row(children: [
-      PaBack(href: '/organization/profile', label: d.t('common.back')),
+      PaBack(href: '/organization/profile', label: d.t('common.back'), history: false),
       const SizedBox(width: 12),
       Expanded(child: Text(title, style: PaType.stitle)),
       ?trailing,
@@ -61,7 +58,7 @@ class OrgBSeasonScreen extends ConsumerWidget {
     final trend = progress == null ? null : dir == 'up' ? d.t('$c.trendUp', {'n': pct}) : dir == 'down' ? d.t('$c.trendDown', {'n': pct}) : d.t('$c.trendFlat');
     final flag = [str(season['displayName']), if (daysLeft != null) d.t('$c.endsIn', {'n': daysLeft})].where((x) => x.isNotEmpty).join(' · ');
     Widget stat(String v, String l, Color color) => Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(v, style: PaType.num(PaType.disp(26, height: 1, color: color, tracking: -.02))),
+          AnimatedNumberText(v, style: PaType.disp(26, height: 1, color: color, tracking: -.02)),
           const SizedBox(height: 2),
           Text(l, style: PaType.text(12, weight: FontWeight.w500, color: Pa.muted)),
         ]));
@@ -76,7 +73,7 @@ class OrgBSeasonScreen extends ConsumerWidget {
           OrgBAv(name: str(r['display_name'], '?'), size: 40, fontSize: 14, color: _seasonTints[i % _seasonTints.length]),
           const SizedBox(width: 12),
           Expanded(child: Text('${str(r['display_name'])}${mine ? ' · ${d.t('$c.you')}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.title.copyWith(color: Pa.ink))),
-          Text(fmt(score(r).isNaN ? 0 : score(r)), style: PaType.num(PaType.text(14, weight: FontWeight.w700, color: Pa.b800))),
+          AnimatedNumberText(fmt(score(r).isNaN ? 0 : score(r)), style: PaType.text(14, weight: FontWeight.w700, color: Pa.b800)),
         ]),
       );
     }
@@ -99,14 +96,14 @@ class OrgBSeasonScreen extends ConsumerWidget {
         Text(d.t('$c.board'), style: PaType.h3),
         if (rows.isEmpty) Text(d.t('$c.noBoard'), style: PaType.sub)
         else OrgBList(children: [
-          for (var i = 0; i < rows.length; i++) lb(rows[i], i),
+          AnimatedReorderList<Map<String, dynamic>>(items: rows, keyOf: (r) => '${r['user_id']}', separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)), itemBuilder: (context, r) => lb(r, rows.indexOf(r))),
           if (meRow != null && !rows.any((r) => '${r['user_id']}' == me)) Container(
             constraints: const BoxConstraints(minHeight: 60), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), color: Pa.b50,
             child: Row(children: [
-              SizedBox(width: 24, child: Text(str(meRow['rank_position']), style: PaType.num(PaType.disp(20, height: 1, tracking: -.02)))),
+              SizedBox(width: 24, child: AnimatedNumberText(str(meRow['rank_position']), style: PaType.disp(20, height: 1, tracking: -.02))),
               const SizedBox(width: 12),
               Expanded(child: Text(d.t('$c.you'), style: PaType.title.copyWith(color: Pa.ink))),
-              Text(fmt(score(meRow).isNaN ? 0 : score(meRow)), style: PaType.num(PaType.text(15, weight: FontWeight.w700, color: Pa.ink))),
+              AnimatedNumberText(fmt(score(meRow).isNaN ? 0 : score(meRow)), style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink)),
             ]),
           ),
         ]),
@@ -169,9 +166,6 @@ class OrgBReportScreen extends ConsumerStatefulWidget {
 }
 
 class _OrgBReportState extends ConsumerState<OrgBReportScreen> {
-  PdfExport? _document;
-  String? _documentLocale;
-  bool _exporting = false;
   String _presetId = 'custom';
   late (String, String) _range = (_launch, _iso(DateTime.now()));
   late (String, String) _custom = _range;
@@ -187,7 +181,7 @@ class _OrgBReportState extends ConsumerState<OrgBReportScreen> {
     setState(() => _status = 'loading');
     try {
       final r = asMap(await api.get('/api/organizations/report', {'from': _range.$1, 'to': _range.$2}));
-      if (mounted && request == _request) setState(() { _report = r; _document = null; _status = 'ready'; });
+      if (mounted && request == _request) setState(() { _report = r; _status = 'ready'; });
     } catch (_) {
       if (mounted && request == _request) setState(() => _status = 'error');
     }
@@ -211,24 +205,11 @@ class _OrgBReportState extends ConsumerState<OrgBReportScreen> {
     catch (e) { toast('$e', error: true); }
   }
 
-  Future<void> _exportPdf() async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
-    try {
-      final document = _document;
-      if (document != null) await previewPdf(context, document);
-    } catch (e) { toast('$e', error: true); }
-    finally { if (mounted) setState(() => _exporting = false); }
-  }
-
   @override
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
     const r = 'orgReport', c = 'orgApp.report';
     final rep = _report;
-    if (rep != null && (_document == null || _documentLocale != d.locale)) {
-      _document = organizationReportPdf(rep, d); _documentLocale = d.locale;
-    }
 
     return Stack(children: [
       PaPage(children: [
@@ -247,9 +228,14 @@ class _OrgBReportState extends ConsumerState<OrgBReportScreen> {
             if (_custom.$1.isNotEmpty && _custom.$2.isNotEmpty && _custom.$1.compareTo(_custom.$2) <= 0) { setState(() => _range = _custom); _load(); }
           }),
         ]),
-        PaCard(pad: true, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const PaIco('shield', tone: PaIcoTone.em), const SizedBox(width: 12),
-          Expanded(child: CssText(d.t('$c.intro'), style: PaType.sub.copyWith(height: 1.45))),
+        // The official activity report (letterhead, signature, number) is issued in the register.
+        PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const PaIco('doc', tone: PaIcoTone.em), const SizedBox(width: 12),
+            Expanded(child: CssText(d.t('$r.official'), style: PaType.sub.copyWith(height: 1.45))),
+          ]),
+          const SizedBox(height: 8),
+          PaButton(d.t('$r.officialCta'), block: true, onTap: () => context.push('/organization/registru-voluntari?tab=documents&new=org-report')),
         ])),
         ]),
         if (_status == 'loading') const PaSkeleton(height: 420),
@@ -257,16 +243,99 @@ class _OrgBReportState extends ConsumerState<OrgBReportScreen> {
           Expanded(child: Text(d.t('$r.error'), style: PaType.sub)), const SizedBox(width: 10),
           PaButton(d.t('$r.retry'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _load),
         ])),
-        // The web shows the report as a paper document (.paperdoc); the PDF is what "Descarcă PDF" opens.
-        if (_status == 'ready' && rep != null) _ReportDoc(report: rep),
+        if (_status == 'ready' && rep != null) _ReportStats(report: rep),
         const SizedBox(height: 110),
       ]),
       if (_status == 'ready') OrgBActionBar(child: Row(children: [
-        PaButton(d.t('$r.csv'), kind: PaBtnKind.soft, onTap: () => _exportCsv(d)),
-        const SizedBox(width: 8),
-        Expanded(child: PaButton(d.t('$r.pdf'), icon: 'download', block: true, busy: _exporting, onTap: _exporting ? null : _exportPdf)),
+        Expanded(child: PaButton(d.t('$r.csv'), icon: 'download', kind: PaBtnKind.soft, block: true, onTap: () => _exportCsv(d))),
       ])),
     ]);
+  }
+}
+
+/// The organization's numbers for the period, on screen: events, views, conversion, types, faculties and every event.
+class _ReportStats extends ConsumerWidget {
+  const _ReportStats({required this.report});
+  final Map<String, dynamic> report;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.watch(dictProvider);
+    const r = 'orgReport';
+    final t = asMap(report['totals']);
+    final period = asMap(report['period']);
+    String n(Object? v) => fmtNum(d, toInt(v));
+    String pct(Object? part, Object? whole) => oaPct(toInt(part), toInt(whole), decimals: 0, empty: '—');
+    String longDate(Object? v) => orgBDate(v, 'd MMMM y', d.locale);
+    String type(Object? v) => opportunityTypeLabel(d, v?.toString());
+    Widget between(String label, String value) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(label, style: PaType.sub)),
+          const SizedBox(width: 8),
+          Text(value, style: PaType.text(14, weight: FontWeight.w700, color: Pa.ink)),
+        ]);
+    Widget section(List<Widget> children) => PaCard(pad: true, textColor: Pa.ink, child: orgBStack(children, gap: 8));
+    // .kpis: three columns, 8px apart; .kpi: b50, radius 14, padding 10×4, a 22px display number and an 11.5px label.
+    final kpis = [
+      ('events', t['events']), ('views', t['views']), ('applications', t['applications']), ('attended', t['attended']),
+      ('uniqueAttendees', t['uniqueAttendees']), ('shares', t['shares']), ('volunteersJoined', t['volunteersJoined']), ('volunteersActive', t['volunteersActive']),
+    ];
+    Widget kpi((String, Object?) k) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(14)),
+          child: Column(children: [
+            AnimatedNumberText(n(k.$2), style: PaType.disp(22, height: 1, color: Pa.b700, tracking: 0), textAlign: TextAlign.center),
+            const SizedBox(height: 3),
+            Text(d.t('$r.kpi.${k.$1}'), textAlign: TextAlign.center, style: PaType.text(11.5, color: Pa.muted)),
+          ]),
+        );
+    final byType = asMap(report['byType']);
+    final faculties = asList(report['faculties']);
+    final events = asList(report['events']);
+    final head = PaType.text(12, weight: FontWeight.w600, color: Pa.muted);
+    final cell = PaType.text(14, color: Pa.ink);
+    Widget th(String s) => Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8), child: Text(s, style: head));
+    Widget td(String s) => Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9), child: Text(s, style: cell));
+    return orgBStack([
+      Text(d.t('orgApp.report.period', {'from': longDate(period['from']), 'to': longDate(period['to'])}), style: PaType.sub),
+      PaCard(pad: true, child: LayoutBuilder(builder: (context, box) {
+        final w = (box.maxWidth - 16) / 3;
+        return Wrap(spacing: 8, runSpacing: 8, children: [for (final k in kpis) SizedBox(width: w, child: kpi(k))]);
+      })),
+      // On a phone the web stacks these two cards with no space between them (.halves is a grid only on wide
+      // screens); here they keep the column's 14px.
+      section([
+        Text(d.t('$r.rates.title'), style: PaType.h3),
+        between(d.t('$r.rates.viewToApply'), pct(t['applications'], t['views'])),
+        between(d.t('$r.rates.applyToAttend'), pct(t['attended'], t['applications'])),
+      ]),
+      section([
+        Text(d.t('$r.byType'), style: PaType.h3),
+        if (byType.isEmpty) Text(d.t('$r.empty'), style: PaType.sub)
+        else for (final e in byType.entries) between(type(e.key), '${n(asMap(e.value)['events'])} · ${n(asMap(e.value)['attended'])} ${d.t('$r.col.attended').toLowerCase()}'),
+      ]),
+      if (faculties.isNotEmpty) section([
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(d.t('$r.faculties'), style: PaType.h3),
+          const SizedBox(height: 4),
+          Text(d.t('$r.facultiesHint'), style: PaType.hint),
+        ]),
+        for (final f in faculties) between(str(f['faculty']), d.t('$r.people', {'count': f['people']})),
+      ]),
+      section([
+        Text(d.t('$r.eventsTable'), style: PaType.h3),
+        if (toInt(t['events']) == 0) Text(d.t('$r.empty'), style: PaType.sub)
+        else SingleChildScrollView(scrollDirection: Axis.horizontal, child: Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(),
+          border: const TableBorder(horizontalInside: BorderSide(color: Pa.line), bottom: BorderSide(color: Pa.line)),
+          children: [
+            TableRow(children: [for (final k in ['date', 'event', 'type', 'views', 'applications', 'attended']) th(d.t('$r.col.$k'))]),
+            for (final e in events) TableRow(children: [
+              td(orgBDate(e['day'], 'dd.MM.y', d.locale)), td(str(e['title'])), td(type(e['type'])), td(n(e['views'])), td(n(e['applications'])), td(n(e['attended'])),
+            ]),
+          ],
+        )),
+        Text(d.t('$r.notes'), style: PaType.hint),
+      ]),
+    ], gap: 14);
   }
 }
 
@@ -315,104 +384,3 @@ class OrgBRegisterScreen extends ConsumerWidget {
 
 /// `.paperdoc.ui-report`: the activity report as a sheet of paper (Times, 12/1.45), the identification and
 /// result key-value grids, the events table and the two signature blocks.
-class _ReportDoc extends ConsumerWidget {
-  const _ReportDoc({required this.report});
-  final Map<String, dynamic> report;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final d = ref.watch(dictProvider);
-    const c = 'orgApp.report', r = 'orgReport';
-    String t(String k, [Map<String, Object?> v = const {}]) => d.t('$c.$k', v);
-    final loc = d.locale;
-    String long(Object? v) => fmtDate(str(v), 'd MMMM y', loc, capitalize: false);
-    String short(Object? v) => fmtDate(str(v), 'dd.MM.y', loc, capitalize: false);
-    String n(Object? v) => fmtNum(d, toInt(v));
-    String pct(Object? part, Object? whole) => toInt(whole) > 0 ? '${(toInt(part) / toInt(whole) * 100).round()}%' : '—';
-    final org = asMap(report['organization']);
-    final totals = asMap(report['totals']);
-    final period = asMap(report['period']);
-    final events = asList(report['events']);
-    const ink = Color(0xFF111111), grey = Color(0xFF444444), mid = Color(0xFF555555);
-    TextStyle serif(double size, {FontWeight weight = FontWeight.w400, Color color = ink, FontStyle style = FontStyle.normal}) =>
-        TextStyle(fontFamily: 'Tinos', fontFamilyFallback: const ['Times New Roman', 'Georgia', 'serif'], fontSize: size, height: 1.45, fontWeight: weight, color: color, fontStyle: style);
-    Widget h3(String text) => Padding(padding: const EdgeInsets.only(top: 16, bottom: 6), child: Text(text, style: serif(12.5, weight: FontWeight.w700)));
-    Widget kv(List<(String, String)> rows) => Column(children: [
-          for (final (i, (label, value)) in rows.indexed) Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 3),
-            child: LayoutBuilder(builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: box.maxWidth * .44, child: Text(label, style: serif(12, color: grey))), // minmax(0,44%): 44% of the whole grid, gap included
-              const SizedBox(width: 12),
-              Expanded(child: Text(value.isEmpty ? '—' : value, style: serif(12, weight: FontWeight.w600))),
-            ])),
-          ),
-        ]);
-    final cell = serif(11);
-    final head = serif(11, weight: FontWeight.w700);
-    Widget td(String text, {bool th = false}) => Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4), child: Text(text, style: th ? head : cell));
-    final rep = [str(org['legalRepName']), str(org['legalRepTitle'])].where((x) => x.isNotEmpty).join(', ');
-    final byType = asMap(report['byType']);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), boxShadow: const [
-        BoxShadow(color: Color(0x0F000000), blurRadius: 2, offset: Offset(0, 1)),
-        BoxShadow(color: Color(0x59172B63), blurRadius: 40, spreadRadius: -24, offset: Offset(0, 18)),
-      ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(t('generated', {'date': short(str(report['generatedAt']).length >= 10 ? str(report['generatedAt']).substring(0, 10) : report['generatedAt'])}),
-            textAlign: TextAlign.right, style: serif(10, color: grey)),
-        const SizedBox(height: 6),
-        Text(t('docTitle'), textAlign: TextAlign.center, style: serif(16, weight: FontWeight.w700)),
-        Text(t('period', {'from': long(period['from']), 'to': long(period['to'])}), textAlign: TextAlign.center, style: serif(11)),
-        h3(t('s1')),
-        kv([
-          (t('name'), str(org['legalName'], str(org['name']))), (t('legalForm'), str(org['legalForm'])), (t('fiscalCode'), str(org['fiscalCode'])),
-          (t('registerNo'), str(org['associationRegisterNo'])), (t('office'), str(org['registeredOffice'])), (t('rep'), rep), (t('coordinator'), str(org['volunteerCoordinator'])),
-        ]),
-        if (str(org['fiscalCode']).isEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: PaPressable(
-          onTap: () => context.go('/organization/profile'), scale: 1,
-          child: Text('${t('missingLegal')} →', style: serif(11, color: const Color(0xFFB45309))),
-        )),
-        h3(t('s2')),
-        Text(t('toFill'), style: serif(12, color: mid, style: FontStyle.italic)),
-        h3(t('s3')),
-        if (toInt(totals['events']) == 0) Text(d.t('$r.empty'), style: serif(12))
-        else SingleChildScrollView(scrollDirection: Axis.horizontal, child: Table(
-          border: TableBorder.all(color: const Color(0xFFBBBBBB)),
-          defaultColumnWidth: const IntrinsicColumnWidth(),
-          children: [
-            TableRow(decoration: const BoxDecoration(color: Color(0xFFF3F3F3)), children: [
-              for (final h in [t('nr'), d.t('$r.col.date'), d.t('$r.col.event'), d.t('$r.col.type'), d.t('$r.col.applications'), d.t('$r.col.accepted'), d.t('$r.col.attended')]) td(h, th: true),
-            ]),
-            for (final (i, e) in events.indexed) TableRow(children: [
-              td('${i + 1}'), td(short(e['day'])), td(str(e['title'])), td(opportunityTypeLabel(d, str(e['type']))),
-              td(n(e['applications'])), td(n(e['accepted'])), td(n(e['attended'])),
-            ]),
-            TableRow(decoration: const BoxDecoration(color: Color(0xFFF3F3F3)), children: [
-              td(t('total'), th: true), td('', th: true), td('', th: true), td('', th: true),
-              td(n(totals['applications']), th: true), td(n(totals['accepted']), th: true), td(n(totals['attended']), th: true),
-            ]),
-          ],
-        )),
-        h3(t('s4')),
-        kv([(t('volActive'), n(totals['volunteersActive'])), (t('volNew'), n(totals['volunteersJoined']))]),
-        h3(t('s5')),
-        kv([
-          (t('uniqueAttendees'), n(totals['uniqueAttendees'])), (t('uniqueApplicants'), n(totals['uniqueApplicants'])), (t('confirmed'), n(totals['attended'])),
-          (t('viewToApply'), pct(totals['applications'], totals['views'])), (t('applyToAttend'), pct(totals['attended'], totals['applications'])),
-          for (final e in byType.entries) (opportunityTypeLabel(d, e.key), '${n(asMap(e.value)['events'])} · ${n(asMap(e.value)['attended'])} ${d.t('$r.col.attended').toLowerCase()}'),
-          (t('faculties'), asList(report['faculties']).map((f) => '${f['faculty']} ${f['people']}').join(', ')),
-        ]),
-        h3(t('s6')),
-        Text(t('toFill'), style: serif(12, color: mid, style: FontStyle.italic)),
-        const SizedBox(height: 22),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text('${t('drafted')}\n${str(org['volunteerCoordinator'], '—')}', style: serif(12))),
-          const SizedBox(width: 20),
-          Expanded(child: Text('${t('legalRep')}\n${rep.isEmpty ? '—' : rep}\n${t('signature')}', style: serif(12))),
-        ]),
-        const SizedBox(height: 14),
-        Text('${t('footer')} ${d.t('$r.notes')}', style: serif(9, color: mid)),
-      ]),
-    );
-  }
-}

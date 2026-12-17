@@ -1,5 +1,4 @@
 import '../routes.dart';
-import '../../core/link_routes.dart';
 import 'package:go_router/go_router.dart';
 import 'legal.dart';
 import 'contact.dart';
@@ -8,7 +7,6 @@ import 'organization.dart';
 import 'marketing.dart';
 import 'directories.dart';
 import 'events.dart';
-import 'partner.dart';
 
 PublicEventsScreen publicEventsRoute(GoRouterState s, {bool volunteering = false}) {
   final query = s.uri.queryParameters;
@@ -21,14 +19,14 @@ PublicEventsScreen publicEventsRoute(GoRouterState s, {bool volunteering = false
     search: search.substring(0, search.length.clamp(0, 100)),
     page: (int.tryParse(query['pagina'] ?? '') ?? 1).clamp(1, 20),
     volunteering: volunteering,
+    // /evenimente/iasi: the city is the page (CityOpportunitiesPage), not a filter to remove.
+    cityPage: s.pathParameters['oras'] != null,
   );
 }
 
 /// Routes ported by the public track.
 void registerPublicScreens() {
   screens.addAll({
-    '/partener': (s) =>
-        PartnerScannerScreen(secret: partnerKeyFromUri(s.uri)),
     '/evenimente': publicEventsRoute,
     '/evenimente/:oras': publicEventsRoute,
     '/voluntariat/:oras': (s) => publicEventsRoute(s, volunteering: true),

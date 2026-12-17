@@ -1,13 +1,51 @@
 {
   "version": "0.2.0",
   "configurations": [
-    { "name": "CVISOR (Android emulator, local backend)", "request": "launch", "type": "dart", "program": "lib/main.dart",
-      "args": ["--dart-define=API_BASE=http://10.0.2.2:5000", "--dart-define=SITE_BASE=http://10.0.2.2:3000"] },
-    { "name": "CVISOR (phone on the same Wi-Fi: set your PC's IP)", "request": "launch", "type": "dart", "program": "lib/main.dart",
-      "args": ["--dart-define=API_BASE=http://192.168.1.10:5000", "--dart-define=SITE_BASE=http://192.168.1.10:3000"] },
-    { "name": "CVISOR (production API)", "request": "launch", "type": "dart", "program": "lib/main.dart",
-      "args": ["--dart-define-from-file=config/production.json"] },
-    { "name": "CVISOR (web, development)", "request": "launch", "type": "dart", "program": "lib/main.dart",
-      "deviceId": "chrome", "args": ["--dart-define-from-file=config/development-web.json"] }
+    {
+      "name": "CVISOR (emulator Android / simulator iOS, backend local)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "args": [
+        "--dart-define-from-file=config/development.json"
+      ]
+    },
+    {
+      "name": "CVISOR (telefon pe același Wi-Fi, backend local)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "args": [
+        "--dart-define-from-file=config/development.json",
+        "--dart-define=API_BASE=http://${input:lanIp}:5001",
+        "--dart-define=SITE_BASE=http://${input:lanIp}:3000"
+      ]
+    },
+    {
+      "name": "CVISOR (producție, api.cvisor.ro)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "args": [
+        "--dart-define-from-file=config/production.json"
+      ]
+    },
+    {
+      "name": "CVISOR (web, backend local)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "args": [
+        "--dart-define-from-file=config/development-web.json"
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "lanIp",
+      "type": "promptString",
+      "description": "IP-ul calculatorului în rețeaua Wi-Fi (ipconfig, IPv4)"
+    }
   ]
 }

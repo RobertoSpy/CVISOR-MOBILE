@@ -5,13 +5,15 @@ import '../theme/tokens.dart';
 import '../theme/type.dart';
 import '../api/api.dart';
 import 'pa_icon.dart';
+import 'motion.dart';
 
 // One widget per component class of paper-app.css. Sizes, radii, colours and states are the CSS ones;
 // the class each widget mirrors is named in its doc comment.
 
-/// Press feedback of the web app: buttons, chips and tiles shrink a little while pressed (`:active`).
+/// Press feedback (micro-ui rule 1): every pressable control sinks to [Motion.pressScale] while pressed and springs
+/// back on release. Any [scale] other than 1 means "press"; 1 turns the feedback off for wrappers that press inside.
 class PaPressable extends StatefulWidget {
-  const PaPressable({super.key, required this.child, this.onTap, this.scale = 0.97, this.enabled = true, this.semanticLabel, this.button = true});
+  const PaPressable({super.key, required this.child, this.onTap, this.scale = Motion.pressScale, this.enabled = true, this.semanticLabel, this.button = true});
   final Widget child;
   final VoidCallback? onTap;
   final double scale;
@@ -24,9 +26,48 @@ class PaPressable extends StatefulWidget {
 
 class _PaPressableState extends State<PaPressable> {
   bool _down = false;
+  int? _pointer;
+  Offset? _downPos;
+
+  void _release() {
+    _pointer = null;
+    _downPos = null;
+    if (_down && mounted) setState(() => _down = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final active = widget.enabled && widget.onTap != null;
+    final animateScale = widget.scale != 1 && !MediaQuery.disableAnimationsOf(context);
+    Widget content = animateScale
+        ? AnimatedScale(
+            scale: _down ? Motion.pressScale : 1,
+            duration: _down ? Motion.pressDown : Motion.pressUp,
+            curve: _down ? Curves.easeOut : Curves.easeOutBack,
+            child: widget.child,
+          )
+        : widget.child;
+    if (active && animateScale) {
+      // Drive press scale straight from pointer events so buttons inside ScrollViews press
+      // immediately on touch and never play a delayed double-bounce after finger lift.
+      content = Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) {
+          if (_pointer != null) return;
+          _pointer = e.pointer;
+          _downPos = e.position;
+          if (!_down) setState(() => _down = true);
+        },
+        onPointerMove: (e) {
+          if (e.pointer == _pointer && _downPos != null && (e.position - _downPos!).distance > 10) {
+            _release();
+          }
+        },
+        onPointerUp: (e) { if (e.pointer == _pointer) _release(); },
+        onPointerCancel: (e) { if (e.pointer == _pointer) _release(); },
+        child: content,
+      );
+    }
     return Semantics(
       button: widget.button,
       enabled: active,
@@ -35,11 +76,8 @@ class _PaPressableState extends State<PaPressable> {
         cursor: active ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: active ? (_) => setState(() => _down = true) : null,
-          onTapCancel: active ? () => setState(() => _down = false) : null,
-          onTapUp: active ? (_) => setState(() => _down = false) : null,
-          onTap: active ? () { HapticFeedback.selectionClick(); widget.onTap!(); } : null,
-          child: AnimatedScale(scale: _down ? widget.scale : 1, duration: const Duration(milliseconds: 150), child: widget.child),
+          onTap: active ? () { _release(); HapticFeedback.selectionClick(); widget.onTap!(); } : null,
+          child: content,
         ),
       ),
     );
@@ -65,7 +103,7 @@ class PaCard extends StatelessWidget {
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius), boxShadow: Pa.shadow),
       child: DefaultTextStyle.merge(style: TextStyle(color: textColor), child: child),
     );
-    return onTap == null ? card : PaPressable(onTap: onTap, scale: 0.99, child: card);
+    return onTap == null ? card : PaPressable(onTap: onTap, child: card);
   }
 }
 
@@ -76,8 +114,11 @@ enum PaBtnSize { sm, md, lg, ui }
 
 /// `.btn` with `.btn-blue/-soft/-white/-em/-red/-ghost`, `.sm` (38) / default (46) / `.lg` (50), `.block`.
 class PaButton extends StatelessWidget {
-  const PaButton(this.label, {super.key, this.onTap, this.kind = PaBtnKind.blue, this.size = PaBtnSize.md, this.icon, this.block = false, this.busy = false, this.trailingIcon, this.padX});
+  const PaButton(this.label, {super.key, this.onTap, this.kind = PaBtnKind.blue, this.size = PaBtnSize.md, this.icon, this.block = false, this.busy = false, this.trailingIcon, this.trailing, this.padX, this.iconSize = 18, this.iconGap = 8});
+  final double iconSize, iconGap;
   final String label;
+  /// A widget after the label, `.btn .count` (a badge) for instance; spaced by the button's 8px gap.
+  final Widget? trailing;
   /// Side padding; the CSS one (18, `.sm` 14) unless a tight cell (a three-column grid) needs less.
   final double? padX;
   final VoidCallback? onTap;
@@ -94,7 +135,8 @@ class PaButton extends StatelessWidget {
     final padX = this.padX ?? (size == PaBtnSize.sm ? 14.0 : size == PaBtnSize.ui ? 20.0 : 18.0);
     final fs = size == PaBtnSize.sm ? 13.0 : 14.0;
     final (Color? bg, Gradient? grad, Color fg, List<BoxShadow>? shadow, BoxBorder? border) = switch (kind) {
-      PaBtnKind.blue when size == PaBtnSize.ui => (null, Pa.brandGradient, Colors.white, const [BoxShadow(color: Color(0x802563EB), spreadRadius: 1), BoxShadow(color: Color(0xA62563EB), blurRadius: 24, spreadRadius: -12, offset: Offset(0, 12))], null),
+      // nx-theme `.ui-button-primary` (the .pa rule only changes its background): a 1px b600 ring, 0 10px 28px -8px b600 at 65%.
+      PaBtnKind.blue when size == PaBtnSize.ui => (null, Pa.brandGradient, Colors.white, const [BoxShadow(color: Color(0x802563EB), spreadRadius: 1), BoxShadow(color: Color(0xA62563EB), blurRadius: 28, spreadRadius: -8, offset: Offset(0, 10))], null),
       PaBtnKind.blue => (null, Pa.brandGradient, Colors.white, const [BoxShadow(color: Color(0xB32563EB), blurRadius: 24, spreadRadius: -12, offset: Offset(0, 12))], null),
       PaBtnKind.soft => (Pa.b50, null, Pa.b700, null, null),
       PaBtnKind.white => (Colors.white, null, Pa.b700, Pa.shadow, null),
@@ -117,9 +159,10 @@ class PaButton extends StatelessWidget {
           decoration: BoxDecoration(color: bg, gradient: grad, borderRadius: BorderRadius.circular(999), boxShadow: shadow, border: border),
           child: Row(mainAxisSize: block ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             if (busy) ...[SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: fg)), const SizedBox(width: 8)]
-            else if (icon != null) ...[PaIcon(icon!, size: 18, color: fg), const SizedBox(width: 8)],
-            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(fs, weight: FontWeight.w600, color: fg, height: 1))),
-            if (trailingIcon != null) ...[const SizedBox(width: 8), PaIcon(trailingIcon!, size: 18, color: fg)],
+            else if (icon != null) ...[MorphIcon(child: PaIcon(icon!, key: ValueKey(icon), size: iconSize, color: fg)), SizedBox(width: iconGap)],
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(fs, weight: FontWeight.w600, color: fg, height: size == PaBtnSize.ui ? 20 / 14 : 1))), // `.ui-button` is text-sm: a 20px line
+            if (trailingIcon != null) ...[SizedBox(width: iconGap), PaIcon(trailingIcon!, size: iconSize, color: fg)],
+            if (trailing != null) ...[SizedBox(width: iconGap), trailing!],
           ]),
         ),
       ),
@@ -129,7 +172,8 @@ class PaButton extends StatelessWidget {
 
 /// `.btn-link`: text-only action (13, 600, b700).
 class PaLinkButton extends StatelessWidget {
-  const PaLinkButton(this.label, {super.key, this.onTap, this.color = Pa.b700, this.size = 13, this.link = false});
+  const PaLinkButton(this.label, {super.key, this.onTap, this.color = Pa.b700, this.size = 13, this.link = false, this.textAlign});
+  final TextAlign? textAlign;
   final String label;
   /// An `<a class="btn-link">` (a Link), not a `<button>`: a block 36px tall whose text sits at its top.
   final bool link;
@@ -143,15 +187,18 @@ class PaLinkButton extends StatelessWidget {
         // A <button> centres its label in the 36px min-height; a link (a block) leaves it at the top.
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 36),
-          child: Align(alignment: link ? Alignment.topCenter : Alignment.center, widthFactor: 1, heightFactor: 1, child: Text(label, style: PaType.text(size, weight: FontWeight.w600, color: color, height: PaType.normalGeist))),
+          child: Align(alignment: link ? Alignment.topCenter : Alignment.center, widthFactor: 1, heightFactor: 1, child: Text(label, textAlign: textAlign, style: PaType.text(size, weight: FontWeight.w600, color: color, height: PaType.normalGeist))),
         ),
       );
 }
 
 /// `.iconbtn` (44, radius 14, white + shadow), `.flat` (b50, no shadow), `.sm` (38, radius 12); `dot` = unread.
 class PaIconButton extends StatelessWidget {
-  const PaIconButton(this.icon, {super.key, this.onTap, this.flat = false, this.small = false, this.dot = false, this.label, this.color = Pa.ink, this.background});
+  const PaIconButton(this.icon, {super.key, this.onTap, this.flat = false, this.small = false, this.dot = false, this.label, this.color = Pa.ink, this.background, this.iconSize = 22, this.fill = false});
   final String icon;
+  /// `<PaIcon size>` inside the button (22 unless the markup sets one) and its `fill: currentColor`.
+  final double iconSize;
+  final bool fill;
   final VoidCallback? onTap;
   final bool flat, small, dot;
   final String? label;
@@ -164,10 +211,11 @@ class PaIconButton extends StatelessWidget {
       onTap: onTap,
       semanticLabel: label,
       child: Container(
-        width: s, height: s,
+        height: s,
+        constraints: BoxConstraints(minWidth: s),
         decoration: BoxDecoration(color: background ?? (flat ? Pa.b50 : Colors.white), borderRadius: BorderRadius.circular(small ? 12 : 14), boxShadow: flat || background != null ? null : Pa.shadow),
         child: Stack(children: [
-          Center(child: PaIcon(icon, size: 22, color: color)),
+          RevealLabel(label: label, size: s, onTap: onTap, color: color, icon: MorphIcon(child: PaIcon(icon, key: ValueKey('$icon-$fill'), size: iconSize, color: color, fill: fill))),
           if (dot) const Positioned(top: 9, right: 10, child: PaDot()),
         ]),
       ),
@@ -203,7 +251,7 @@ class PaStatus extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-      child: Text(label, maxLines: 1, style: PaType.text(12, weight: FontWeight.w700, color: fg)),
+      child: Text(label, style: PaType.text(12, weight: FontWeight.w700, color: fg)),
     );
   }
 }
@@ -236,7 +284,7 @@ class PaTag extends StatelessWidget {
   }
 }
 
-/// `.seg` segmented control: b50 track (radius 16, padding 4, gap 4), items 42 tall, active white + b800.
+/// `.seg` segmented control: b50 track (radius 16, padding 4, gap 4), sliding white pill thumb.
 class PaSegmented extends StatelessWidget {
   const PaSegmented({super.key, required this.items, required this.index, required this.onChanged, this.mini = false});
   final List<String> items;
@@ -244,36 +292,67 @@ class PaSegmented extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final bool mini;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
-        child: Row(children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(child: Semantics(
-              selected: i == index,
-              child: PaPressable(
-                onTap: () => onChanged(i),
-                semanticLabel: items[i],
-                scale: 1,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  constraints: BoxConstraints(minHeight: mini ? 32 : 42),
-                  padding: const EdgeInsets.symmetric(horizontal: 6), // .seg button: padding 0 6px (two lines of 13.5 stay within the 42)
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: i == index ? Colors.white : Colors.transparent,
-                    borderRadius: BorderRadius.circular(mini ? 10 : 12),
-                    boxShadow: i == index ? const [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))] : null,
+  Widget build(BuildContext context) {
+    final count = items.length;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          const gap = 4.0;
+          final slotW = count > 0 ? (c.maxWidth - gap * (count - 1)) / count : 0.0;
+          final active = count > 0 ? index.clamp(0, count - 1) : 0;
+          return Stack(
+            children: [
+              if (count > 0 && slotW > 0)
+                AnimatedPositioned(
+                  duration: Motion.of(context, Motion.base),
+                  curve: Motion.curve,
+                  left: active * (slotW + gap),
+                  top: 0,
+                  bottom: 0,
+                  width: slotW,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(mini ? 10 : 12),
+                      boxShadow: const [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))],
+                    ),
                   ),
-                  child: Text(items[i], textAlign: TextAlign.center,
-                      style: PaType.text(mini ? 12 : 13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist)),
                 ),
-              ),
-            )),
-          ],
-        ]),
-      );
+              Row(children: [
+                for (var i = 0; i < count; i++) ...[
+                  if (i > 0) const SizedBox(width: gap),
+                  Expanded(child: Semantics(
+                    selected: i == index,
+                    child: PaPressable(
+                      onTap: () { if (i != index) onChanged(i); },
+                      semanticLabel: items[i],
+                      child: Container(
+                        constraints: BoxConstraints(minHeight: mini ? 32 : 42),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        alignment: Alignment.center,
+                        child: mini
+                            ? FittedBox(fit: BoxFit.scaleDown, child: AnimatedDefaultTextStyle(
+                                duration: Duration(milliseconds: reduced ? 0 : 180),
+                                style: PaType.text(12, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
+                                child: Text(items[i], maxLines: 1, softWrap: false, textAlign: TextAlign.center)))
+                            : AnimatedDefaultTextStyle(
+                                duration: Duration(milliseconds: reduced ? 0 : 180),
+                                style: PaType.text(13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
+                                child: Text(items[i], textAlign: TextAlign.center)),
+                      ),
+                    ),
+                  )),
+                ],
+              ]),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// `.chip`: 40 tall white pill with a b100 border, 14/600 b800; pressed = brand gradient, white text.
@@ -283,6 +362,10 @@ class PaChip extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
   final String? icon;
+  static const _whiteChipGrad = LinearGradient(
+    begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(100),
+    colors: [Colors.white, Colors.white, Colors.white], stops: [0, 0.55, 1],
+  );
   @override
   Widget build(BuildContext context) => Semantics(
         selected: selected,
@@ -290,12 +373,13 @@ class PaChip extends StatelessWidget {
           onTap: onTap,
           scale: 0.96,
           semanticLabel: label,
-          child: Container(
+          child: AnimatedContainer(
+            duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 180),
+            curve: Curves.easeOut,
             height: 40,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              color: selected ? null : Colors.white,
-              gradient: selected ? Pa.chipGradient : null,
+              gradient: selected ? Pa.chipGradient : _whiteChipGrad,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: selected ? Colors.transparent : Pa.b100),
             ),
@@ -329,7 +413,7 @@ class PaTile extends StatelessWidget {
             boxShadow: Pa.shadow,
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value, style: PaType.disp(24, height: 1, color: valueColor ?? Pa.ink, tracking: 0)),
+            AnimatedNumberText(value, style: PaType.disp(24, height: 1, color: valueColor ?? Pa.ink, tracking: 0)),
             const SizedBox(height: 2),
             Text(label, style: PaType.text(11.5, weight: FontWeight.w600, color: Pa.muted, height: 1.2)),
           ]),
@@ -351,7 +435,7 @@ class PaKpis extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
             decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(14)),
             child: Column(crossAxisAlignment: start ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
-              Text(items[i].$1, style: PaType.num(PaType.disp(22, height: 1, color: Pa.b700, tracking: 0))),
+              AnimatedNumberText(items[i].$1, style: PaType.disp(22, height: 1, color: Pa.b700, tracking: 0)),
               const SizedBox(height: 3),
               Text(items[i].$2, textAlign: start ? TextAlign.start : TextAlign.center, style: PaType.text(11.5, color: Pa.muted)),
             ]),
@@ -437,7 +521,7 @@ class PaRow extends StatelessWidget {
         else if (chevron && onTap != null) ...[const SizedBox(width: 12), const PaIcon('chevron', size: 20, color: Pa.b300)],
       ])),
     );
-    return onTap == null ? row : Material(color: Colors.transparent, child: InkWell(onTap: onTap, hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent, child: row));
+    return onTap == null ? row : PressScale(child: Material(color: Colors.transparent, child: InkWell(onTap: onTap, hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent, child: row)));
   }
 }
 
@@ -471,7 +555,7 @@ class PaCount extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         constraints: const BoxConstraints(minWidth: 28), height: 28, padding: const EdgeInsets.symmetric(horizontal: 8), alignment: Alignment.center,
         decoration: BoxDecoration(color: Pa.b600, borderRadius: BorderRadius.circular(999)),
-        child: Text('$n', style: PaType.text(13, weight: FontWeight.w700, color: Colors.white)),
+        child: AnimatedNumber(n, style: PaType.text(13, weight: FontWeight.w700, color: Colors.white)),
       );
 }
 
@@ -530,8 +614,10 @@ class PaNote extends StatelessWidget {
 
 /// `.search`: 48 tall white field (radius 16, shadow) with the search icon.
 class PaSearchField extends StatelessWidget {
-  const PaSearchField({super.key, required this.hint, this.controller, this.onChanged});
+  const PaSearchField({super.key, required this.hint, this.controller, this.onChanged, this.trailing});
   final String hint;
+  /// A control at the end of the field, after the 8px gap (`.search .iconbtn`, a clear button).
+  final Widget? trailing;
   final TextEditingController? controller;
   final ValueChanged<String>? onChanged;
   @override
@@ -547,18 +633,21 @@ class PaSearchField extends StatelessWidget {
             style: PaType.text(15, weight: FontWeight.w500, height: PaType.normalGeist),
             decoration: InputDecoration(isCollapsed: true, border: InputBorder.none, hintText: hint, hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft, height: PaType.normalGeist)),
           )),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ]),
       );
 }
 
 /// `.field` + `.ctl`: a 14/600 label over a 48 tall input (radius 14, b100 border, #fbfdff; focus b600 + 3px b100 ring).
 class PaTextField extends StatelessWidget {
-  const PaTextField({super.key, this.label, this.hint, this.controller, this.obscure = false, this.keyboard, this.maxLines = 1, this.onChanged, this.autofill, this.error, this.suffix, this.textInputAction, this.onSubmitted, this.enabled = true});
+  const PaTextField({super.key, this.label, this.hint, this.controller, this.obscure = false, this.keyboard, this.maxLines = 1, this.onChanged, this.autofill, this.error, this.suffix, this.textInputAction, this.onSubmitted, this.enabled = true, this.maxLength});
   final String? label, hint, error;
   final TextEditingController? controller;
   final bool obscure;
   final TextInputType? keyboard;
   final int maxLines;
+  /// The most characters typed (the site's maxLength); no counter is drawn.
+  final int? maxLength;
   final ValueChanged<String>? onChanged;
   final Iterable<String>? autofill;
   final Widget? suffix;
@@ -573,11 +662,14 @@ class PaTextField extends StatelessWidget {
       TextField(
         controller: controller, obscureText: obscure, keyboardType: keyboard, maxLines: obscure ? 1 : maxLines,
         onChanged: onChanged, autofillHints: autofill, textInputAction: textInputAction, onSubmitted: onSubmitted, enabled: enabled,
+        maxLength: maxLength,
         style: PaType.text(15, weight: FontWeight.w500, height: maxLines > 1 ? 1.5 : PaType.normalGeist),
         decoration: InputDecoration(
           hintText: hint, hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft, height: maxLines > 1 ? 1.5 : PaType.normalGeist),
-          filled: true, fillColor: const Color(0xFFFBFDFF), isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          filled: true, fillColor: const Color(0xFFFBFDFF), isDense: true, counterText: maxLength == null ? null : '',
+          // `.pa .ctl`: min-height 48, padding 12px 14px; `textarea.ctl`: min-height 100.
+          constraints: BoxConstraints(minHeight: maxLines > 1 ? 100 : 48),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: b(Pa.b100), enabledBorder: b(Pa.b100), focusedBorder: b(Pa.b600, 1.5), disabledBorder: b(Pa.b100),
           errorText: error, errorStyle: PaType.text(12.5, color: Pa.danger), errorBorder: b(Pa.danger), focusedErrorBorder: b(Pa.danger, 1.5),
           suffixIcon: suffix,
@@ -597,7 +689,7 @@ class PaSwitch extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         toggled: value, label: label,
         child: PaPressable(
-          onTap: onChanged == null ? null : () => onChanged!(!value), scale: 1,
+          onTap: onChanged == null ? null : () => onChanged!(!value),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200), width: 52, height: 32, padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(color: value ? Pa.b600 : Pa.b200, borderRadius: BorderRadius.circular(999)),
@@ -612,7 +704,7 @@ class PaSwitch extends StatelessWidget {
       );
 }
 
-/// `.skel`: a shimmering placeholder (b50 → white → b50, 1.4s).
+/// `.skel`: crisp diagonal shimmering placeholder (#E3ECFA -> #F8FBFF -> #E3ECFA, 1.3s).
 class PaSkeleton extends StatefulWidget {
   const PaSkeleton({super.key, this.height = 120, this.radius = 22, this.width});
   final double height, radius;
@@ -622,20 +714,47 @@ class PaSkeleton extends StatefulWidget {
 }
 
 class _PaSkeletonState extends State<PaSkeleton> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final run = !MediaQuery.disableAnimationsOf(context) && TickerMode.valuesOf(context).enabled;
+    if (run && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!run && _c.isAnimating) {
+      _c.stop();
+    }
+  }
   @override
   void dispose() { _c.dispose(); super.dispose(); }
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) => Container(
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (reduced) {
+      return Container(
+        height: widget.height, width: widget.width,
+        decoration: BoxDecoration(color: const Color(0xFFE3ECFA), borderRadius: BorderRadius.circular(widget.radius)),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) {
+        final shift = -2.2 + _c.value * 4.4;
+        return Container(
           height: widget.height, width: widget.width,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.radius),
-            gradient: LinearGradient(begin: Alignment(-3 + _c.value * 4, 0), end: Alignment(-1 + _c.value * 4, 0), colors: const [Pa.b100, Pa.b50, Pa.b100]),
+            gradient: LinearGradient(
+              begin: Alignment(shift - 1.1, -0.35),
+              end: Alignment(shift + 1.1, 0.35),
+              colors: const [Color(0xFFE3ECFA), Color(0xFFF8FBFF), Color(0xFFE3ECFA)],
+              stops: const [0.15, 0.5, 0.85],
+            ),
           ),
-        ),
-      );
+        );
+      },
+    );
+  }
 }
 
 /// `.steps`: progress dots of a multi-step flow.
@@ -646,8 +765,8 @@ class PaSteps extends StatelessWidget {
   Widget build(BuildContext context) => Row(children: [
         for (var i = 0; i < count; i++) ...[
           if (i > 0) const SizedBox(width: 6),
-          Expanded(child: AnimatedContainer(duration: const Duration(milliseconds: 300), height: 5,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), color: i <= current ? null : Pa.b100, gradient: i <= current ? const LinearGradient(colors: [Pa.b600, Pa.e500]) : null))),
+          Expanded(child: AnimatedContainer(duration: const Duration(milliseconds: 260), curve: Curves.easeOut, height: 5,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), gradient: i <= current ? const LinearGradient(colors: [Pa.b600, Pa.e500]) : const LinearGradient(colors: [Pa.b100, Pa.b100])))),
         ],
       ]);
 }

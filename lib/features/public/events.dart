@@ -19,8 +19,10 @@ import '../student/event_detail.dart'
     show contentRows, endOfDay, isTicketed, resolvedAudience;
 import '../student/student_common.dart' show LoadError;
 import '../common/opportunity_banner.dart' show CategoryBanner;
+import '../common/image_lightbox.dart';
 import 'resource.dart';
 import 'site_page.dart';
+import '../../core/ui/motion.dart';
 
 const publicEventCategories = {
   'soon': null,
@@ -143,7 +145,9 @@ class PublicEventsScreen extends ConsumerStatefulWidget {
     this.search = '',
     this.page = 1,
     this.volunteering = false,
+    this.cityPage = false,
   });
+  final bool cityPage;
   final String? city;
   final String category, when, search;
   final int page;
@@ -214,6 +218,8 @@ class _EventsState extends ConsumerState<PublicEventsScreen> {
               .where((c) => widget.when.isEmpty || c != 'soon')
               .toList();
     final sections = <Widget>[];
+    // The overview with nothing open anywhere says so once, in place of its empty sections (the site's EventsByCategory).
+    var read = 0, open = 0;
     for (final selected in categories) {
       final type = publicEventCategories[selected];
       final k = key('/api/opportunities', {
@@ -243,6 +249,8 @@ class _EventsState extends ConsumerState<PublicEventsScreen> {
         sections.add(const PaSkeleton(height: 250));
       } else {
         final events = publicEvents(result.value);
+        read++;
+        open += events.length;
         if (events.isEmpty && categories.length > 1 && selected != 'soon') {
           continue;
         }
@@ -283,6 +291,19 @@ class _EventsState extends ConsumerState<PublicEventsScreen> {
         );
       }
     }
+    if (categories.length > 1 && read == categories.length && open == 0) {
+      sections
+        ..clear()
+        ..add(Container(
+          margin: const EdgeInsets.only(top: 24),
+          padding: const EdgeInsets.all(28),
+          decoration: _eventsPaper,
+          child: Text(widget.when.isNotEmpty || widget.search.isNotEmpty ? e('empty')
+              : widget.cityPage && cityName.isNotEmpty ? '${d.t('cityPages.emptyEvents', {'city': cityName})} ${d.t('cityPages.emptyHint')}'
+              : d.t('cityPages.indexEmpty'), textAlign: TextAlign.center,
+              style: PaType.text(16, color: _muted, height: 1.5)),
+        ));
+    }
     final c = 'cityPages';
     final cityPage = cityName.isNotEmpty && (widget.volunteering || widget.category.isEmpty);
     final title = cityPage
@@ -318,7 +339,8 @@ class _EventsState extends ConsumerState<PublicEventsScreen> {
         _EventsCrumbs([(d.t('$c.home'), '/'), (d.t('$c.allEvents'), '/evenimente'), (cityName, null)]),
         Text(d.t('$c.volunteeringEyebrow', {'city': cityName}).toUpperCase(),
             style: PaType.text(12, weight: FontWeight.w900, color: const Color(0xFF047857), height: 16 / 12, tracking: 2.4)),
-        // mt-3 on the h1 computes to 0 here (ui-page-title resets it)
+        // React h1 `mt-3` (ui-page-title does not reset it; measured 12 px at 320).
+        const SizedBox(height: 12),
         Text(title, style: PaType.disp(33.6, height: 1.08, color: const Color(0xFF0F172A))),
         const SizedBox(height: 16),
         Text(intro, style: PaType.text(16, color: const Color(0xFF475569), height: 1.625)),
@@ -357,7 +379,8 @@ class _EventsState extends ConsumerState<PublicEventsScreen> {
           textAlign: TextAlign.center,
           style: PaType.text(17, color: _muted, height: 1.6),
         ))),
-        const SizedBox(height: 36),
+        // Flutter rounds the lead's line boxes differently from Chromium on phones.
+        const SizedBox(height: 38),
         _EventsFilterBar(
           controller: _search,
           placeholder: e('searchPlaceholder'),
@@ -370,11 +393,11 @@ class _EventsState extends ConsumerState<PublicEventsScreen> {
           onFilters: () => _showEventsFilters(context, e: e, cities: cities, city: widget.city, category: widget.volunteering ? '' : widget.category,
               when: widget.when, apply: (city, category, when) => _filter(city: city ?? '', category: category, when: when)),
         ),
-        if (cityName.isNotEmpty || (!widget.volunteering && widget.category.isNotEmpty) || widget.when.isNotEmpty || widget.search.isNotEmpty)
+        if ((cityName.isNotEmpty && !widget.cityPage) || (!widget.volunteering && widget.category.isNotEmpty) || widget.when.isNotEmpty || widget.search.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Wrap(spacing: 8, runSpacing: 8, children: [
-              if (cityName.isNotEmpty) _FilterChip(cityName, () => _filter(city: '')),
+              if (cityName.isNotEmpty && !widget.cityPage) _FilterChip(cityName, () => _filter(city: '')),
               if (!widget.volunteering && widget.category.isNotEmpty) _FilterChip(e('categories.${widget.category}'), () => _filter(category: '')),
               if (widget.when.isNotEmpty) _FilterChip(e('when.${widget.when}'), () => _filter(when: '')),
               if (widget.search.isNotEmpty) _FilterChip('„${widget.search}”', () { _search.clear(); _filter(); }),
@@ -398,9 +421,16 @@ class PublicOpportunityScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(dictProvider);
     final user = ref.watch(sessionProvider).user;
+    final path = '/api/opportunities/${Uri.encodeComponent(id)}';
     return PublicResource(
-      path: '/api/opportunities/${Uri.encodeComponent(id)}',
+      path: path,
       inAdminShell: inAdminShell,
+      // admin/opportunities/[id]/page.tsx:34-37: a 404 there is LoadError "Evenimentul nu mai există." with Reîncearcă.
+      onMissing: inAdminShell
+          ? () => PublicPage(maxWidth: 1024, top: 40, side: 32, tail: 104, glows: false, showSiteHeader: false, showSiteFooter: false, children: [
+                LoadError(message: 'Evenimentul nu mai există.', onRetry: () => revalidate(ref, key(path))),
+              ])
+          : null,
       builder: (data) {
         final opp = data['opportunity'] is Map
             ? asMap(data['opportunity'])
@@ -471,7 +501,7 @@ class PublicOpportunityScreen extends ConsumerWidget {
                 Text(d.t('opportunityPage.from'), style: PaType.text(14, weight: FontWeight.w500, color: gray500, height: 20 / 14)),
                 const SizedBox(width: 8),
                 Flexible(child: orgRef.isNotEmpty
-                    ? PaPressable(onTap: () => context.push('/organizatii/${Uri.encodeComponent(orgRef)}'), scale: 1,
+                    ? PaPressable(onTap: () => context.push('/organizatii/${Uri.encodeComponent(orgRef)}'),
                         child: Text(organizer, style: PaType.text(14, weight: FontWeight.w700, color: inAdminShell ? Pa.b700 : Pa.b600, height: 20 / 14)))
                     : Text(organizer, style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF1F2937), height: 20 / 14))),
               ]),
@@ -484,7 +514,6 @@ class PublicOpportunityScreen extends ConsumerWidget {
                 child: Wrap(spacing: 16, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   if (location.isNotEmpty) PaPressable(
                     onTap: () => openExternal('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(location)}'),
-                    scale: 1,
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const PaIcon('pin', size: 14, color: Pa.b500),
                       const SizedBox(width: 8),
@@ -508,8 +537,11 @@ class PublicOpportunityScreen extends ConsumerWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: banner.isNotEmpty
-                    ? Image.network(mediaUrl(banner), width: double.infinity, fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => SizedBox(height: 260, child: CategoryBanner(type: str(opp['type']), large: true)))
+                    ? Stack(children: [
+                        Image.network(mediaUrl(banner), width: double.infinity, fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => SizedBox(height: 260, child: CategoryBanner(type: str(opp['type']), large: true))),
+                        BannerZoom(src: str(opp['banner_original']).isNotEmpty ? str(opp['banner_original']) : banner, title: str(opp['title'])),
+                      ])
                     : LayoutBuilder(builder: (context, c) => SizedBox(
                         height: (c.maxWidth * 9 / 16).clamp(260.0, 500.0),
                         child: CategoryBanner(type: str(opp['type']), large: true))),
@@ -615,18 +647,31 @@ class PublicOpportunityScreen extends ConsumerWidget {
                           : (d.isEn ? 'Official source' : 'Sursa oficială'),
                       onTap: () => openExternal(str(opp['cta_url'])),
                     )
-                  else if (!expired &&
-                      !announcement &&
-                      (user == null || user.role == Role.student))
+                  else if (!expired && !announcement && user == null) ...[
+                    // PublicActionCard.tsx:274-290: a visitor gets "create account" (register) and "have an account" (login).
                     PaButton(
-                      d.t(
-                        'eventAccess.${user == null ? 'registerJoin' : 'join'}',
-                      ),
+                      students
+                          ? d.t('opportunityPage.registerApply')
+                          : d.t('eventAccess.registerJoin'),
                       onTap: () => context.push(
-                        user == null
-                            ? '/login?redirect=${Uri.encodeComponent('/app/opportunities/${opp['id'] ?? id}')}'
-                            : '/app/opportunities/${opp['id'] ?? id}',
+                        '/register?redirect=${Uri.encodeComponent('/app/opportunities/${opp['id'] ?? id}')}',
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    PaButton(
+                      d.t('opportunityPage.haveAccount'),
+                      kind: PaBtnKind.soft,
+                      onTap: () => context.push(
+                        '/login?redirect=${Uri.encodeComponent('/app/opportunities/${opp['id'] ?? id}')}',
+                      ),
+                    ),
+                  ] else if (!expired &&
+                      !announcement &&
+                      user?.role == Role.student)
+                    PaButton(
+                      d.t('eventAccess.join'),
+                      onTap: () =>
+                          context.push('/app/opportunities/${opp['id'] ?? id}'),
                     ),
                   const SizedBox(height: 12),
                   PaButton(
@@ -681,7 +726,7 @@ class _EventsCrumbs extends StatelessWidget {
           if (href == null)
             Flexible(child: Text(label.toUpperCase(), style: _style, overflow: TextOverflow.ellipsis, maxLines: 1))
           else
-            PaPressable(onTap: () => context.go(href), scale: 1, child: Text(label.toUpperCase(), style: _style, maxLines: 1)),
+            PaPressable(onTap: () => context.go(href), child: Text(label.toUpperCase(), style: _style, maxLines: 1)),
         ],
       ]));
 }
@@ -757,7 +802,7 @@ class _FPill extends StatelessWidget {
             border: Border.all(color: on ? Pa.b600 : Pa.b100),
             boxShadow: on ? const [BoxShadow(color: Color(0xB32563EB), blurRadius: 22, spreadRadius: -10, offset: Offset(0, 10))] : null,
           ),
-          child: Center(widthFactor: 1, child: Text(label, style: PaType.text(15, weight: FontWeight.w600, color: on ? Colors.white : const Color(0xFF2A3754), height: 1.5))),
+          child: Center(widthFactor: 1, child: Text(label, style: PaType.text(15, weight: FontWeight.w600, color: on ? Colors.white : const Color(0xFF2A3754), height: PaType.normalGeist))),
         ),
       );
 }
@@ -788,7 +833,7 @@ Future<void> _showEventsFilters(BuildContext context, {required String Function(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(e('filters'), style: PaType.disp(24))),
-            IconButton(tooltip: e('close'), onPressed: () => Navigator.pop(context), icon: const Text('×', style: TextStyle(fontSize: 26))),
+            PressScale(child: IconButton(tooltip: e('close'), onPressed: () => Navigator.pop(context), icon: const Text('×', style: TextStyle(fontSize: 26)))),
           ]),
           const SizedBox(height: 12),
           Flexible(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -68,10 +68,10 @@ class _OrgExploreEventScreenState extends ConsumerState<OrgExploreEventScreen> {
 
     return PaPage(
       gap: 18,
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 40 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, (ShellScope.tabbarOf(context) ? 120 : 40) + MediaQuery.paddingOf(context).bottom),
       onRefresh: _load,
       children: [
-        OaHeroCover(opp: o, seed: o['id'] ?? widget.id, backHref: back, backLabel: d.t('$x.back'), extra: [
+        OaHeroCover(opp: o, seed: o['id'] ?? widget.id, backHref: back, backLabel: d.t('$x.back'), zoomBottom: over ? 56 : 16, extra: [
           Positioned(left: 16, bottom: 16, child: OaCoverTag('$kind${truthy(o['is_program']) ? ' · Program' : ''}')),
           if (over) Positioned(right: 16, bottom: 16, child: OaFlag(o['status'] == 'archived' ? d.t('$ev.statusArchived') : d.t('$ev.statusOver'), color: Pa.soft)),
         ]),

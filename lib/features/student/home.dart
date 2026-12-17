@@ -15,6 +15,10 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../shells.dart';
 import 'student_common.dart';
+import '../common/badges.dart' show badgeName;
+import '../common/level_upgrade.dart';
+import '../organization/org_a_modals.dart' show showBadgeUnlock, showSeasonReward;
+import '../../core/ui/motion.dart';
 
 // app/(student)/app/page.tsx with features/student/home/StudentHomeSections.tsx and useStudentHome.
 
@@ -42,7 +46,24 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _dailyVisit());
+    WidgetsBinding.instance.addPostFrameCallback((_) { _dailyVisit(); _seasonReward(); });
+  }
+
+  /// GET /api/students/season-reward: the past season's podium place, shown once per season and rank
+  /// (the web's SeasonRewardModal and its `cvisor:seen_season_reward_<user>_<season>_<rank>` mark).
+  Future<void> _seasonReward() async {
+    final user = ref.read(sessionProvider).user;
+    if (user == null) return;
+    try {
+      final res = asMap(await api.get('/api/students/season-reward'));
+      final reward = asMap(res['reward']);
+      if (!truthy(res['hasReward']) || reward.isEmpty) return;
+      final seen = 'cvisor:seen_season_reward_${user.id}_${reward['seasonNumber']}_${reward['rank']}';
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(seen) != null || !mounted) return;
+      await showSeasonReward(context, reward);
+      await prefs.setString(seen, 'true');
+    } catch (_) {}
   }
 
   /// POST /api/users/daily-visit once a day (dailyVisit.ts), then the credits re-read.
@@ -57,13 +78,33 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
       final r = asMap(await api.post('/api/users/daily-visit'));
       if (truthy(r['ok'])) {
         await prefs.setString(mark, today);
+        // Levels are chosen on the level card, not awarded here.
         for (final k in [_k.points, _k.badges, _k.presence]) { revalidate(ref, k); }
-        if (r['newLevel'] != null && mounted) {
-          final lvl = toInt(r['newLevel']);
-          toast('${levelEmoji[(lvl - 1).clamp(0, 4)]} Felicitări! Ai ajuns la Level $lvl!', success: true, duration: const Duration(seconds: 4));
-        }
       }
     } catch (_) {}
+  }
+
+  bool _upgrading = false;
+
+  /// Levels are a choice: the card offers the next one when the balance covers it.
+  Future<void> _upgrade(LevelProgress progress) async {
+    final next = progress.next;
+    if (next == null || _upgrading) return;
+    if (mounted) setState(() => _upgrading = true);
+    try {
+      final points = await upgradeLevel(context, ref, audience: LevelAudience.student, nextLevel: next, cost: progress.cost);
+      if (points == null) return;
+      revalidate(ref, _k.points);
+      revalidate(ref, _k.badges);
+      final actual = asMap(await ref.read(swr(_k.badges).future).catchError((_) => null));
+      final code = 'lvl$next';
+      if (!mounted || !((actual['badges'] as List?) ?? const []).map((e) => '$e').contains(code)) return;
+      final d = ref.read(dictProvider);
+      final name = badgeName(code, locale: d.locale);
+      await showBadgeUnlock(context, code: code, emoji: levelEmoji[next - 1], name: name, message: d.t('dashboard.congratsBadge', {'badge': name}));
+    } finally {
+      if (mounted) setState(() => _upgrading = false);
+    }
   }
 
   Future<void> _refresh() async {
@@ -107,6 +148,8 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
     final allMemberships = asList(asMap(membershipsV.value)['memberships']);
     final active = membershipsV.hasValue ? allMemberships.where((m) => m['status'] == 'active').toList() : null;
     final pendingTeams = allMemberships.where((m) => m['status'] == 'pending' || m['status'] == 'interview').toList();
+    // An organization's invitation to its team is answered from the applications page; home shows it first.
+    final teamInvites = allMemberships.where((m) => m['status'] == 'invited').toList();
     final apps = locked ? <Map<String, dynamic>>[] : appsV?.hasValue == true ? asList(appsV!.value).where((a) => a['status'] != 'withdrawn' && a['status'] != 'rejected').toList() : null;
     final buckets = asList(weeklyV.value);
     final progress = levelProgress(points, badges);
@@ -135,7 +178,8 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
             ]),
           ),
         _Greeting(name: userName, membership: active?.firstOrNull, nextMeeting: upcoming.firstOrNull),
-        _LevelCard(streak: streak, progress: progress, credits: points < 0 ? 0 : points, wallet: rewards),
+        _LevelCard(streak: streak, progress: progress, credits: points < 0 ? 0 : points, wallet: rewards,
+            levelUpReady: canUpgradeLevel(nextLevel: progress.next, cost: progress.cost, credits: points < 0 ? 0 : points), levelUpBusy: _upgrading, onLevelUp: () => _upgrade(progress)),
         if (profile.loaded && profile.completion < 100)
           _CompletionCard(pct: profile.completion, missing: studentMissing(profile.data)),
         if (verified && verificationAll.isNotEmpty && verificationAll['verified'] != true)
@@ -148,7 +192,7 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
           ])),
         _ForYou(today: todayV.hasValue ? asList(todayV.value) : (todayV.hasError ? const [] : null), rewards: rewards, seed: dailySeed(day, user?.id), userLevel: progress.level),
         _Activity(
-          apps: apps, invitations: invitations, memberships: active, pendingTeams: pendingTeams,
+          apps: apps, invitations: invitations, teamInvites: teamInvites, memberships: active, pendingTeams: pendingTeams,
           monthAttended: monthMeetings.where((m) => m['attended'] == true).length, monthTotal: monthMeetings.length,
           nextMeeting: upcoming.firstOrNull, appsLocked: locked,
           appsFailed: !locked && appsV?.hasError == true && appsV?.hasValue != true, onRetryApps: () => revalidate(ref, _k.apps),
@@ -248,8 +292,11 @@ class _Greeting extends ConsumerWidget {
 }
 
 class _LevelCard extends ConsumerWidget {
-  const _LevelCard({required this.streak, required this.progress, required this.credits, required this.wallet});
+  const _LevelCard({required this.streak, required this.progress, required this.credits, required this.wallet, this.levelUpReady = false, this.levelUpBusy = false, this.onLevelUp});
   final int streak, credits;
+  /// The next level is affordable: the account chooses whether to spend its cost.
+  final bool levelUpReady, levelUpBusy;
+  final VoidCallback? onLevelUp;
   final LevelProgress progress;
   final List<Map<String, dynamic>>? wallet;
   @override
@@ -273,16 +320,22 @@ class _LevelCard extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             IntrinsicHeight(child: Row(children: [
-              stat(Row(children: [const PaIcon('fire', size: 17, color: Pa.a500), const SizedBox(width: 4), Text('$streak', style: PaType.num(PaType.disp(26, height: 1, tracking: -.02)))]), d.s('home.daysInRow')),
+              stat(Row(children: [const PaIcon('fire', size: 17, color: Pa.a500), const SizedBox(width: 4), AnimatedNumberText('$streak', style: PaType.disp(26, height: 1, tracking: -.02))]), d.s('home.daysInRow')),
               vsep,
-              stat(Text(d.s('common.level', {'n': progress.level}), style: PaType.disp(26, height: 1, color: Pa.b700, tracking: -.02)), d.s('common.levelOf', {'max': levelPoints.length})),
+              stat(AnimatedNumberText(d.s('common.level', {'n': progress.level}), style: PaType.disp(26, height: 1, color: Pa.b700, tracking: -.02)), d.s('common.levelOf', {'max': levelPoints.length})),
               vsep,
-              stat(Text('$credits', style: PaType.num(PaType.disp(26, height: 1, color: Pa.e700, tracking: -.02))), d.s('common.credits')),
+              stat(AnimatedNumberText('$credits', style: PaType.disp(26, height: 1, color: Pa.e700, tracking: -.02)), d.s('common.credits')),
             ])),
             const SizedBox(height: 14),
             if (progress.next != null) PaFill(progress.pct / 100),
             const SizedBox(height: 8),
-            progress.next != null
+            progress.next != null && levelUpReady
+                // `.rowx` with flex-wrap: the sentence takes the line, the button follows it (gap 10).
+                ? Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Text(d.t('gamification.levelUp.ready', {'n': progress.next}), style: PaType.sub),
+                    PaButton(d.t('gamification.levelUp.cta', {'n': progress.next}), kind: PaBtnKind.em, size: PaBtnSize.sm, onTap: levelUpBusy ? null : onLevelUp),
+                  ])
+                : progress.next != null
                 ? Text.rich(TextSpan(style: PaType.sub, children: [
                     TextSpan(text: toNext.first),
                     TextSpan(text: '${progress.remaining}', style: const TextStyle(color: Pa.b700, fontWeight: FontWeight.w700)),
@@ -294,7 +347,7 @@ class _LevelCard extends ConsumerWidget {
         ),
         Material(
           color: Colors.transparent,
-          child: InkWell(
+          child: PressScale(child: InkWell(
             onTap: () => context.push('/app/credits#wallet'),
             hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
             child: Container(
@@ -318,7 +371,7 @@ class _LevelCard extends ConsumerWidget {
                 chevron,
               ]),
             ),
-          ),
+          )),
         ),
       ]),
     );
@@ -436,11 +489,11 @@ class PaChipSq extends StatelessWidget {
 }
 
 class _Activity extends ConsumerStatefulWidget {
-  const _Activity({required this.apps, required this.invitations, required this.memberships, required this.pendingTeams, required this.monthAttended,
+  const _Activity({required this.apps, required this.invitations, this.teamInvites = const [], required this.memberships, required this.pendingTeams, required this.monthAttended,
       required this.monthTotal, required this.nextMeeting, required this.appsLocked, required this.appsFailed, required this.onRetryApps,
       required this.membershipsFailed, required this.onRetryMemberships});
   final List<Map<String, dynamic>>? apps, memberships;
-  final List<Map<String, dynamic>> invitations, pendingTeams;
+  final List<Map<String, dynamic>> invitations, teamInvites, pendingTeams;
   final int monthAttended, monthTotal;
   final Map<String, dynamic>? nextMeeting;
   final bool appsLocked, appsFailed, membershipsFailed;
@@ -456,6 +509,10 @@ class _ActivityState extends ConsumerState<_Activity> {
     final d = ref.watch(dictProvider);
     final l = d.locale;
     final rows = <(String, String, String, PaStTone, String, String, bool)>[]; // title, sub, href, tone, status, icon, em
+    for (final m in widget.teamInvites.take(1)) {
+      rows.add((str(m['org_name']), [d.s('home.teamInvite'), str(m['org_role']), str(m['department_name'])].where((e) => e.isNotEmpty).join(' · '),
+          '/app/applications?tab=invitations', PaStTone.isNew, d.s('home.statusInvited'), 'team', false));
+    }
     for (final inv in widget.invitations.take(1)) {
       rows.add((str(inv['opportunityTitle']), '${inv['orgName']}${inv['eventStartDate'] != null ? ' · ${fmtDate(inv['eventStartDate'], 'd MMM', l)}' : ''}',
           '/app/applications?tab=invitations', PaStTone.isNew, d.s('home.statusInvited'), 'mail', false));
@@ -478,7 +535,7 @@ class _ActivityState extends ConsumerState<_Activity> {
     if (_tab == 0) {
       if (widget.apps == null && widget.appsFailed) {
         body = LoadError(message: d.s('home.appsLoadFailed'), onRetry: widget.onRetryApps);
-      } else if (widget.apps == null && widget.invitations.isEmpty) {
+      } else if (widget.apps == null && widget.invitations.isEmpty && widget.teamInvites.isEmpty) {
         body = const PaSkeleton(height: 150);
       } else if (widget.appsLocked && shown.isEmpty) {
         body = PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -569,9 +626,9 @@ class _ActivityState extends ConsumerState<_Activity> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(d.s('home.activity'), style: PaType.disp(24, tracking: -.02)),
       const SizedBox(height: 10),
-      PaSegmented(items: [d.s('home.appsTab', {'n': (widget.apps?.length ?? 0) + widget.invitations.length}), d.s('home.volTab')], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+      PaSegmented(items: [d.s('home.appsTab', {'n': (widget.apps?.length ?? 0) + widget.invitations.length + widget.teamInvites.length}), d.s('home.volTab')], index: _tab, onChanged: (i) => setState(() => _tab = i)),
       const SizedBox(height: 10),
-      PaPane(key: ValueKey(_tab), child: body),
+      DirectionalSwitcher(index: _tab, child: body),
     ]);
   }
 }
@@ -605,7 +662,7 @@ class _MovingCard extends ConsumerWidget {
           const SizedBox(height: 16),
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             Expanded(child: Text(label, style: PaType.text(14, weight: FontWeight.w600, color: Pa.muted))),
-            Text('$n', style: PaType.num(PaType.disp(24, color: color, tracking: -.02))),
+            AnimatedNumberText('$n', style: PaType.disp(24, color: color, tracking: -.02)),
             // the space between <b> and the span is set in the card's 16px text
             Text(' ', style: PaType.text(16)),
             Text(d.s('home.posted'), style: PaType.sub),
@@ -742,7 +799,7 @@ class _DaySheet extends ConsumerWidget {
             leading: PaIco(e['category'] == 'level' ? 'bolt' : amount > 0 ? 'plus' : 'wallet', tone: amount > 0 ? PaIcoTone.em : PaIcoTone.blue),
             title: str(d.isEn ? title['en'] : title['ro']), titleMaxLines: 3, chevron: false,
             sub: [e['context'], time(e['at'])].where((x) => x != null && '$x'.isNotEmpty).join(' · '),
-            trailing: Text(amount > 0 ? '+$amount' : '−${-amount}', style: PaType.num(PaType.disp(18, height: 1, color: amount > 0 ? Pa.e700 : Pa.a700, tracking: 0))),
+            trailing: AnimatedNumberText(amount > 0 ? '+$amount' : '−${-amount}', style: PaType.disp(18, height: 1, color: amount > 0 ? Pa.e700 : Pa.a700, tracking: 0)),
           )));
         }
         children.add(Align(alignment: Alignment.centerLeft, child: PaLinkButton(d.s('home.dayCreditsHistory'), link: true, onTap: () { Navigator.of(context).pop(); context.push('/app/credits'); })));

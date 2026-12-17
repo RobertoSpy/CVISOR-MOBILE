@@ -21,7 +21,7 @@ class DashedBox extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => PaPressable(
-        onTap: onTap, scale: 1,
+        onTap: onTap,
         child: CustomPaint(
           painter: _Dashes(),
           child: Container(
@@ -91,9 +91,9 @@ String _iso(DateTime d) => '${d.year}-${_pad(d.month)}-${_pad(d.day)}';
 
 /// DateField (app-kit): the date in words in a `.ctl`, a calendar in a sheet; value `YYYY-MM-DD` or ''.
 class FacDateField extends ConsumerWidget {
-  const FacDateField({super.key, required this.value, required this.onChanged, required this.title, this.min, this.isRequired = false, this.enabled = true});
+  const FacDateField({super.key, required this.value, required this.onChanged, required this.title, this.min, this.max, this.isRequired = false, this.enabled = true});
   final String value, title;
-  final String? min;
+  final String? min, max;
   final bool isRequired, enabled;
   final ValueChanged<String> onChanged;
   @override
@@ -104,7 +104,7 @@ class FacDateField extends ConsumerWidget {
     return Opacity(
       opacity: enabled ? 1 : .55,
       child: PaPressable(
-        onTap: enabled ? () => _openCalendar(context, d) : null, scale: 1,
+        onTap: enabled ? () => _openCalendar(context, d) : null,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -121,15 +121,15 @@ class FacDateField extends ConsumerWidget {
   }
 
   void _openCalendar(BuildContext context, Dict d) {
-    showFacSheet(context, builder: (ctx) => _Calendar(value: value.length >= 10 ? value.substring(0, 10) : '', min: min?.substring(0, 10), clearable: !isRequired, title: title, en: d.isEn, locale: d.locale,
+    showFacSheet(context, builder: (ctx) => _Calendar(value: value.length >= 10 ? value.substring(0, 10) : '', min: min?.substring(0, 10), max: max?.substring(0, 10), clearable: !isRequired, title: title, en: d.isEn, locale: d.locale,
         onPick: (v) { onChanged(v); Navigator.of(ctx).pop(); }));
   }
 }
 
 class _Calendar extends StatefulWidget {
-  const _Calendar({required this.value, required this.min, required this.clearable, required this.title, required this.en, required this.locale, required this.onPick});
+  const _Calendar({required this.value, required this.min, this.max, required this.clearable, required this.title, required this.en, required this.locale, required this.onPick});
   final String value, title, locale;
-  final String? min;
+  final String? min, max;
   final bool clearable, en;
   final ValueChanged<String> onPick;
   @override
@@ -147,7 +147,7 @@ class _CalendarState extends State<_Calendar> {
     _view = DateTime(start.year, start.month);
   }
 
-  bool _outside(String c) => widget.min != null && c.compareTo(widget.min!) < 0;
+  bool _outside(String c) => (widget.min != null && c.compareTo(widget.min!) < 0) || (widget.max != null && c.compareTo(widget.max!) > 0);
 
   @override
   Widget build(BuildContext context) {

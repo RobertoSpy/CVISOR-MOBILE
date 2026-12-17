@@ -15,7 +15,7 @@ import 'features/routes.dart';
 import 'features/shells.dart';
 
 /// Paths of the signed-in areas; everything else is public.
-bool isAppPath(String p) => ['/app', '/organization', '/faculty', '/admin', '/settings'].any((r) => p == r || p.startsWith('$r/'));
+bool isAppPath(String p) => ['/app', '/organization', '/faculty', '/admin', '/partener', '/settings'].any((r) => p == r || p.startsWith('$r/'));
 const _authPaths = {'/login', '/register', '/register/cont', '/forgot-password'};
 
 class _SessionListenable extends ChangeNotifier {
@@ -63,7 +63,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           if ((path == h || path.startsWith('$h/')) && r != user.role) return home;
         }
       }
-      if (user != null && _authPaths.contains(path)) return roleHome(user.role);
+      // middleware.ts:135-137 + redirectByRole: a signed-in user on /login, /register* or /forgot-password
+      // goes to a safe ?redirect, else to the role's home.
+      if (user != null && (path == '/login' || path == '/forgot-password' || path == '/register' || path.startsWith('/register/'))) {
+        return safeRedirect(state.uri.queryParameters['redirect'], user.role) ?? roleHome(user.role);
+      }
+      // middleware.ts: the home page sends a signed-in user straight to their dashboard (also on app start).
+      if (user != null && path == '/') return roleHome(user.role);
       return null;
     },
     routes: [
@@ -83,6 +89,16 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
     errorBuilder: (context, state) => Scaffold(backgroundColor: Pa.ground, body: SafeArea(child: PendingScreen(state.uri.toString()))),
   );
+  // A move to another screen re-reads what was cached for it (SWR revalidate on mount).
+  var at = '';
+  router.routerDelegate.addListener(() {
+    final matches = router.routerDelegate.currentConfiguration;
+    if (matches.isEmpty) return;
+    final now = matches.last.matchedLocation;
+    if (now == at) return;
+    if (at.isNotEmpty && at != '/splash') Future.microtask(revalidateAll);
+    at = now;
+  });
   return router;
 });
 
@@ -95,7 +111,7 @@ class _Splash extends StatelessWidget {
   const _Splash();
   @override
   Widget build(BuildContext context) => const Scaffold(
-        backgroundColor: Pa.ground,
-        body: Center(child: SizedBox(width: 48, height: 76, child: Image(image: AssetImage('assets/images/logo-bulb.png')))),
+        backgroundColor: Colors.white,
+        body: Center(child: SizedBox(width: 96, height: 152, child: Image(image: AssetImage('assets/images/logo-bulb.png'), fit: BoxFit.contain))),
       );
 }

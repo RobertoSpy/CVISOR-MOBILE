@@ -20,6 +20,8 @@ import '../student/student_common.dart' show LevelProgress, LoadError, levelEmoj
 import 'org_a_chart.dart';
 import 'org_a_common.dart';
 import 'org_a_modals.dart';
+import '../common/level_upgrade.dart';
+import '../../core/ui/motion.dart';
 
 // app/(organization)/organization/page.tsx with features/organization/home/OrgHomeSections.tsx,
 // home/useOrgHome.ts and stats/OrgStatsSection.tsx.
@@ -65,7 +67,6 @@ class OrgHomeScreen extends ConsumerStatefulWidget {
 
 class _OrgHomeScreenState extends ConsumerState<OrgHomeScreen> {
   bool _upgrading = false;
-  bool _modalOpen = false;
   Future<void> _modals = Future.value();
 
   @override
@@ -81,8 +82,7 @@ class _OrgHomeScreenState extends ConsumerState<OrgHomeScreen> {
   void _queue(Future<void> Function() show) {
     _modals = _modals.then((_) async {
       if (!mounted) return;
-      _modalOpen = true;
-      try { await show(); } finally { _modalOpen = false; }
+      await show();
     });
   }
 
@@ -136,33 +136,25 @@ class _OrgHomeScreenState extends ConsumerState<OrgHomeScreen> {
     } catch (_) {}
   }
 
-  /// The level reached is claimed on the server (points_delta 0), then the new badge is celebrated.
-  void _maybeUpgrade(int points, List<String>? badges) {
-    if (badges == null || _upgrading || _modalOpen) return;
-    final owned = badges.where((b) => b.startsWith('lvl')).map((b) => int.tryParse(b.substring(3)) ?? 0).toList()..sort((a, b) => b.compareTo(a));
-    final current = owned.isNotEmpty ? owned.first : 1;
-    if (current >= 5) return;
-    final next = current + 1;
-    final threshold = levelPoints[next - 1];
-    final code = 'lvl$next';
-    if (points < threshold || badges.contains(code)) return;
-    _upgrading = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        final r = asMap(await api.post('/api/organizations/points/add', {'points_delta': 0, 'reason': 'upgrade_lvl$next'}));
-        if (r['points'] == null) return;
-        revalidate(ref, _k.points);
-        revalidate(ref, _k.badges);
-        final actual = asMap(await ref.read(swr(_k.badges).future));
-        if (!((actual['badges'] as List?) ?? const []).map((e) => '$e').contains(code) || !mounted) return;
-        final d = ref.read(dictProvider);
-        final name = 'Level $next';
-        _queue(() => showBadgeUnlock(context, code: code, emoji: levelEmoji[next - 1], name: name, message: d.t('dashboard.congratsBadge', {'badge': name})));
-      } catch (_) {
-      } finally {
-        _upgrading = false;
-      }
-    });
+  /// Levels are a choice: the card offers the next one when the balance covers it.
+  Future<void> _upgrade(LevelProgress progress) async {
+    final next = progress.next;
+    if (next == null || _upgrading) return;
+    setState(() => _upgrading = true);
+    try {
+      final points = await upgradeLevel(context, ref, audience: LevelAudience.organization, nextLevel: next, cost: progress.cost);
+      if (points == null) return;
+      revalidate(ref, _k.points);
+      revalidate(ref, _k.badges);
+      final actual = asMap(await ref.read(swr(_k.badges).future).catchError((_) => null));
+      final code = 'lvl$next';
+      if (!((actual['badges'] as List?) ?? const []).map((e) => '$e').contains(code) || !mounted) return;
+      final d = ref.read(dictProvider);
+      final name = 'Level $next';
+      _queue(() => showBadgeUnlock(context, code: code, emoji: levelEmoji[next - 1], name: name, message: d.t('dashboard.congratsBadge', {'badge': name})));
+    } finally {
+      if (mounted) setState(() => _upgrading = false);
+    }
   }
 
   Future<void> _refresh() async {
@@ -189,7 +181,6 @@ class _OrgHomeScreenState extends ConsumerState<OrgHomeScreen> {
     final badgesV = ref.watch(swr(_k.badges));
     final points = toInt(asMap(pointsV.value)['points']);
     final badges = badgesV.hasValue ? ((asMap(badgesV.value)['badges'] as List?) ?? const []).map((e) => '$e').toList() : null;
-    if (pointsV.hasValue) _maybeUpgrade(points, badges);
     final progress = levelProgress(points, badges ?? const []);
     final verified = profile.data['is_verified'] != false;
 
@@ -230,7 +221,8 @@ class _OrgHomeScreenState extends ConsumerState<OrgHomeScreen> {
       });
     final around = explore.take(12).map((o) => FeedCard(
           key: 'x${o['id']}', href: '/organization/explore/${o['id']}', title: str(o['title']),
-          sub: [truthy(o['is_admin_opportunity']) ? 'CVISOR' : (str(o['orgName']).isNotEmpty ? str(o['orgName']) : str(o['org_name'])), str(o['location'])].where((s) => s.isNotEmpty).join(' · '),
+          // page.tsx: `o.orgName || o.org_name || (o.is_admin_opportunity ? "CVISOR" : "")`, then the place.
+          sub: [str(o['orgName']).isNotEmpty ? str(o['orgName']) : str(o['org_name']).isNotEmpty ? str(o['org_name']) : truthy(o['is_admin_opportunity']) ? 'CVISOR' : '', str(o['location'])].where((s) => s.isNotEmpty).join(' · '),
           flag: when(o).isNotEmpty ? (when(o) == today ? d.t('orgApp.home.startsToday') : fmtDate(when(o), 'EEE d MMM', d.locale, capitalize: false)) : oaKind(d, o['type']),
           flagTone: truthy(o['is_admin_opportunity']) ? 'par' : '', type: o['type']?.toString(), banner: o['banner_image']?.toString(),
         )).toList();
@@ -267,7 +259,8 @@ class _OrgHomeScreenState extends ConsumerState<OrgHomeScreen> {
               : null,
           lower: [
             _LevelCard(rank: status['rankPosition'] == null ? null : toInt(status['rankPosition']), progress: progress, maxLevel: levelPoints.length,
-                credits: points < 0 ? 0 : points, gapToFirst: gapToFirst, leading: leading),
+                credits: points < 0 ? 0 : points, gapToFirst: gapToFirst, leading: leading,
+                levelUpReady: canUpgradeLevel(nextLevel: progress.next, cost: progress.cost, credits: points < 0 ? 0 : points), levelUpBusy: _upgrading, onLevelUp: () => _upgrade(progress)),
             if (totals.isNotEmpty) _ImpactCard(presences: toInt(totals['attended']), events: toInt(totals['events']), volunteers: toInt(totals['volunteersJoined']), followers: toInt(orgProfile['followerCount'])),
           ],
         ),
@@ -371,7 +364,7 @@ class _TodaySection extends ConsumerWidget {
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(child: Text(presence != null ? d.t('$h.present') : d.t('$h.enrolled'), style: PaType.text(13, color: Pa.muted))),
-                Text(presence != null ? d.t('$h.presentOf', {'n': present, 'total': total}) : '$total', style: PaType.num(PaType.text(13, weight: FontWeight.w700))),
+                AnimatedNumberText(presence != null ? d.t('$h.presentOf', {'n': present, 'total': total}) : '$total', style: PaType.text(13, weight: FontWeight.w700)),
               ]),
               if (presence != null) ...[const SizedBox(height: 6), PaFill(pct)],
             ]),
@@ -422,7 +415,7 @@ class _TodoCard extends ConsumerWidget {
         ]))
       else
         PaList(children: [
-          for (final r in rows) Material(color: Colors.transparent, child: InkWell(
+          for (final r in rows) Material(color: Colors.transparent, child: PressScale(child: InkWell(
             onTap: () => context.push(r.$2), hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
             child: Container(
               constraints: const BoxConstraints(minHeight: 60),
@@ -437,7 +430,7 @@ class _TodoCard extends ConsumerWidget {
                 if (r.$7 != null) ...[const SizedBox(width: 12), PaCount(r.$7!)],
               ]),
             ),
-          )),
+          ))),
         ]),
     ]);
   }
@@ -514,7 +507,7 @@ class _MovingCard extends ConsumerWidget {
             const SizedBox(height: 16),
             Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
               Expanded(child: Text(label, style: PaType.text(14, weight: FontWeight.w600, color: Pa.muted))),
-              Text('$n', style: PaType.num(PaType.disp(24, color: color, tracking: -.02))),
+              AnimatedNumberText('$n', style: PaType.disp(24, color: color, tracking: -.02)),
               Text(' ', style: PaType.text(16)),
               Text(d.t('$h.posted'), style: PaType.sub),
             ]),
@@ -530,8 +523,12 @@ class _MovingCard extends ConsumerWidget {
 }
 
 class _LevelCard extends ConsumerWidget {
-  const _LevelCard({required this.rank, required this.progress, required this.maxLevel, required this.credits, required this.gapToFirst, required this.leading});
+  const _LevelCard({required this.rank, required this.progress, required this.maxLevel, required this.credits, required this.gapToFirst, required this.leading,
+      this.levelUpReady = false, this.levelUpBusy = false, this.onLevelUp});
   final int? rank;
+  /// The next level is affordable: the organization chooses whether to spend its cost.
+  final bool levelUpReady, levelUpBusy;
+  final VoidCallback? onLevelUp;
   final LevelProgress progress;
   final int maxLevel, credits;
   final double? gapToFirst;
@@ -556,16 +553,22 @@ class _LevelCard extends ConsumerWidget {
       label: '${d.t('$h.inSeason')}, ${d.t('$h.level', {'n': progress.level})}, $credits ${d.t('$h.credits')}',
       child: PaCard(pad: true, child: OaStack(gap: 14, children: [
         IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          stat(Text(rank != null && rank! > 0 ? '#$rank' : '–', style: PaType.num(PaType.disp(26, height: 1, color: Pa.b700, tracking: -.02))), d.t('$h.inSeason')),
+          stat(AnimatedNumberText(rank != null && rank! > 0 ? '#$rank' : '–', style: PaType.disp(26, height: 1, color: Pa.b700, tracking: -.02)), d.t('$h.inSeason')),
           vsep,
-          stat(Text(d.t('$h.level', {'n': progress.level}), style: PaType.disp(26, height: 1, tracking: -.02)), d.t('$h.levelOf', {'max': maxLevel})),
+          stat(AnimatedNumberText(d.t('$h.level', {'n': progress.level}), style: PaType.disp(26, height: 1, tracking: -.02)), d.t('$h.levelOf', {'max': maxLevel})),
           vsep,
-          stat(Text('$credits', style: PaType.num(PaType.disp(26, height: 1, color: Pa.e700, tracking: -.02))), d.t('$h.credits')),
+          stat(AnimatedNumberText('$credits', style: PaType.disp(26, height: 1, color: Pa.e700, tracking: -.02)), d.t('$h.credits')),
         ])),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (progress.next != null) Semantics(label: d.t('$h.levelAria', {'points': credits, 'cost': progress.cost, 'level': progress.next}), child: PaFill(progress.pct / 100)),
           const SizedBox(height: 8),
-          Text.rich(TextSpan(style: PaType.sub, children: [
+          if (progress.next != null && levelUpReady)
+            // `.rowx` with flex-wrap: the sentence takes the line, the button follows it (gap 10).
+            Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('${d.t('gamification.levelUp.ready', {'n': progress.next})}${rankLine != null ? ' · $rankLine' : ''}', style: PaType.sub),
+              PaButton(d.t('gamification.levelUp.cta', {'n': progress.next}), kind: PaBtnKind.em, size: PaBtnSize.sm, onTap: levelUpBusy ? null : onLevelUp),
+            ])
+          else Text.rich(TextSpan(style: PaType.sub, children: [
             if (progress.next != null) ...[
               TextSpan(text: toNext.first),
               TextSpan(text: '${progress.remaining}', style: const TextStyle(color: Pa.b700, fontWeight: FontWeight.w700, fontVariations: [FontVariation('wght', 700)])),
@@ -593,7 +596,7 @@ class _ImpactCard extends ConsumerWidget {
         Row(children: [Expanded(child: Text(d.t('$h.impact'), style: PaType.disp(22, tracking: -.02))), chevron]),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Expanded(child: Text(d.t('$h.presences'), style: PaType.text(14, weight: FontWeight.w600, color: Pa.muted))),
-          Text('$presences', style: PaType.num(PaType.disp(24, color: Pa.e700, tracking: -.02))),
+          AnimatedNumberText('$presences', style: PaType.disp(24, color: Pa.e700, tracking: -.02)),
         ]),
         PaKpis(items: [
           ('$events', d.t('$h.events')),
@@ -644,7 +647,7 @@ class _OaStatsSectionState extends ConsumerState<OaStatsSection> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: Pa.shadow),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value, style: PaType.num(PaType.disp(28, height: 1, color: color, tracking: -.02))),
+            AnimatedNumberText(value, style: PaType.disp(28, height: 1, color: color, tracking: -.02)),
             const SizedBox(height: 4),
             Text(label, style: PaType.text(12, color: Pa.muted)),
           ]),
@@ -669,7 +672,7 @@ class _OaStatsSectionState extends ConsumerState<OaStatsSection> {
       if (data == null)
         const PaSkeleton(height: 200)
       else
-        OaPane(key: ValueKey('$_limit-$_kind'), child: OaStack(children: [
+        OaStack(children: [
           OaActivityChart(
             series: [OaSeries(label, [for (final x in daily) toInt(x[_kind])])],
             labels: [for (final x in daily) fmtDay(x['day'], 'd MMM')],
@@ -684,7 +687,7 @@ class _OaStatsSectionState extends ConsumerState<OaStatsSection> {
           ]),
           if (_kind == 'views' && best != null && toInt(best['views']) > 0)
             Text(d.t('$c.best', {'n': toInt(best['views']), 'day': fmtDay(best['day'], 'EEE d MMM')}), style: PaType.hint),
-        ])),
+        ]),
     ]));
 
     final topSection = OaStack(children: [
@@ -695,7 +698,7 @@ class _OaStatsSectionState extends ConsumerState<OaStatsSection> {
         Text(d.t('$c.empty'), style: PaType.sub)
       else
         PaList(children: [
-          for (var i = 0; i < top.length; i++) PaRise(index: i, child: Material(color: Colors.transparent, child: InkWell(
+          for (var i = 0; i < top.length; i++) PaRise(index: i, child: Material(color: Colors.transparent, child: PressScale(child: InkWell(
             onTap: () => context.push('/organization/opportunities/${top[i]['id']}'),
             hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
             child: Container(
@@ -712,7 +715,7 @@ class _OaStatsSectionState extends ConsumerState<OaStatsSection> {
                 PaStatus(oaPct(toInt(top[i]['applicant_count']), toInt(top[i]['view_count'])), tone: PaStTone.ok),
               ]),
             ),
-          ))),
+          )))),
         ]),
       Text(d.t('$c.topHint'), style: PaType.hint),
     ]);
@@ -751,3 +754,4 @@ class _OaStatsSectionState extends ConsumerState<OaStatsSection> {
     );
   }
 }
+

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/exports/files.dart';
 import '../../core/exports/pdf_document.dart';
@@ -16,14 +15,15 @@ import 'admin_home.dart' show refreshSignals;
 import 'admin_media.dart';
 import 'ak_kit.dart';
 import '../../core/ui/widgets.dart' show cssBorder;
+import '../../core/ui/motion.dart';
 
-// app/(admin)/admin/rewards (and RewardStats.tsx): rewards, partners and their statistics.
+// app/(admin)/admin/rewards (rewardForm.tsx, PartnerProposals.tsx, RewardStats.tsx):
+// rewards, partners, partner proposals/edits and statistics.
 
 const _levels = [1, 2, 3, 4, 5];
 const _thresholds = {2: 50, 3: 150, 4: 400, 5: 1000};
 num _maxBalanceAt(int l) => _thresholds[l + 1] != null ? _thresholds[l + 1]! - 1 : double.infinity;
 const _xpPerWeek = 12;
-String _scanLink(String secret) => '${Env.siteBase}/partener#k=$secret';
 String _toDateInput(Object? iso) {
   final d = DateTime.tryParse('${iso ?? ''}')?.toLocal();
   return d == null ? '' : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -44,7 +44,11 @@ class AdminRewardsScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
+  @override
+  void dispose() { _undo.dispose(); super.dispose(); }
   String _tab = 'rewards', _error = '';
+  int _waiting = 0;
   List<Map<String, dynamic>> _partners = [];
   List<Map<String, dynamic>>? _rewards;
 
@@ -55,52 +59,29 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
     setState(() => _error = '');
     try {
       final r = await Future.wait([api.get('/api/admin/rewards/partners'), api.get('/api/admin/rewards')]);
-      if (mounted) setState(() { _partners = asList(r[0]); _rewards = asList(r[1]); });
+      final open = await api.get('/api/admin/rewards/proposals', {'status': 'pending'}).then(asList).catchError((_) => <Map<String, dynamic>>[]);
+      if (mounted) {
+        setState(() {
+          _partners = asList(r[0]);
+          _rewards = asList(r[1]);
+          _waiting = open.length;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = errMsg(e, 'Nu am putut încărca recompensele.'));
     }
   }
 
-  void _rewardSheet(Map<String, dynamic>? r) => showAkSheet(context, builder: (_) => _RewardSheet(reward: r, partners: _partners, onSaved: _load));
-  void _partnerSheet(Map<String, dynamic>? p) => showAkSheet(context, builder: (_) => _PartnerSheet(partner: p, onSaved: (link) { if (link != null) _showLink(link.$1, link.$2); _load(); }));
+  void _rewardSheet(Map<String, dynamic>? r) => showAkSheet(context, wide: true, builder: (_) => _RewardSheet(reward: r, partners: _partners, onSaved: _load));
+  void _partnerSheet(Map<String, dynamic>? p) => showAkSheet(context, builder: (_) => _PartnerSheet(partner: p, onSaved: _load));
 
-  void _showLink(String partner, String link) => showAkSheet(context, builder: (ctx) => AkSheet(
-        title: 'Linkul pentru $partner',
-        footer: [
-          AkButton('Gata', kind: AkBtnKind.ghost, onTap: () => Navigator.of(ctx).pop()),
-          AkButton('Copiază', icon: 'FileCopyLine', onTap: () async {
-            try { await Clipboard.setData(ClipboardData(text: link)); toast('Link copiat.', success: true); } catch (_) { toast('Copiază linkul manual.', error: true); }
-          }),
-        ],
-        children: [
-          Text.rich(TextSpan(style: akSub, children: [
-            const TextSpan(text: 'Partenerul îl deschide pe telefonul de la casă și scanează de acolo codurile studenților. '),
-            TextSpan(text: 'Linkul apare doar acum', style: akSub.copyWith(fontWeight: FontWeight.w700)),
-            const TextSpan(text: '; dacă se pierde, generezi altul.'),
-          ])),
-          AkCard(flat: true, pad: true, child: SelectableText(link, style: const TextStyle(fontFamily: PaType.mono, fontSize: 12, color: Pa.ink))),
-        ],
-      ));
-
-  Future<void> _archive(Map<String, dynamic> r) async {
-    try {
-      await api.delete('/api/admin/rewards/${r['id']}');
-      toast('Recompensa a fost arhivată.', success: true);
-      _load();
-    } catch (e) {
-      toast(errMsg(e, 'Nu am putut arhiva recompensa.'), error: true);
-    }
-  }
-
-  Future<void> _rotate(Map<String, dynamic> p) async {
-    try {
-      final r = asMap(await api.post('/api/admin/rewards/partners/${p['id']}/scan-key', {}));
-      _showLink(str(p['name']), _scanLink(str(r['scan_key'])));
-      _load();
-    } catch (e) {
-      toast(errMsg(e, 'Nu am putut genera linkul.'), error: true);
-    }
-  }
+  void _archive(Map<String, dynamic> r) => _undo.remove(context, r['id'] as Object,
+      message: 'Recompensa a fost arhivată.',
+      onError: (e) => toast(errMsg(e, 'Nu am putut arhiva recompensa.'), error: true),
+      commit: () async {
+        await api.delete('/api/admin/rewards/${r['id']}');
+        if (mounted) await _load();
+      });
 
   void _confirm(String title, String text, String action, VoidCallback go, {bool danger = false}) => showAkSheet(context, builder: (ctx) => AkSheet(
         title: title,
@@ -125,6 +106,8 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
     Widget content;
     if (_tab == 'stats') {
       content = _RewardStats(partners: _partners);
+    } else if (_tab == 'proposals') {
+      content = _PartnerProposals(partners: _partners, onChanged: _load);
     } else if (_error.isNotEmpty) {
       content = AkLoadFailed(message: _error, onRetry: _load);
     } else if (rewards == null) {
@@ -133,8 +116,7 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
       content = rewards.isEmpty
           ? AkEmpty(_partners.isEmpty ? 'Adaugă întâi un partener, apoi prima recompensă.' : 'Nicio recompensă încă.',
               action: _partners.isNotEmpty ? AkButton('Recompensă nouă', onTap: () => _rewardSheet(null)) : AkButton('Partener nou', onTap: () => _partnerSheet(null)))
-          : Gap(gap: 12, children: [
-              for (final r in rewards) Opacity(opacity: truthy(r['is_active']) ? 1 : .6, child: AkCard(pad: true, child: Gap(gap: 12, children: [
+          : AnimatedReorderList<Map<String, dynamic>>(items: _undo.visible(rewards, (r) => r['id'] as Object), keyOf: (r) => r['id'] as Object, spacing: 12, itemBuilder: (context, r) => Opacity(opacity: truthy(r['is_active']) ? 1 : .6, child: AkCard(pad: true, child: Gap(gap: 12, children: [
                 Row(children: [
                   AkAvatar(name: str(r['partner_name']), url: str(r['image_url']), color: Pa.e700),
                   const SizedBox(width: 12),
@@ -165,8 +147,7 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
                   AkButton('Arhivează', small: true, kind: AkBtnKind.ghost, icon: 'ArchiveLine', onTap: () => _confirm('Arhivezi recompensa?',
                       '„${r['title']}” nu se mai poate cumpăra. Cardurile existente rămân valabile, istoricul și rapoartele se păstrează. Arhivarea e definitivă.', 'Arhivează', () => _archive(r), danger: true)),
                 ]),
-              ]))),
-            ]);
+              ]))));
     } else {
       content = _partners.isEmpty
           ? AkEmpty('Niciun partener încă. Adaugă o cafenea, un magazin sau un organizator.', action: AkButton('Partener nou', onTap: () => _partnerSheet(null)))
@@ -181,26 +162,38 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
                     if (str(p['description']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(str(p['description']), style: akSub)),
                   ])),
                 ]),
-                AkNote(icon: 'LinkM', child: Text.rich(TextSpan(children: [
-                  TextSpan(text: 'Linkul de scanare al partenerului.', style: PaType.text(13, weight: FontWeight.w700, color: Pa.b800, height: 1.45)),
-                  TextSpan(text: ' Partenerul scanează cardurile studenților cu el, fără cont. Se arată o singură dată.${truthy(p['has_scanner']) ? '' : ' Nu are încă un link.'}'),
-                ]))),
+                AkNote(
+                  icon: 'MailLine',
+                  child: str(p['account_email']).isNotEmpty
+                      ? Text.rich(TextSpan(children: [
+                          TextSpan(text: 'Cont de partener:', style: PaType.text(13, weight: FontWeight.w700, color: Pa.b800, height: 1.45)),
+                          TextSpan(text: ' ${p['account_email']}. Se autentifică pe telefonul de la casă și scanează cardurile studenților.'),
+                        ]))
+                      : Text.rich(TextSpan(children: [
+                          TextSpan(text: 'Fără cont încă.', style: PaType.text(13, weight: FontWeight.w700, color: Pa.b800, height: 1.45)),
+                          const TextSpan(text: ' Editează partenerul și scrie e-mailul lui: primește contul și își alege parola.'),
+                        ])),
+                ),
                 Text('${p['rewards_count']} recompense · ${p['redemptions_count']} folosiri', style: akHint),
                 Row(children: [
                   AkButton('Editează', small: true, kind: AkBtnKind.soft, icon: 'EditLine', onTap: () => _partnerSheet(p)),
-                  const SizedBox(width: 8),
-                  AkButton(truthy(p['has_scanner']) ? 'Link nou' : 'Creează link', small: true, kind: AkBtnKind.ghost, icon: truthy(p['has_scanner']) ? 'RefreshLine' : 'LinkM',
-                      onTap: () => truthy(p['has_scanner'])
-                          ? _confirm('Link nou de scanare?', 'Linkul vechi al „${p['name']}” nu va mai funcționa. Trimite-i partenerului linkul nou.', 'Generează', () => _rotate(p))
-                          : _rotate(p)),
                 ]),
               ]))),
             ]);
     }
     return AkPage(onRefresh: _load, children: [
       AkHead(title: 'Recompense', back: const AkBack(href: '/admin/platform', label: 'Înapoi la platformă'), trailing: AkButton('Adaugă', small: true, icon: 'AddLine', onTap: _addChoice)),
-      AkSeg<String>(value: _tab, options: const [('rewards', 'Recompense'), ('partners', 'Parteneri'), ('stats', 'Statistici')], onChanged: (v) => setState(() => _tab = v)),
-      content,
+      AkSeg<String>(
+        value: _tab,
+        options: [
+          ('rewards', 'Recompense'),
+          ('partners', 'Parteneri'),
+          ('proposals', _waiting > 0 ? 'Propuneri ($_waiting)' : 'Propuneri'),
+          ('stats', 'Statistici'),
+        ],
+        onChanged: (v) => setState(() => _tab = v),
+      ),
+      DirectionalSwitcher(index: const ['rewards', 'partners', 'proposals', 'stats'].indexOf(_tab), child: content),
     ]);
   }
 }
@@ -208,28 +201,42 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
 // ── RewardSheet ───────────────────────────────────────────────────────────────
 
 class _RewardSheet extends StatefulWidget {
-  const _RewardSheet({required this.reward, required this.partners, required this.onSaved});
+  const _RewardSheet({
+    required this.reward,
+    required this.partners,
+    required this.onSaved,
+    this.draft,
+    this.submit,
+    this.heading,
+    this.intro,
+    this.submitLabel,
+  });
   final Map<String, dynamic>? reward;
+  final Map<String, dynamic>? draft;
   final List<Map<String, dynamic>> partners;
   final VoidCallback onSaved;
+  final Future<void> Function(Map<String, dynamic> body)? submit;
+  final String? heading, submitLabel;
+  final Widget? intro;
   @override
   State<_RewardSheet> createState() => _RewardSheetState();
 }
 
 class _RewardSheetState extends State<_RewardSheet> {
   Map<String, dynamic>? get r => widget.reward;
-  late String _partner = r != null ? str(r!['partner_id']) : widget.partners.isNotEmpty ? str(widget.partners.first['id']) : '';
-  late final _title = TextEditingController(text: str(r?['title']));
-  late final _desc = TextEditingController(text: str(r?['description']));
-  late String _image = str(r?['image_url']);
-  late String _starts = _toDateInput(r?['starts_at']), _ends = _toDateInput(r?['ends_at']);
-  late final _daily = TextEditingController(text: r != null ? (r!['daily_limit_per_student'] == null ? '' : '${r!['daily_limit_per_student']}') : '1');
-  late final _cost = TextEditingController(text: r != null ? '${r!['xp_cost']}' : '');
-  late final _uses = TextEditingController(text: r != null ? '${r!['uses_per_card']}' : '1');
-  late final _valid = TextEditingController(text: r != null ? (r!['card_valid_days'] == null ? '' : '${r!['card_valid_days']}') : '30');
-  late bool _active = r == null ? true : truthy(r!['is_active']);
+  Map<String, dynamic>? get _start => widget.reward ?? widget.draft;
+  late String _partner = _start?['partner_id'] != null ? str(_start!['partner_id']) : widget.partners.isNotEmpty ? str(widget.partners.first['id']) : '';
+  late final _title = TextEditingController(text: str(_start?['title']));
+  late final _desc = TextEditingController(text: str(_start?['description']));
+  late String _image = str(_start?['image_url']);
+  late String _starts = _toDateInput(_start?['starts_at']), _ends = _toDateInput(_start?['ends_at']);
+  late final _daily = TextEditingController(text: _start != null ? (_start!['daily_limit_per_student'] == null ? '' : '${_start!['daily_limit_per_student']}') : '1');
+  late final _cost = TextEditingController(text: _start?['xp_cost'] != null ? '${_start!['xp_cost']}' : '');
+  late final _uses = TextEditingController(text: _start?['uses_per_card'] != null ? '${_start!['uses_per_card']}' : '1');
+  late final _valid = TextEditingController(text: _start != null ? (_start!['card_valid_days'] == null ? '' : '${_start!['card_valid_days']}') : '30');
+  late bool _active = _start?['is_active'] == null ? true : truthy(_start!['is_active']);
   late final Map<int, ({bool on, TextEditingController add})> _tiers = () {
-    final sorted = [...asList(r?['levels'])]..sort((a, b) => toInt(a['level']).compareTo(toInt(b['level'])));
+    final sorted = [...asList(_start?['levels'])]..sort((a, b) => toInt(a['level']).compareTo(toInt(b['level'])));
     return {
       for (final l in _levels) l: () {
         final i = sorted.indexWhere((t) => toInt(t['level']) == l);
@@ -241,15 +248,29 @@ class _RewardSheetState extends State<_RewardSheet> {
   }();
   bool _uploading = false, _busy = false;
 
+  @override
+  void dispose() {
+    _title.dispose();
+    _desc.dispose();
+    _daily.dispose();
+    _cost.dispose();
+    _uses.dispose();
+    _valid.dispose();
+    for (final t in _tiers.values) {
+      t.add.dispose();
+    }
+    super.dispose();
+  }
+
   List<({int level, bool on, int total})> get _totals {
     var running = 0;
-    return [for (final l in _levels) () { if (_tiers[l]!.on) running += int.tryParse(_tiers[l]!.add.text) ?? 0; return (level: l, on: _tiers[l]!.on, total: running); }()];
+    return [for (final l in _levels) () { if (_tiers[l]!.on) running += int.tryParse(_tiers[l]!.add.text.trim()) ?? 0; return (level: l, on: _tiers[l]!.on, total: running); }()];
   }
 
   Future<void> _pick() async {
     final f = await pickFile(images: true);
     if (f == null) return;
-    setState(() => _uploading = true);
+    if (mounted) setState(() => _uploading = true);
     try {
       final url = await uploadImage(f, 'reward');
       if (mounted) setState(() => _image = url);
@@ -263,28 +284,44 @@ class _RewardSheetState extends State<_RewardSheet> {
   Future<void> _save() async {
     final totals = _totals;
     final levels = [for (final t in totals) if (t.on) {'level': t.level, 'percent': t.total}];
-    final cost = int.tryParse(_cost.text);
+    final cost = int.tryParse(_cost.text.trim());
     if (_partner.isEmpty) return toast('Alege partenerul.', error: true);
     if (_title.text.trim().length < 2) return toast('Scrie un titlu.', error: true);
     if (levels.isEmpty) return toast('Alege cel puțin un nivel.', error: true);
-    if (_levels.any((l) => _tiers[l]!.on && (int.tryParse(_tiers[l]!.add.text) ?? 0) < 1)) return toast('Fiecare nivel bifat adaugă cel puțin 1%.', error: true);
+    for (final l in _levels) {
+      if (!_tiers[l]!.on) continue;
+      final raw = _tiers[l]!.add.text.trim();
+      final v = raw.isEmpty ? 0 : int.tryParse(raw);
+      if (v == null || v < 0) return toast('Procentul unui nivel nu poate fi negativ.', error: true);
+    }
+    if (toInt(levels.first['percent']) < 1) return toast('Nivelul ${levels.first['level']}, primul bifat, trebuie să dea cel puțin 1%.', error: true);
     if (toInt(levels.last['percent']) > 100) return toast('Totalul nu poate trece de 100%.', error: true);
-    if (cost == null || cost < 0 || cost > 5000) return toast('Costul în credite trebuie să fie între 0 și 5000.', error: true);
+    if (_cost.text.trim().isEmpty || cost == null || cost < 0 || cost > 5000) return toast('Costul în credite trebuie să fie între 0 și 5000.', error: true);
     setState(() => _busy = true);
     try {
-      final body = {
-        'partner_id': int.parse(_partner), 'title': _title.text.trim(), 'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(), 'image_url': _image.isEmpty ? null : _image,
+      final body = <String, dynamic>{
+        'partner_id': int.parse(_partner),
+        'title': _title.text.trim(),
+        'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(),
+        'image_url': _image.isEmpty ? null : _image,
         'starts_at': _starts.isEmpty ? null : DateTime.parse('${_starts}T00:00:00').toUtc().toIso8601String(),
         'ends_at': _ends.isEmpty ? null : DateTime.parse('${_ends}T23:59:59.999').toUtc().toIso8601String(),
-        'daily_limit_per_student': _daily.text.isEmpty ? null : int.tryParse(_daily.text), 'xp_cost': cost, 'uses_per_card': int.tryParse(_uses.text) ?? 1,
-        'card_valid_days': _valid.text.isEmpty ? null : int.tryParse(_valid.text), 'is_active': _active, 'levels': levels,
+        'daily_limit_per_student': _daily.text.trim().isEmpty ? null : int.tryParse(_daily.text.trim()),
+        'xp_cost': cost,
+        'uses_per_card': int.tryParse(_uses.text.trim()) ?? 1,
+        'card_valid_days': _valid.text.trim().isEmpty ? null : int.tryParse(_valid.text.trim()),
+        'is_active': _active,
+        'levels': levels,
       };
-      if (r != null) {
+      if (widget.submit != null) {
+        await widget.submit!(body);
+      } else if (r != null) {
         await api.put('/api/admin/rewards/${r!['id']}', body);
+        toast('Recompensa a fost actualizată.', success: true);
       } else {
         await api.post('/api/admin/rewards', body);
+        toast('Recompensa a fost creată.', success: true);
       }
-      toast(r != null ? 'Recompensa a fost actualizată.' : 'Recompensa a fost creată.', success: true);
       widget.onSaved();
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -298,17 +335,19 @@ class _RewardSheetState extends State<_RewardSheet> {
   Widget build(BuildContext context) {
     final totals = _totals;
     final lowest = _levels.where((l) => _tiers[l]!.on).firstOrNull;
-    final cost = num.tryParse(_cost.text);
-    final costHint = _cost.text.isEmpty || cost == null
+    final cost = num.tryParse(_cost.text.trim());
+    final weeks = cost == null ? 0 : (cost / _xpPerWeek).round();
+    final costHint = _cost.text.trim().isEmpty || cost == null
         ? 'Orientativ: 10–25 de credite pentru o reducere mică, 30–60 pentru una medie, 80–150 pentru bilete. Un student activ strânge cam $_xpPerWeek credite pe săptămână.'
         : cost == 0 ? 'Card gratuit: studenții îl iau fără credite.'
-        : '≈ ${cost / _xpPerWeek < 1 ? 'sub o săptămână' : '${(cost / _xpPerWeek).round()} săptămâni'} de activitate pentru un student activ.';
+        : '≈ ${cost / _xpPerWeek < 1 ? 'sub o săptămână' : weeks == 1 ? 'o săptămână' : '$weeks săptămâni'} de activitate pentru un student activ.';
     Widget num3(String label, TextEditingController c, String? hint) => Expanded(child: AkField(label: label, child: AkInput(controller: c, keyboard: TextInputType.number, hint: hint, onChanged: (_) => setState(() {}))));
     return AkSheet(
-      title: r != null ? 'Editează recompensa' : 'Recompensă nouă',
-      footer: [AkButton(_busy ? 'Se salvează…' : 'Salvează', enabled: !_busy && !_uploading, onTap: _save)],
+      title: widget.heading ?? (r != null ? 'Editează recompensa' : 'Recompensă nouă'),
+      footer: [AkButton(_busy ? 'Se salvează…' : (widget.submitLabel ?? 'Salvează'), enabled: !_busy && !_uploading, onTap: _save)],
       children: [
-        if (r != null) const AkNote(text: 'După prima cumpărare, beneficiul, partenerul, nivelurile și limita zilnică sunt protejate, ca istoricul să rămână corect. Prețul și folosirile se aplică doar cardurilor cumpărate de acum.'),
+        if (widget.intro != null) widget.intro!,
+        if (r != null && widget.submit == null) const AkNote(text: 'După prima cumpărare, beneficiul, partenerul, nivelurile și limita zilnică sunt protejate, ca istoricul să rămână corect. Prețul și folosirile se aplică doar cardurilor cumpărate de acum.'),
         AkField(label: 'Partener', child: AkSelect(title: 'Partener', value: _partner, onChanged: (v) => setState(() => _partner = v),
             options: [for (final p in widget.partners) (str(p['id']), truthy(p['is_active']) ? str(p['name']) : '${p['name']} (inactiv)', false)])),
         AkField(label: 'Titlu', child: AkInput(controller: _title, maxLength: 160, hint: 'Cafea cu reducere')),
@@ -333,7 +372,7 @@ class _RewardSheetState extends State<_RewardSheet> {
                   AkCheckbox(value: t.on, label: 'Nivel $l', onChanged: (v) => setState(() => _tiers[l] = (on: v, add: t.add))),
                   Row(children: [
                     Text('+', style: akSub), const SizedBox(width: 6),
-                    Expanded(child: AkInput(controller: t.add, compact: true, enabled: t.on, keyboard: TextInputType.number, semanticLabel: 'Procent adăugat la nivelul $l', onChanged: (_) => setState(() {}))),
+                    Expanded(child: AkInput(controller: t.add, compact: true, enabled: t.on, hint: '0', keyboard: TextInputType.number, semanticLabel: 'Procent adăugat la nivelul $l', onChanged: (_) => setState(() {}))),
                     const SizedBox(width: 6), Text('%', style: akSub),
                   ]),
                   Text(totals[i].total > 0 ? 'Total: ${totals[i].total}%' : 'Blocată', style: akHint),
@@ -364,7 +403,7 @@ class _RewardSheetState extends State<_RewardSheet> {
 class _PartnerSheet extends StatefulWidget {
   const _PartnerSheet({required this.partner, required this.onSaved});
   final Map<String, dynamic>? partner;
-  final void Function((String, String)? link) onSaved;
+  final VoidCallback onSaved;
   @override
   State<_PartnerSheet> createState() => _PartnerSheetState();
 }
@@ -374,14 +413,30 @@ class _PartnerSheetState extends State<_PartnerSheet> {
   late final _name = TextEditingController(text: str(p?['name']));
   late final _address = TextEditingController(text: str(p?['address']));
   late final _desc = TextEditingController(text: str(p?['description']));
+  late final _hours = TextEditingController(text: str(p?['opening_hours']));
+  late final _phone = TextEditingController(text: str(p?['phone']));
+  late final _website = TextEditingController(text: str(p?['website']));
+  late final _email = TextEditingController();
   late String _logo = str(p?['logo_url']);
   late bool _active = p == null ? true : truthy(p!['is_active']);
   bool _uploading = false, _busy = false;
 
+  @override
+  void dispose() {
+    _name.dispose();
+    _address.dispose();
+    _desc.dispose();
+    _hours.dispose();
+    _phone.dispose();
+    _website.dispose();
+    _email.dispose();
+    super.dispose();
+  }
+
   Future<void> _pick() async {
     final f = await pickFile(images: true);
     if (f == null) return;
-    setState(() => _uploading = true);
+    if (mounted) setState(() => _uploading = true);
     try {
       final url = await uploadImage(f, 'partner');
       if (mounted) setState(() => _logo = url);
@@ -394,20 +449,40 @@ class _PartnerSheetState extends State<_PartnerSheet> {
 
   Future<void> _save() async {
     if (_name.text.trim().length < 2) return toast('Scrie numele partenerului.', error: true);
+    final web = _website.text.trim();
+    if (web.isNotEmpty && !RegExp(r'^https://\S{3,}$').hasMatch(web)) {
+      return toast('Linkul trebuie să înceapă cu https://', error: true);
+    }
     setState(() => _busy = true);
     try {
-      final body = {'name': _name.text.trim(), 'address': _address.text.trim().isEmpty ? null : _address.text.trim(), 'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(),
-        'logo_url': _logo.isEmpty ? null : _logo, 'is_active': _active};
+      final hasEmail = str(p?['account_email']).isNotEmpty;
+      final newEmail = _email.text.trim();
+      final body = <String, Object?>{
+        'name': _name.text.trim(),
+        'address': _address.text.trim().isEmpty ? null : _address.text.trim(),
+        'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(),
+        'logo_url': _logo.isEmpty ? null : _logo,
+        'is_active': _active,
+        'opening_hours': _hours.text.trim().isEmpty ? null : _hours.text.trim(),
+        'phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        'website': web.isEmpty ? null : web,
+        if (newEmail.isNotEmpty && !hasEmail) 'email': newEmail,
+      };
       if (p != null) {
         await api.put('/api/admin/rewards/partners/${p!['id']}', body);
-        toast('Partenerul a fost actualizat.', success: true);
-        if (mounted) Navigator.of(context).pop();
-        widget.onSaved(null);
       } else {
-        final c = asMap(await api.post('/api/admin/rewards/partners', body));
-        if (mounted) Navigator.of(context).pop();
-        widget.onSaved((str(c['name']), _scanLink(str(c['scan_key']))));
+        await api.post('/api/admin/rewards/partners', body);
       }
+      toast(
+        body['email'] != null
+            ? 'Gata. Contul a fost creat: ${body['email']} primește e-mailul ca să-și aleagă parola.'
+            : p != null
+                ? 'Partenerul a fost actualizat.'
+                : 'Partenerul a fost adăugat.',
+        success: true,
+      );
+      widget.onSaved();
+      if (mounted) Navigator.of(context).pop();
     } catch (e) {
       toast(errMsg(e, 'Nu am putut salva partenerul.'), error: true);
     } finally {
@@ -416,24 +491,328 @@ class _PartnerSheetState extends State<_PartnerSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => AkSheet(
-        title: p != null ? 'Editează partenerul' : 'Partener nou',
-        footer: [AkButton(_busy ? 'Se salvează…' : 'Salvează', enabled: !_busy && !_uploading, onTap: _save)],
-        children: [
-          AkField(label: 'Nume', child: AkInput(controller: _name, maxLength: 120, hint: 'Cafeneaua din Copou')),
-          AkField(label: 'Adresă (opțional)', child: AkInput(controller: _address, maxLength: 255, hint: 'Strada, număr, oraș')),
-          AkField(label: 'Descriere (opțional)', hint: '${_desc.text.length}/500 · o văd studenții la recompensele partenerului',
-              child: AkInput(controller: _desc, lines: 3, minHeight: 90, maxLength: 500, hint: 'Ce este locul și ce primesc studenții', onChanged: (_) => setState(() {}))),
-          AkField(label: 'Logo (opțional)', child: Row(children: [
-            AkAvatar(name: '', url: _logo, size: 56, radius: 16, color: Pa.b50, child: const AkIcon('ImageAddLine', size: 22, color: Pa.b700)),
-            const SizedBox(width: 10),
-            AkButton(_uploading ? 'Se încarcă…' : _logo.isNotEmpty ? 'Schimbă' : 'Alege', small: true, kind: AkBtnKind.soft, enabled: !_uploading, onTap: _pick),
-            if (_logo.isNotEmpty) ...[const SizedBox(width: 10), AkButton('Scoate', small: true, kind: AkBtnKind.ghost, onTap: () => setState(() => _logo = ''))],
-          ])),
-          if (p != null) AkCheck(title: 'Activ', hint: 'Se poate dezactiva după ce toate cardurile au fost folosite sau au expirat; oprește întâi vânzarea recompenselor.', value: _active, onChanged: (v) => setState(() => _active = v)),
-          if (p == null) Text('După salvare primești linkul de scanare pentru casa partenerului.', style: akHint),
+  Widget build(BuildContext context) {
+    final accountEmail = str(p?['account_email']);
+    return AkSheet(
+      title: p != null ? 'Editează partenerul' : 'Partener nou',
+      footer: [AkButton(_busy ? 'Se salvează…' : 'Salvează', enabled: !_busy && !_uploading, onTap: _save)],
+      children: [
+        AkField(label: 'Nume', child: AkInput(controller: _name, maxLength: 120, hint: 'Cafeneaua din Copou')),
+        if (accountEmail.isNotEmpty)
+          Text.rich(TextSpan(style: akHint, children: [
+            const TextSpan(text: 'Cont de partener: '),
+            TextSpan(text: accountEmail, style: PaType.text(12, weight: FontWeight.w700, color: Pa.ink, height: 1.5)),
+          ]))
+        else
+          AkField(
+            label: 'E-mailul partenerului (contul lui)',
+            hint: 'Cu el se autentifică pe telefonul de la casă. Primește un e-mail și își alege singur parola; nu trimitem parole.',
+            child: AkInput(controller: _email, maxLength: 255, keyboard: TextInputType.emailAddress, capitalize: TextCapitalization.none),
+          ),
+        AkField(label: 'Adresă (opțional)', child: AkInput(controller: _address, maxLength: 255, hint: 'Strada, număr, oraș')),
+        AkField(label: 'Descriere (opțional)', hint: '${_desc.text.length}/500 · o văd studenții la recompensele partenerului',
+            child: AkInput(controller: _desc, lines: 3, minHeight: 90, maxLength: 500, hint: 'Ce este locul și ce primesc studenții', onChanged: (_) => setState(() {}))),
+        AkField(label: 'Program (opțional)', child: AkInput(controller: _hours, maxLength: 255)),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: AkField(label: 'Telefon (opțional)', child: AkInput(controller: _phone, maxLength: 30, keyboard: TextInputType.phone))),
+          const SizedBox(width: 10),
+          Expanded(child: AkField(label: 'Site (opțional)', child: AkInput(controller: _website, maxLength: 255, keyboard: TextInputType.url, hint: 'https://', capitalize: TextCapitalization.none))),
+        ]),
+        Text(
+          'Programul, telefonul și site-ul le poate schimba și partenerul din contul lui; apar la studenți în fișa recompensei, iar site-ul și pe logo-ul din banda de parteneri de pe prima pagină.',
+          style: akHint,
+        ),
+        AkField(label: 'Logo (opțional)', child: Row(children: [
+          AkAvatar(name: '', url: _logo, size: 56, radius: 16, color: Pa.b50, child: const AkIcon('ImageAddLine', size: 22, color: Pa.b700)),
+          const SizedBox(width: 10),
+          AkButton(_uploading ? 'Se încarcă…' : _logo.isNotEmpty ? 'Schimbă' : 'Alege', small: true, kind: AkBtnKind.soft, enabled: !_uploading, onTap: _pick),
+          if (_logo.isNotEmpty) ...[const SizedBox(width: 10), AkButton('Scoate', small: true, kind: AkBtnKind.ghost, onTap: () => setState(() => _logo = ''))],
+        ])),
+        if (p != null) AkCheck(title: 'Activ', hint: 'Se poate dezactiva după ce toate cardurile au fost folosite sau au expirat; oprește întâi vânzarea recompenselor.', value: _active, onChanged: (v) => setState(() => _active = v)),
+      ],
+    );
+  }
+}
+
+// ── PartnerProposals ──────────────────────────────────────────────────────────
+
+const _propKind = {'new': 'Recompensă nouă', 'change': 'Alte condiții', 'stop': 'Oprire'};
+const _propStatus = {'pending': 'În așteptare', 'approved': 'Aprobată', 'rejected': 'Respinsă', 'withdrawn': 'Retrasă'};
+const _editField = {'address': 'Adresa', 'description': 'Descrierea', 'phone': 'Telefonul', 'website': 'Site-ul', 'opening_hours': 'Programul'};
+
+String _propWhen(Object? iso) => roDate(iso, 'd MMM, HH:mm');
+String _propDate(Object? iso) => iso == null || '$iso'.isEmpty ? 'fără' : roDate(iso, 'dd.MM.y');
+String _levelsText(List<Map<String, dynamic>> levels) =>
+    levels.isEmpty ? '–' : levels.map((t) => 'Nv ${toInt(t['level'])}: ${toInt(t['percent'])}%').join(', ');
+
+List<({String label, String? before, String after})> _proposalChanges(Map<String, dynamic> proposal) {
+  final t = proposal['terms'] is Map ? asMap(proposal['terms']) : null;
+  if (t == null) return const [];
+  final r = proposal['reward'] is Map ? asMap(proposal['reward']) : null;
+  final rows = <({String label, String? before, String after})>[
+    (label: 'Titlu', before: r == null ? null : str(r['title']), after: str(t['title'])),
+    (label: 'Descriere', before: r == null ? null : (str(r['description']).isEmpty ? '–' : str(r['description'])), after: str(t['description']).isEmpty ? '–' : str(t['description'])),
+    (label: 'Reducere', before: r == null ? null : _levelsText(asList(r['levels'])), after: _levelsText(asList(t['levels']))),
+    (label: 'Folosiri pe card', before: r == null ? null : '${toInt(r['uses_per_card'])}', after: '${toInt(t['uses_per_card'])}'),
+    (label: 'Valabil (zile)', before: r == null ? null : (r['card_valid_days'] == null ? 'fără limită' : '${r['card_valid_days']}'), after: t['card_valid_days'] == null ? 'fără limită' : '${t['card_valid_days']}'),
+    (label: 'Pe zi / student', before: r == null ? null : (r['daily_limit_per_student'] == null ? 'oricâte' : '${r['daily_limit_per_student']}'), after: t['daily_limit_per_student'] == null ? 'oricâte' : '${t['daily_limit_per_student']}'),
+    (label: 'Se vinde până pe', before: r == null ? null : _propDate(r['ends_at']), after: _propDate(t['ends_at'])),
+  ];
+  return r == null ? rows : rows.where((row) => row.before != row.after).toList();
+}
+
+class _PartnerProposals extends StatefulWidget {
+  const _PartnerProposals({required this.partners, required this.onChanged});
+  final List<Map<String, dynamic>> partners;
+  final VoidCallback onChanged;
+  @override
+  State<_PartnerProposals> createState() => _PartnerProposalsState();
+}
+
+class _PartnerProposalsState extends State<_PartnerProposals> {
+  List<Map<String, dynamic>>? _proposals;
+  List<Map<String, dynamic>> _edits = [];
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = '');
+    try {
+      final r = await Future.wait([
+        api.get('/api/admin/rewards/proposals'),
+        api.get('/api/admin/rewards/partner-edits'),
+      ]);
+      if (mounted) {
+        setState(() {
+          _proposals = asList(r[0]);
+          _edits = asList(r[1]);
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = errMsg(e, 'Nu am putut încărca propunerile.'));
+    }
+  }
+
+  void _done() {
+    _load();
+    widget.onChanged();
+  }
+
+  Future<void> _approve(Map<String, dynamic> proposal, [Map<String, dynamic>? body]) async {
+    await api.post('/api/admin/rewards/proposals/${proposal['id']}/approve', body != null ? {'reward': body} : {});
+    toast(proposal['kind'] == 'stop' ? 'Recompensa a fost oprită.' : 'Propunerea a fost aprobată.', success: true);
+    _done();
+  }
+
+  Future<void> _revert(Map<String, dynamic> edit) async {
+    try {
+      await api.post('/api/admin/rewards/partner-edits/${edit['id']}/revert', {});
+      toast('${_editField[str(edit['field'])] ?? 'Câmpul'} a revenit la textul de dinainte.', success: true);
+      _done();
+    } catch (e) {
+      toast(errMsg(e, 'Nu am putut anula modificarea.'), error: true);
+    }
+  }
+
+  void _openApprove(Map<String, dynamic> p) {
+    final rewardMap = p['reward'] is Map ? asMap(p['reward']) : <String, dynamic>{};
+    final termsMap = p['terms'] is Map ? asMap(p['terms']) : <String, dynamic>{};
+    final draft = <String, dynamic>{
+      ...rewardMap,
+      ...termsMap,
+      'partner_id': p['partner_id'],
+      if (p['reward'] == null) 'is_active': true,
+    };
+    showAkSheet(
+      context,
+      wide: true,
+      builder: (_) => _RewardSheet(
+        reward: null,
+        draft: draft,
+        partners: widget.partners,
+        heading: 'Aprobă propunerea',
+        submitLabel: 'Aprobă',
+        intro: AkNote(
+          text: 'Verifică și stabilește prețul în credite. ${p['kind'] == 'change' ? 'Dacă recompensa are carduri cumpărate, se arhivează și apare una nouă cu aceste condiții; cardurile cumpărate își păstrează reducerea.' : 'Recompensa apare la vânzare după aprobare.'}',
+        ),
+        submit: (body) => _approve(p, body),
+        onSaved: () {},
+      ),
+    );
+  }
+
+  void _openStop(Map<String, dynamic> p) {
+    final title = str(asMap(p['reward'])['title']);
+    showAkSheet(
+      context,
+      builder: (ctx) => AkSheet(
+        title: 'Oprești recompensa?',
+        footer: [
+          AkButton('Renunță', kind: AkBtnKind.ghost, onTap: () => Navigator.of(ctx).pop()),
+          AkButton('Oprește', kind: AkBtnKind.danger, onTap: () {
+            Navigator.of(ctx).pop();
+            _approve(p).catchError((e) => toast(errMsg(e, 'Nu am putut opri recompensa.'), error: true));
+          }),
         ],
-      );
+        children: [
+          Text(
+            '„$title” de la ${str(p['partner_name'])} se arhivează și nu se mai vinde. Cardurile cumpărate rămân valabile până se folosesc sau expiră.',
+            style: akSub,
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openReject(Map<String, dynamic> p) {
+    final ctrl = TextEditingController();
+    var busy = false;
+    showAkSheet(
+      context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AkSheet(
+            title: 'Respingi propunerea?',
+            footer: [
+              AkButton('Renunță', kind: AkBtnKind.ghost, onTap: () => Navigator.of(ctx).pop()),
+              AkButton('Respinge', kind: AkBtnKind.danger, enabled: !busy, onTap: () async {
+                if (ctrl.text.trim().length < 3) {
+                  toast('Scrie motivul, îl vede partenerul.', error: true);
+                  return;
+                }
+                set(() => busy = true);
+                try {
+                  await api.post('/api/admin/rewards/proposals/${p['id']}/reject', {'decision_note': ctrl.text.trim()});
+                  toast('Propunerea a fost respinsă.', success: true);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  _done();
+                } catch (e) {
+                  toast(errMsg(e, 'Nu am putut respinge propunerea.'), error: true);
+                  if (ctx.mounted) set(() => busy = false);
+                }
+              }),
+            ],
+            children: [
+              AkField(label: 'Motivul (îl vede partenerul)', child: AkInput(controller: ctrl, lines: 3, minHeight: 90, maxLength: 500)),
+            ],
+          )),
+    ).whenComplete(ctrl.dispose);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_error.isNotEmpty) return AkLoadFailed(message: _error, onRetry: _load);
+    final proposals = _proposals;
+    if (proposals == null) return const AkSkeletons(count: 2, height: 140);
+    final pending = proposals.where((p) => p['status'] == 'pending').toList();
+    final answered = proposals.where((p) => p['status'] != 'pending').take(10).toList();
+
+    return Gap(gap: 16, children: [
+      Gap(gap: 10, children: [
+        Text('Propuneri în așteptare', style: akLbl.copyWith(fontSize: 16)),
+        if (pending.isEmpty)
+          const AkEmpty('Nicio propunere nouă de la parteneri.')
+        else
+          Gap(gap: 12, children: [
+            for (final p in pending) () {
+              final kind = str(p['kind']);
+              final terms = p['terms'] is Map ? asMap(p['terms']) : null;
+              final reward = p['reward'] is Map ? asMap(p['reward']) : null;
+              final title = str(terms?['title']).isNotEmpty ? str(terms?['title']) : str(reward?['title'], 'Recompensă');
+              final diffs = _proposalChanges(p);
+              return AkCard(pad: true, child: Gap(gap: 10, children: [
+                Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${_propKind[kind] ?? kind} · $title', style: akLbl),
+                    Text('${str(p['partner_name'])} · ${_propWhen(p['created_at'])}', style: akSub),
+                  ])),
+                  const SizedBox(width: 8),
+                  AkTag(_propStatus[str(p['status'])] ?? str(p['status']), kind: AkTagKind.plain),
+                ]),
+                if (kind == 'stop')
+                  Text('Partenerul cere oprirea vânzării. ${toInt(reward?['cards_usable'])} carduri încă de folosit rămân valabile.', style: akSub)
+                else
+                  Gap(gap: 4, children: [
+                    for (final row in diffs)
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        SizedBox(width: 112, child: Text(row.label, style: akSub)),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text.rich(TextSpan(style: PaType.text(13, color: Pa.ink, height: 1.5), children: [
+                          if (row.before != null) ...[
+                            TextSpan(text: row.before!, style: akSub.copyWith(decoration: TextDecoration.lineThrough)),
+                            const TextSpan(text: ' → '),
+                          ],
+                          TextSpan(text: row.after, style: PaType.text(13, weight: FontWeight.w700, color: Pa.ink, height: 1.5)),
+                        ]))),
+                      ]),
+                  ]),
+                if (str(p['note']).isNotEmpty) AkNote(text: '„${str(p['note'])}”'),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  AkButton(
+                    kind == 'stop' ? 'Oprește recompensa' : 'Verifică și aprobă',
+                    small: true,
+                    icon: 'CheckLine',
+                    onTap: () => kind == 'stop' ? _openStop(p) : _openApprove(p),
+                  ),
+                  AkButton('Respinge', small: true, kind: AkBtnKind.ghost, icon: 'CloseLine', onTap: () => _openReject(p)),
+                ]),
+              ]));
+            }(),
+          ]),
+      ]),
+      Gap(gap: 10, children: [
+        Text('Ce au schimbat partenerii pe pagina lor', style: akLbl.copyWith(fontSize: 16)),
+        Text('Apar imediat la studenți. Dacă ceva nu e în regulă, pune înapoi textul de dinainte.', style: akHint),
+        if (_edits.isEmpty)
+          const AkEmpty('Nicio modificare încă.')
+        else
+          AkList(children: [
+            for (final e in _edits) () {
+              final field = str(e['field']);
+              final reverted = e['reverted_at'] != null && str(e['reverted_at']).isNotEmpty;
+              final sameAsCurrent = (e['current_value'] ?? '') == (e['new_value'] ?? '');
+              final tailNote = reverted ? ' · anulată' : !sameAsCurrent ? ' · schimbată din nou după' : '';
+              return AkRow(
+                crossStart: true,
+                body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${str(e['partner_name'])} · ${_editField[field] ?? field}', style: PaType.text(15, weight: FontWeight.w600, color: Pa.ink, height: 1.5)),
+                  Text.rich(TextSpan(style: akSub, children: [
+                    TextSpan(text: str(e['old_value']).isNotEmpty ? str(e['old_value']) : 'gol', style: akSub.copyWith(decoration: TextDecoration.lineThrough)),
+                    const TextSpan(text: ' → '),
+                    TextSpan(text: str(e['new_value']).isNotEmpty ? str(e['new_value']) : 'gol', style: PaType.text(13, weight: FontWeight.w700, color: Pa.ink, height: 1.5)),
+                  ])),
+                  Text('${_propWhen(e['created_at'])}$tailNote', style: akSub),
+                ]),
+                trailing: !reverted && sameAsCurrent
+                    ? AkButton('Anulează', small: true, kind: AkBtnKind.ghost, icon: 'ArrowGoBackLine', onTap: () => _revert(e))
+                    : null,
+              );
+            }(),
+          ]),
+      ]),
+      if (answered.isNotEmpty)
+        Gap(gap: 10, children: [
+          Text('Răspunse recent', style: akLbl.copyWith(fontSize: 16)),
+          AkList(children: [
+            for (final p in answered) () {
+              final kind = str(p['kind']);
+              final terms = p['terms'] is Map ? asMap(p['terms']) : null;
+              final reward = p['reward'] is Map ? asMap(p['reward']) : null;
+              final title = str(terms?['title']).isNotEmpty ? str(terms?['title']) : str(reward?['title']);
+              final decided = str(p['decided_at']).isNotEmpty ? ' pe ${_propWhen(p['decided_at'])}' : '';
+              final note = str(p['decision_note']).isNotEmpty ? ' · ${str(p['decision_note'])}' : '';
+              return AkRow(
+                title: '${str(p['partner_name'])} · ${_propKind[kind] ?? kind} · $title',
+                sub: '${_propStatus[str(p['status'])] ?? str(p['status'])}$decided$note',
+              );
+            }(),
+          ]),
+        ]),
+    ]);
+  }
 }
 
 // ── RewardStats ───────────────────────────────────────────────────────────────
@@ -598,7 +977,7 @@ class _RewardStatsState extends State<_RewardStats> {
           AkSeg<String>(small: true, value: _measure, options: const [('redemptions', 'Folosiri la casă'), ('cards_sold', 'Carduri vândute')], onChanged: (v) => setState(() => _measure = v)),
           ActivityChart(labels: [for (final b in buckets) b.label],
               series: [(label: _measure == 'redemptions' ? 'Folosiri' : 'Carduri', values: [for (final b in buckets) _measure == 'redemptions' ? b.redemptions : b.cards], b: _measure != 'redemptions')]),
-          GestureDetector(onTap: () => setState(() => _table = !_table), child: Text('Vezi ca tabel', style: akLbl.copyWith(color: Pa.b700))),
+          PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => setState(() => _table = !_table), child: Text('Vezi ca tabel', style: akLbl.copyWith(color: Pa.b700)))),
           if (_table) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 280), child: AkCard(flat: true, child: SingleChildScrollView(child: Column(children: [
             for (var i = 0; i < buckets.length; i++) ...[
               if (i > 0) const AkSep(),

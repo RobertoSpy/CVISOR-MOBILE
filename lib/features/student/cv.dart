@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,7 +15,6 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../common/cv_document.dart';
 import 'event_detail.dart' show DashedBox;
-import 'home.dart' show PaPane;
 import 'student_common.dart';
 
 // features/student/cv/StudentCv.tsx with cvModel.ts and CvPreviewSheet.tsx
@@ -58,7 +58,7 @@ class _StudentCvScreenState extends ConsumerState<StudentCvScreen> {
       final ok = await confirmSheet(context, title: d.s('cv.privateConfirmTitle'), message: d.s('cv.privateConfirmBody'), cancel: d.s('cv.keepPublic'), confirm: d.s('cv.makePrivate'));
       if (!ok) return;
     }
-    setState(() => _switching = true);
+    if (mounted) setState(() => _switching = true);
     try {
       final result = asMap(await api.patch('/api/cv/me/visibility', {'visibility': public ? 'public' : 'private'}));
       if (mounted) {
@@ -77,7 +77,9 @@ class _StudentCvScreenState extends ConsumerState<StudentCvScreen> {
     try {
       await api.patch('/api/cv/entries/${e['id']}/featured', {'is_featured': !truthy(e['is_featured'])});
       if (mounted) _setOptimistic({...data, 'entries': [for (final x in asList(data['entries'])) x['id'] == e['id'] ? {...x, 'is_featured': !truthy(e['is_featured'])} : x]});
-    } catch (error) { toast('$error', error: true); }
+    } catch (_) {
+      // StudentCv.tsx:78: the star simply stays as it was.
+    }
   }
 
   Future<void> _edit(Map<String, dynamic> e) async {
@@ -115,6 +117,9 @@ class _StudentCvScreenState extends ConsumerState<StudentCvScreen> {
     final skills = skillCount.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final memberships = asList(data['memberships']).where((m) => str(m['org_name']).isNotEmpty).toList();
     final honors = asList(data['honors']);
+    // Distinctions organizations gave ("Voluntarul lunii" …).
+    final orgAwards = asList(data['org_awards']);
+    final distinctionCount = honors.length + orgAwards.length;
     final name = str(p['name'], str(cv['full_name']));
     final avatar = str(p['avatarUrl'], str(p['avatar_url'], str(cv['avatar_url'])));
     final bio = str(p['bio'], str(cv['summary']));
@@ -125,7 +130,7 @@ class _StudentCvScreenState extends ConsumerState<StudentCvScreen> {
     final sub = [verified ? d.s('common.verifiedStudent') : null, [p['university_name'], p['faculty_name']].where((x) => x != null && '$x'.isNotEmpty).join(', ')].where((x) => x != null && x.isNotEmpty).join(' · ');
 
     String roleName(dynamic r) => r == 'project_manager' ? d.s('cv.rolePm') : r == 'volunteer' ? d.s('cv.roleVolunteer') : d.s('cv.roleParticipant');
-    final tabs = [('volunteering', d.s('cv.volunteering'), memberships.length + volunteering.length), ('events', d.s('cv.events'), events.length), ('distinctions', d.s('cv.distinctions'), honors.length)];
+    final tabs = [('volunteering', d.s('cv.volunteering'), memberships.length + volunteering.length), ('events', d.s('cv.events'), events.length), ('distinctions', d.s('cv.distinctions'), distinctionCount)];
 
     Widget entryCard(Map<String, dynamic> e) {
       final featured = truthy(e['is_featured']);
@@ -229,7 +234,24 @@ class _StudentCvScreenState extends ConsumerState<StudentCvScreen> {
     } else if (_tab == 'events') {
       entryList.addAll(events.isEmpty ? [empty(d.s('cv.emptyEvents'))] : events.map(entryCard));
     } else {
-      entryList.addAll(honors.isEmpty ? [empty(d.s('cv.emptyDistinctions'))] : honors.map((h) => Container(
+      entryList.addAll([
+        for (final a in orgAwards) Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Pa.line))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Container(width: 40, height: 40, decoration: BoxDecoration(color: Pa.a50, borderRadius: BorderRadius.circular(13)), child: const Center(child: PaIcon('trophy', size: 20, color: Pa.a700))),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(d.t('orgAwards.kinds.${a['kind']}.name'), style: PaType.title),
+                Text([str(a['awarded_by']), str(a['event_title'], str(asMap(a['period_label'])[d.isEn ? 'en' : 'ro']))].where((x) => x.isNotEmpty).join(' · '), style: PaType.sub),
+              ])),
+            ]),
+            if (str(a['note']).isNotEmpty) ...[const SizedBox(height: 8), Text('„${a['note']}”', style: PaType.text(14, color: Pa.muted))],
+          ]),
+        ),
+      ]);
+      entryList.addAll(honors.isEmpty ? (orgAwards.isNotEmpty ? const <Widget>[] : [empty(d.s('cv.emptyDistinctions'))]) : honors.map((h) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Pa.line))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -272,7 +294,7 @@ class _StudentCvScreenState extends ConsumerState<StudentCvScreen> {
           ]),
           const SizedBox(height: 14),
           PaKpis(start: true, items: [('${confirmed.length + memberships.length}', d.s('cv.confirmed')), ('${hours % 1 == 0 ? hours.toInt() : hours} h', d.s('cv.hours')),
-            ('${honors.length}', honors.length == 1 ? d.s('cv.honorOne') : d.s('cv.honors'))]),
+            ('$distinctionCount', distinctionCount == 1 ? d.s('cv.honorOne') : d.s('cv.honors'))]),
           const SizedBox(height: 14),
           Row(children: [
             Expanded(child: PaButton(d.s('cv.preview'), icon: 'eye', block: true, onTap: () => context.push('/app/cv/preview'))),
@@ -296,7 +318,7 @@ class _StudentCvScreenState extends ConsumerState<StudentCvScreen> {
           ],
         ])),
         PaSegmented(items: [for (final t in tabs) '${t.$2} · ${t.$3}'], index: tabs.indexWhere((t) => t.$1 == _tab), onChanged: (i) => setState(() => _tab = tabs[i].$1)),
-        PaPane(key: ValueKey(_tab), child: PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: entryList))),
+        DirectionalSwitcher(index: tabs.indexWhere((t) => t.$1 == _tab), child: PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: entryList))),
         Text(d.s('cv.note'), textAlign: TextAlign.center, style: PaType.hint),
       ],
     );
@@ -388,7 +410,7 @@ class _DescriptionSheetState extends ConsumerState<_DescriptionSheet> {
   }
 }
 
-/// `.seg.mini` whose buttons carry an icon before the label (CV visibility).
+/// `.seg.mini` whose buttons carry an icon before the label (CV visibility), with sliding white pill.
 class PaSegmentedIcons extends StatelessWidget {
   const PaSegmentedIcons({super.key, required this.items, required this.index, required this.onChanged, this.mini = false, this.enabled = true});
   final List<(String, String)> items;
@@ -396,26 +418,57 @@ class PaSegmentedIcons extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final bool mini, enabled;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
-        child: Row(children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(child: Semantics(selected: i == index, child: PaPressable(
-              onTap: enabled ? () => onChanged(i) : null, scale: 1,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200), height: mini ? 32 : 42, alignment: Alignment.center,
-                decoration: BoxDecoration(color: i == index ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(mini ? 10 : 12),
-                    boxShadow: i == index ? const [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))] : null),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  PaIcon(items[i].$1, size: 14, color: i == index ? Pa.b800 : Pa.soft),
-                  const SizedBox(width: 4),
-                  Text(items[i].$2, style: PaType.text(mini ? 12 : 13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist)),
-                ]),
-              ),
-            ))),
-          ],
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final count = items.length;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          const gap = 4.0;
+          final slotW = count > 0 ? (c.maxWidth - gap * (count - 1)) / count : 0.0;
+          final active = count > 0 ? index.clamp(0, count - 1) : 0;
+          return Stack(
+            children: [
+              if (count > 0 && slotW > 0)
+                AnimatedPositioned(
+                  duration: Duration(milliseconds: reduced ? 0 : 240),
+                  curve: const Cubic(0.2, 0.85, 0.25, 1),
+                  left: active * (slotW + gap),
+                  top: 0,
+                  bottom: 0,
+                  width: slotW,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(mini ? 10 : 12),
+                      boxShadow: const [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))],
+                    ),
+                  ),
+                ),
+              Row(children: [
+                for (var i = 0; i < count; i++) ...[
+                  if (i > 0) const SizedBox(width: gap),
+                  Expanded(child: Semantics(selected: i == index, child: PaPressable(
+                    onTap: enabled ? () { if (i != index) onChanged(i); } : null,
+                    child: SizedBox(
+                      height: mini ? 32 : 42,
+                      child: Center(
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          PaIcon(items[i].$1, size: 14, color: i == index ? Pa.b800 : Pa.soft),
+                          const SizedBox(width: 4),
+                          Text(items[i].$2, style: PaType.text(mini ? 12 : 13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist)),
+                        ]),
+                      ),
+                    ),
+                  ))),
+                ],
+              ]),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }

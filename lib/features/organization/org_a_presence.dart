@@ -1,3 +1,5 @@
+import '../../core/ui/motion.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,12 +69,12 @@ class _OaPresenceState extends ConsumerState<OaPresence> {
     setState(() { _generating = true; _error = ''; });
     try {
       final data = asMap(await api.post('/api/cv/generate-code/${widget.oppId}', {'duration_hours': _hours}));
-      setState(() {
+      if (mounted) { setState(() {
         _code = str(data['code']);
         _expiresAt = data['expires_at']?.toString();
         _hours = toInt(data['valid_duration_hours'], _hours);
         _qrExpired = false;
-      });
+      }); }
     } catch (e) {
       setState(() => _error = e is ApiError && e.message != 'Something went wrong' ? e.message : 'Eroare la generare cod QR.');
     } finally {
@@ -85,10 +87,10 @@ class _OaPresenceState extends ConsumerState<OaPresence> {
     setState(() { _savingMode = true; _error = ''; });
     try {
       await api.patch('/api/cv/checkin-mode/${widget.oppId}', {'mode': mode});
-      setState(() {
+      if (mounted) { setState(() {
         _mode = mode;
         if (mode == 'organizer_scans') { _code = null; _expiresAt = null; }
-      });
+      }); }
     } catch (e) {
       setState(() => _error = e is ApiError && e.message != 'Something went wrong' ? e.message : 'Nu am putut schimba modul de prezență.');
     } finally {
@@ -152,7 +154,7 @@ class _OaPresenceState extends ConsumerState<OaPresence> {
           onChanged: (i) { if (!_savingMode) _setMode(i == 1 ? 'organizer_scans' : 'student_scans'); })),
       if (exp) PaNote(d.t('$p.expired'), tone: PaNoteTone.amber),
       if (_error.isNotEmpty) PaNote(_error, tone: PaNoteTone.red),
-      body,
+      DirectionalSwitcher(index: _organizerScans ? 1 : 0, child: body),
     ]);
   }
 }
@@ -173,9 +175,34 @@ class _OaScannerState extends ConsumerState<OaScanner> {
   bool _busy = false;
   String _lastToken = '';
   DateTime _lastAt = DateTime.fromMillisecondsSinceEpoch(0);
+  /// How long a scan's result stays over the camera: a success closes the camera after it, an error lets it scan again.
+  static const _flashMs = 1500;
+  Map<String, dynamic>? _flash;
+  Timer? _flashTimer;
+  final _resultKey = GlobalKey();
 
   @override
-  void dispose() { _camera?.dispose(); super.dispose(); }
+  void dispose() { _flashTimer?.cancel(); _camera?.dispose(); super.dispose(); }
+
+  /// Once per scan: the result over the camera, then (a success) the camera closes and the card comes into view.
+  void _showFlash(Map<String, dynamic> outcome) {
+    if (_camera == null) return;
+    _flashTimer?.cancel();
+    setState(() => _flash = outcome);
+    _flashTimer = Timer(const Duration(milliseconds: _flashMs), () {
+      if (!mounted) return;
+      setState(() => _flash = null);
+      if (outcome['ok'] != true) return;
+      _stop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _resultKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          Scrollable.ensureVisible(ctx, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+              duration: MediaQuery.disableAnimationsOf(ctx) ? Duration.zero : const Duration(milliseconds: 300));
+        }
+      });
+    });
+  }
 
   void _start() => setState(() { _cameraError = ''; _outcome = null; _camera = MobileScannerController(formats: const [BarcodeFormat.qrCode]); });
   void _stop() { _camera?.dispose(); setState(() => _camera = null); }
@@ -190,17 +217,19 @@ class _OaScannerState extends ConsumerState<OaScanner> {
     try {
       final data = asMap(await api.post('/api/cv/checkin/${widget.oppId}', {'token': token}));
       final program = truthy(data['program']);
-      setState(() {
+      if (mounted) { setState(() {
         _outcome = {
           'ok': true, 'name': str(data['student_name']), 'already': truthy(data['already_checked_in']),
           if (program) 'attended': toInt(data['attended']), if (program) 'held': toInt(data['held']),
           'interview': truthy(data['interview']), 'meeting': truthy(data['meeting']),
         };
         if (!truthy(data['already_checked_in'])) _checked.insert(0, str(data['student_name']));
-      });
+      }); }
+      _showFlash(_outcome!);
       HapticFeedback.mediumImpact();
     } catch (e) {
       setState(() => _outcome = {'ok': false, 'message': e is ApiError ? (e.status == null ? 'Fără conexiune. Încearcă din nou.' : e.message == 'Something went wrong' ? 'Scanarea nu a reușit.' : e.message) : 'Fără conexiune. Încearcă din nou.'});
+      _showFlash(_outcome!);
     } finally {
       _busy = false;
     }
@@ -235,12 +264,15 @@ class _OaScannerState extends ConsumerState<OaScanner> {
           ))]);
         }),
         Positioned(left: 0, right: 0, bottom: 18, child: Text(running ? d.t('$p.scanHint') : d.t('$p.scanIdle'), textAlign: TextAlign.center, style: PaType.text(13, weight: FontWeight.w600, color: Pa.e100))),
+        if (_flash != null) _ScanFlash(key: ValueKey(_flash), ok: _flash!['ok'] == true, name: str(_flash!['name']), text: _flash!['ok'] == true ? _text(_flash!) : str(_flash!['message'])),
       ])),
       running
           ? PaButton(d.t('$p.stopCamera'), kind: PaBtnKind.soft, size: PaBtnSize.lg, block: true, onTap: _stop)
-          : PaButton(d.t('$p.startCamera'), icon: 'qr', size: PaBtnSize.lg, block: true, onTap: _start),
+          : PaButton(_checked.isNotEmpty || o != null ? d.t('$p.scanNext') : d.t('$p.startCamera'), icon: 'qr', size: PaBtnSize.lg, block: true, onTap: _start),
+      if (!running) Text(d.t('$p.inAppOnly'), textAlign: TextAlign.center, style: PaType.hint),
       if (_cameraError.isNotEmpty) PaNote(_cameraError, tone: PaNoteTone.red),
       if (o != null && o['ok'] == true) PaRise(key: ValueKey(o), child: Container(
+        key: _resultKey,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), color: again ? Pa.a50 : null,
             gradient: again ? null : const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(140), colors: [Pa.e700, Pa.e500])),
@@ -265,4 +297,37 @@ class _OaScannerState extends ConsumerState<OaScanner> {
       ])),
     ]);
   }
+}
+
+/// `.scanflash` over the camera: emerald (a success, with the name) or red (an error), a white tile with the mark.
+class _ScanFlash extends StatelessWidget {
+  const _ScanFlash({super.key, required this.ok, required this.name, required this.text});
+  final bool ok;
+  final String name, text;
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        // pa-fade .25s; the tile pops in over .4s
+        tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 400), curve: Pa.ease,
+        builder: (context, t, _) => Opacity(
+          opacity: (t / .625).clamp(0, 1),
+          child: Container(
+            color: ok ? const Color(0xD1064E3B) : const Color(0xC77F1D1D),
+            padding: const EdgeInsets.all(24),
+            alignment: Alignment.center,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Transform.scale(scale: .8 + .2 * t, child: Container(
+                width: 72, height: 72,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+                child: Center(child: PaIcon(ok ? 'check' : 'close', size: 40, color: ok ? Pa.e700 : Pa.danger)),
+              )),
+              const SizedBox(height: 10),
+              if (ok) ...[
+                Text(name, textAlign: TextAlign.center, style: PaType.text(20, weight: FontWeight.w800, color: Colors.white, height: 1.2)),
+                const SizedBox(height: 10),
+              ],
+              Opacity(opacity: .9, child: Text(text, textAlign: TextAlign.center, style: PaType.text(13, color: Colors.white))),
+            ]),
+          ),
+        ),
+      );
 }

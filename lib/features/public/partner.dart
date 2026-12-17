@@ -18,7 +18,7 @@ import '../../core/exports/pdf_document.dart';
 import '../../core/exports/preview.dart';
 import '../../core/exports/markup.dart';
 import 'site_page.dart';
-
+import '../../core/ui/motion.dart';
 class PartnerScannerScreen extends StatefulWidget {
   const PartnerScannerScreen({super.key, this.secret});
   final String? secret;
@@ -122,10 +122,10 @@ class _PartnerState extends State<PartnerScannerScreen> {
   }
 
   Future<void> _loadReport() async {
-    setState(() {
+    if (mounted) { setState(() {
       _reporting = true;
       _error = null;
-    });
+    }); }
     try {
       final data = asMap(
         await api.partner(
@@ -286,7 +286,7 @@ class _PartnerState extends State<PartnerScannerScreen> {
                 child: Column(
                   children: [
                     const Text('Valid'),
-                    Text('-${_outcome!['percent']}%', style: PaType.disp(60)),
+                    AnimatedNumberText('-${_outcome!['percent']}%', style: PaType.disp(60)),
                     Text(str(_outcome!['student_name']), style: PaType.title),
                     Text(
                       'Nivel ${_outcome!['level']} · ${_outcome!['reward_title']}',
@@ -315,12 +315,12 @@ class _PartnerState extends State<PartnerScannerScreen> {
               children: [
                 Text('Ultimele reduceri', style: PaType.h3),
                 for (final row in asList(_summary!['recent']))
-                  ListTile(
+                  PressScale(child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(str(row['student_name'])),
                     subtitle: Text(str(row['reward_title'])),
                     trailing: Text('-${row['percent']}%'),
-                  ),
+                  )),
               ],
             ),
           ),

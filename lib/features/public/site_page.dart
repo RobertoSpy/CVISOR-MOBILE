@@ -162,7 +162,7 @@ class PublicHero extends StatelessWidget {
           for (final (i, (label, href)) in crumbs.indexed) ...[
             if (i > 0) ...[const SizedBox(width: 8), Text('/', style: _crumb), const SizedBox(width: 8)],
             href == null ? Text(label.toUpperCase(), style: _crumb)
-                : PaPressable(onTap: () => context.go(href), scale: 1, child: Text(label.toUpperCase(), style: _crumb)),
+                : PaPressable(onTap: () => context.go(href), child: Text(label.toUpperCase(), style: _crumb)),
           ],
         ])),
         const SizedBox(height: 22),
@@ -173,13 +173,11 @@ class PublicHero extends StatelessWidget {
         Flexible(child: Text(eyebrow.toUpperCase(), style: PaType.monoLabel(size: 12, color: Pa.b700, weight: FontWeight.w400, height: 1.5).copyWith(letterSpacing: .96))),
       ]),
       SizedBox(height: crumbs.isEmpty ? 20 : 18),
-      Text.rich(
-        TextSpan(style: PaType.disp(46, height: .9, color: const Color(0xFF0B1630), tracking: -.025), children: [
-          TextSpan(text: title),
-          if (highlight?.isNotEmpty == true) TextSpan(text: ' $highlight', style: const TextStyle(color: Pa.b600)),
-        ]),
-        textAlign: TextAlign.center,
-      ),
+      // .pg-h1 { text-wrap: balance }
+      BalancedText(title, textAlign: TextAlign.center, style: PaType.disp(46, height: .9, color: const Color(0xFF0B1630), tracking: -.025), spans: [
+        TextSpan(text: title),
+        if (highlight?.isNotEmpty == true) TextSpan(text: ' $highlight', style: const TextStyle(color: Pa.b600)),
+      ]),
       if (lead?.isNotEmpty == true) ...[
         const SizedBox(height: 24),
         Text(lead!, textAlign: TextAlign.center, style: PaType.text(17, color: const Color(0xFF475673), height: 1.6)),
@@ -323,7 +321,7 @@ class SiteFooter extends ConsumerWidget {
           const SizedBox(height: 12),
           for (final (i, (label, onTap)) in items.indexed) ...[
             if (i > 0) const SizedBox(height: 8),
-            PaPressable(onTap: onTap, scale: 1, child: Text(label, style: link)),
+            PaPressable(onTap: onTap, child: Text(label, style: link)),
           ],
         ]);
     Widget social(IconData icon, String label, String url) => Semantics(
@@ -338,7 +336,9 @@ class SiteFooter extends ConsumerWidget {
         );
     final giant = (width * .22).clamp(0.0, 208.0);
     // `.nx-theme` paints the page ground: the footer covers whatever glows sit behind it.
-    return ColoredBox(color: const Color(0xFFF3F6FB), child: Stack(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const _FooterWaves(),
+      ColoredBox(color: const Color(0xFFF8FAFF), child: Stack(children: [
       // the top wash: blue then emerald, barely there
       const Positioned(left: 0, right: 0, top: 0, height: 160, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.topCenter, end: Alignment.bottomCenter,
@@ -351,7 +351,7 @@ class SiteFooter extends ConsumerWidget {
             .copyWith(fontVariations: [const FontVariation('wght', 800), const FontVariation('wdth', 100), FontVariation('opsz', giant.clamp(12, 96).toDouble())])),
       )))),
       Padding(
-        padding: EdgeInsets.fromLTRB(20, 40, 20, 24 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(20, 48, 20, 20 + MediaQuery.paddingOf(context).bottom),
         child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1152), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Align(alignment: Alignment.centerLeft, child: PaPressable(
             onTap: () => context.go('/'), scale: .98, semanticLabel: n('home'),
@@ -404,8 +404,55 @@ class SiteFooter extends ConsumerWidget {
           ),
         ]))),
       ),
-    ]));
+    ])),
+    ]);
   }
+}
+
+/// PaperFooter.tsx places three moving waves before the footer's torn top edge.
+class _FooterWaves extends StatelessWidget {
+  const _FooterWaves();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(child: SizedBox(
+    height: 280,
+    child: Flow(
+      delegate: _FooterWaveLayout(context, MediaQuery.sizeOf(context).height, Scrollable.maybeOf(context)?.position),
+      children: [
+        for (final part in ['wa', 'wb', 'wc', 'edge'])
+          SvgPicture.asset('assets/images/footer-$part.svg', fit: BoxFit.fill),
+      ],
+    ),
+  ));
+}
+
+class _FooterWaveLayout extends FlowDelegate {
+  _FooterWaveLayout(this.context, this.viewport, this.position) : super(repaint: position);
+
+  final BuildContext context;
+  final double viewport;
+  final ScrollPosition? position;
+
+  @override
+  BoxConstraints getConstraintsForChild(int index, BoxConstraints constraints) =>
+      BoxConstraints.tightFor(width: constraints.maxWidth, height: index == 3 ? 120 : 260);
+
+  @override
+  void paintChildren(FlowPaintingContext flow) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy + 10;
+    final reveal = ((viewport - top) / (viewport * .6)).clamp(0.0, 1.0);
+    const travel = [140.0, 200.0, 260.0];
+    for (var index = 0; index < travel.length; index++) {
+      flow.paintChild(index, transform: Matrix4.translationValues(0, 80 + travel[index] * (1 - reveal), 0));
+    }
+    flow.paintChild(3, transform: Matrix4.translationValues(0, 200, 0));
+  }
+
+  @override
+  bool shouldRepaint(_FooterWaveLayout oldDelegate) =>
+      oldDelegate.position != position || oldDelegate.viewport != viewport || oldDelegate.context != context;
 }
 
 

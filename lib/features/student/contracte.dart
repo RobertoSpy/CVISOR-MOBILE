@@ -12,6 +12,7 @@ import 'contract_docs.dart';
 import 'form_kit.dart';
 import 'more_kit.dart';
 import 'student_common.dart';
+import '../../core/ui/motion.dart';
 
 // app/(student)/app/contracte/page.tsx: the volunteer's contracts with their organizations (Law 78/2014),
 // the certificates issued, asking for a certificate or ending a contract. The page writes its Romanian
@@ -170,7 +171,7 @@ class _StudentContractsScreenState extends ConsumerState<StudentContractsScreen>
             if (i > 0) const SizedBox(height: 6),
             Material(
               color: Pa.e50, borderRadius: BorderRadius.circular(22), clipBehavior: Clip.antiAlias,
-              child: InkWell(
+              child: PressScale(child: InkWell(
                 onTap: () => printCertificate(v).catchError((_) {}),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 60), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -185,7 +186,7 @@ class _StudentContractsScreenState extends ConsumerState<StudentContractsScreen>
                     const PaIcon('download', color: Pa.ink),
                   ]),
                 ),
-              ),
+              )),
             ),
           ],
         ],
@@ -275,7 +276,7 @@ class _SignContractState extends ConsumerState<_SignContract> {
       Text('Datele rămân doar pe acest contract și le vede doar organizația. Nu apar în profilul sau în CV-ul tău.', style: PaType.text(12, color: slate500, height: 16 / 12)),
       if (_error != null) PaNote('Completează: $_error', tone: PaNoteTone.red),
       PaPressable(
-        onTap: () => setState(() => _accepted = !_accepted), scale: 1,
+        onTap: () => setState(() => _accepted = !_accepted),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: slate200)),

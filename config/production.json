@@ -4,6 +4,6 @@
   "SITE_BASE": "https://cvisor.ro",
   "MEDIA_BASE": "https://cdn.cvisor.ro",
   "VERIFY": false,
-  "FEATURE_VOLUNTEER_CONTRACTS": false,
+  "FEATURE_VOLUNTEER_CONTRACTS": true,
   "DEV_TOOLS": false
 }

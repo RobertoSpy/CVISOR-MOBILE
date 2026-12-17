@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api.dart';
+import '../../core/external_links.dart';
 import '../../core/ui/web_qr.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
@@ -16,6 +17,7 @@ import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import 'student_common.dart';
+import '../../core/ui/motion.dart';
 
 // features/student/credits/RewardParts.tsx, RewardPassSheet.tsx, features/rewards/rewardFilters.ts
 // and app/(student)/app/partners/[id]/page.tsx.
@@ -129,7 +131,7 @@ class WalletCards extends ConsumerWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Row(children: [
                   Expanded(child: Text(str(asMap(r['partner'])['name']), style: PaType.text(13, weight: FontWeight.w700, color: Colors.white.withValues(alpha: .92)))),
-                  Text('−${asMap(r['card'])['purchased_percent'] ?? shownPercent(r)}%', style: PaType.disp(26, height: 1.2, color: Colors.white, tracking: -.02)),
+                  AnimatedNumberText('−${asMap(r['card'])['purchased_percent'] ?? shownPercent(r)}%', style: PaType.disp(26, height: 1.2, color: Colors.white, tracking: -.02)),
                 ]),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(str(r['title']), style: PaType.text(15, weight: FontWeight.w700, color: Colors.white, height: 1.25)),
@@ -171,7 +173,7 @@ class RewardRow extends ConsumerWidget {
             Text(str(asMap(r['partner'])['name']), style: PaType.sub),
           ])),
           const SizedBox(width: 12),
-          Text('−${shownPercent(r)}%', style: PaType.num(PaType.disp(24, height: 1.2, tracking: -.02, color: r['my_percent'] != null ? Pa.e700 : Pa.soft))),
+          AnimatedNumberText('−${shownPercent(r)}%', style: PaType.disp(24, height: 1.2, tracking: -.02, color: r['my_percent'] != null ? Pa.e700 : Pa.soft)),
         ]),
       ),
       if (tiers.isNotEmpty) ...[const SizedBox(height: 10), Text(tiers, style: PaType.hint)],
@@ -233,6 +235,18 @@ class _RewardSheetState extends ConsumerState<_RewardSheet> {
         ])),
       ]),
       if (str(p['description']).isNotEmpty) Text(str(p['description']), style: PaType.sub.copyWith(fontSize: 14, height: 1.5)),
+      if ([p['opening_hours'], p['phone'], p['website']].any((v) => str(v).isNotEmpty)) Builder(builder: (_) {
+        Widget line(String icon, Widget text) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [PaIcon(icon, size: 16, color: Pa.muted), const SizedBox(width: 6), Flexible(child: text)]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (str(p['opening_hours']).isNotEmpty) line('clock', Text.rich(TextSpan(style: PaType.sub, children: [
+          TextSpan(text: c('partnerHours'), style: const TextStyle(fontWeight: FontWeight.w700)), TextSpan(text: ' ${p['opening_hours']}')]))),
+        if (str(p['phone']).isNotEmpty) ...[const SizedBox(height: 6), PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => openExternal('tel:${str(p['phone']).replaceAll(RegExp(r'[^\d+]'), '')}'),
+            child: line('phone', Text(str(p['phone']), style: PaType.sub))))],
+        // "https://www.cafenea.ro/meniu" -> "cafenea.ro/meniu", for the link's text.
+        if (str(p['website']).isNotEmpty) ...[const SizedBox(height: 6), PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => openExternal(str(p['website'])),
+            child: line('globe', Text(str(p['website']).replaceFirst(RegExp(r'^https?://(www\.)?'), '').replaceFirst(RegExp(r'/$'), ''), style: PaType.sub.copyWith(color: Pa.b700)))))],
+      ]);
+      }),
       if (str(r['description']).isNotEmpty) Text(str(r['description']), style: PaType.sub.copyWith(fontSize: 14, height: 1.5)),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PaMono(c('tiersTitle')),
@@ -241,7 +255,8 @@ class _RewardSheetState extends ConsumerState<_RewardSheet> {
           for (final lvl in [1, 2, 3, 4, 5]) ...[
             if (lvl > 1) const SizedBox(width: 8),
             Expanded(child: Builder(builder: (_) {
-              final pct = toInt(levels.where((t) => toInt(t['level']) == lvl).firstOrNull?['percent']);
+              // Discounts stack: a level without its own tier keeps the one below it.
+              final pct = levels.where((t) => toInt(t['level']) <= lvl).fold(0, (best, t) => toInt(t['percent']) > best ? toInt(t['percent']) : best);
               final on = lvl == level, got = lvl < level;
               return Container(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -249,7 +264,7 @@ class _RewardSheetState extends ConsumerState<_RewardSheet> {
                 child: Column(children: [
                   Text(c('tierLine', {'n': lvl}), style: PaType.text(11, weight: FontWeight.w600, color: on ? const Color(0xFFDBEAFE) : Pa.soft)),
                   const SizedBox(height: 2),
-                  Text(pct > 0 ? '$pct%' : '–', style: PaType.num(PaType.disp(18, height: 1, tracking: 0, color: on ? Colors.white : Pa.b800))),
+                  AnimatedNumberText(pct > 0 ? '$pct%' : '–', style: PaType.disp(18, height: 1, tracking: 0, color: on ? Colors.white : Pa.b800)),
                 ]),
               );
             })),
@@ -376,7 +391,7 @@ class _RewardPassState extends ConsumerState<_RewardPass> with WidgetsBindingObs
               Text(str(pass?['partner_name'], str(partner['name'])), style: PaType.text(14, weight: FontWeight.w700, color: Colors.white)),
               Text(str(pass?['reward_title'], str(r['title'])), style: PaType.text(13, color: Colors.white.withValues(alpha: .85))),
             ])),
-            Text('−${pass?['percent'] ?? card['purchased_percent'] ?? r['my_percent'] ?? 0}%', style: PaType.num(PaType.disp(34, height: 1.2, color: Colors.white, tracking: -.02))),
+            AnimatedNumberText('−${pass?['percent'] ?? card['purchased_percent'] ?? r['my_percent'] ?? 0}%', style: PaType.disp(34, height: 1.2, color: Colors.white, tracking: -.02)),
           ]),
           Text('${str(pass?['student_name'])}${pass != null ? ' · ${p('verified')} · ${p('level', {'n': pass['level']})}' : ''}',
               style: PaType.text(14, weight: FontWeight.w600, color: Colors.white)),
@@ -391,8 +406,7 @@ class _RewardPassState extends ConsumerState<_RewardPass> with WidgetsBindingObs
               : Text(_error.isNotEmpty ? _error : p('loading'), textAlign: TextAlign.center, style: PaType.hint),
         )),
         const SizedBox(height: 10),
-        Text('$clockText${pass != null && !expired ? ' · ${p('changesIn', {'n': secondsLeft})}' : ''}',
-            style: PaType.num(PaType.text(13, weight: FontWeight.w600, color: Pa.e700))),
+        Text('$clockText${pass != null && !expired ? ' · ${p('changesIn', {'n': secondsLeft})}' : ''}', style: PaType.num(PaType.text(13, weight: FontWeight.w600, color: Pa.e700))),
         const SizedBox(height: 10),
         Text('${p('showAtCounter')} · ${usesLeft == 1 ? p('oneLeft') : p('usesLeft', {'n': usesLeft})}${card['expires_at'] != null ? ' · ${p('validUntil', {'date': fmtDate(card['expires_at'], 'd MMM', d.locale)})}' : ''}',
             textAlign: TextAlign.center, style: PaType.sub),
@@ -440,7 +454,7 @@ class StudentPartnerScreen extends ConsumerWidget {
 
     final address = str(partner['address']);
     // `.bleed{margin:-16px -16px 0}`: the cover starts right under the header, so this page has no top padding.
-    return PaPage(padding: EdgeInsets.fromLTRB(16, 0, 16, 40 + MediaQuery.paddingOf(context).bottom), onRefresh: () async => revalidate(ref, rewardsKey), children: [
+    return PaPage(padding: EdgeInsets.fromLTRB(16, 0, 16, (ShellScope.tabbarOf(context) ? 120 : 40) + MediaQuery.paddingOf(context).bottom), onRefresh: () async => revalidate(ref, rewardsKey), children: [
       Bleed(child: Stack(clipBehavior: Clip.none, children: [
         PaCover(tone: CoverTone.amber, height: 180, wave: true, seed: partner['id'] ?? 0, child: Positioned(top: 16, left: 16, child: back)),
       ])),
@@ -456,7 +470,6 @@ class StudentPartnerScreen extends ConsumerWidget {
             const SizedBox(height: 8),
             PaPressable(
               onTap: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}'), mode: LaunchMode.externalApplication),
-              scale: 1,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Container(width: 40, height: 40, decoration: BoxDecoration(color: Pa.a50, borderRadius: BorderRadius.circular(13)),
                     child: const Center(child: PaIcon('pin', size: 18, color: Pa.a700))),
@@ -482,7 +495,7 @@ class StudentPartnerScreen extends ConsumerWidget {
                   Expanded(child: Text(str(r['title']), style: PaType.title.copyWith(color: Pa.ink))),
                   const SizedBox(width: 10), // .between gap
                   // span.disp inherits the card's line-height 1.5: a 39px line, which sets the row's height
-                  Text('−${shownPercent(r)}%', style: PaType.num(PaType.disp(26, height: 1.5, color: Pa.e700, tracking: -.02))),
+                  AnimatedNumberText('−${shownPercent(r)}%', style: PaType.disp(26, height: 1.5, color: Pa.e700, tracking: -.02)),
                 ]),
                 if (tiers.isNotEmpty) ...[const SizedBox(height: 8), CssText(tiers.map((t) => p('fromLevel', {'n': t['level'], 'p': t['percent']})).join(' · '), style: PaType.sub)],
                 const SizedBox(height: 8),

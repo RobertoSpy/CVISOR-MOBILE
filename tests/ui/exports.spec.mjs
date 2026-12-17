@@ -86,6 +86,8 @@ test('CV opens a paged PDF preview and downloads those exact bytes', async ({ pa
   // The download button is painted while the CV loads, but only accepts taps once the document is shown.
   await expectText(page, 'AUDIT STUDENT');
   // As on the web, the page shows the CV document; "Descarcă PDF" opens the A4 export.
+  // The button is painted before the CV's data arrives, and does nothing until then.
+  await expectText(page, 'Student headline');
   await tapText(page, 'Descarcă PDF');
   const hash = await verifyPreview(page, 'cv');
   await page.evaluate(() => {

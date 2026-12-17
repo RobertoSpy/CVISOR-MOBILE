@@ -1,4 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -8,7 +10,6 @@ import 'core/theme/tokens.dart';
 import 'core/theme/type.dart';
 import 'router.dart';
 import 'core/session.dart';
-import 'core/gamification.dart';
 import 'core/environment.dart';
 import 'core/dev_tools.dart';
 
@@ -31,7 +32,7 @@ class _CvisorAppState extends ConsumerState<CvisorApp> with WidgetsBindingObserv
     if (_lastResume != null && now.difference(_lastResume!).inSeconds < 5) return;
     _lastResume = now;
     ref.read(sessionProvider.notifier).refresh();
-    revalidateWhere(ref, isGamificationCacheKey);
+    revalidateAll();
   }
   @override
   Widget build(BuildContext context) {
@@ -41,6 +42,11 @@ class _CvisorAppState extends ConsumerState<CvisorApp> with WidgetsBindingObserv
       title: 'CVISOR',
       debugShowCheckedModeBanner: false,
       routerConfig: router,
+      scrollBehavior: kIsWeb
+          ? const MaterialScrollBehavior().copyWith(
+              dragDevices: {...const MaterialScrollBehavior().dragDevices, PointerDeviceKind.mouse},
+            )
+          : null,
       locale: Locale(locale),
       supportedLocales: const [Locale('ro'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

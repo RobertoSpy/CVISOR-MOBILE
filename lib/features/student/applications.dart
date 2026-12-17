@@ -1,8 +1,10 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api.dart';
+import '../../core/exports/preview.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
@@ -16,15 +18,58 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import 'event_card.dart';
 import 'event_detail.dart' show DashedBox, endOfDay;
-import 'home.dart' show PaPane;
 import 'presence.dart';
 import 'student_common.dart';
 
 // app/(student)/app/applications/page.tsx: the Applications tab (my applications, invitations).
 
-final _appsKey = key('/api/applications', {'me': 1});
-final _invKey = key('/api/applications/invitations');
 final _teamKey = key('/api/volunteers/me');
+const _pageSize = 12;
+
+/// A list the server pages, like the events (`usePaged`): the first page, then "Show more" adds the next one.
+/// [load] with `reset` starts again from the first page; [onPage] sees each response.
+class _Paged {
+  _Paged(this.url, this.redraw);
+  final String url;
+  final void Function() redraw;
+  List<Map<String, dynamic>> items = [];
+  int total = 0, page = 1, _req = 0;
+  bool loading = true, error = false, started = false;
+
+  Future<void> load({Map<String, Object?> query = const {}, bool reset = false, void Function(Map<String, dynamic> res, int page)? onPage}) async {
+    started = true;
+    if (reset) page = 1;
+    final p = page, r = ++_req;
+    loading = true; error = false; redraw();
+    try {
+      final res = asMap(await api.get(url, {...query, 'page': p, 'limit': _pageSize}));
+      if (r != _req) return;
+      final rows = asList(res['items']);
+      items = p == 1 ? rows : [...items, ...rows];
+      total = toInt(res['total']);
+      onPage?.call(res, p);
+    } catch (_) {
+      if (r == _req) error = true;
+    } finally {
+      if (r == _req) { loading = false; redraw(); }
+    }
+  }
+}
+
+/// A calendar day in Bucharest (YYYY-MM-DD): of a moment, or today.
+String _bucharestDay([Object? value]) {
+  final t = value == null ? DateTime.now() : DateTime.tryParse('$value');
+  return t == null ? '' : bucharestDay(t);
+}
+
+/// Presence is taken until the event's last day (a program: its end date; otherwise the event day, else the
+/// deadline), as the server does (validationCode.service isOver): after it, no QR to show or scan.
+bool _attendanceClosed(Map<String, dynamic> x) {
+  String? day(Object? d) => d == null || '$d'.isEmpty ? null : '$d'.substring(0, 10);
+  final last = truthy(x['isProgram']) ? day(x['eventEndDate'])
+      : day(x['eventEndDate']) ?? day(x['eventStartDate']) ?? (x['deadline'] != null ? _bucharestDay(x['deadline']) : null);
+  return last != null && last.compareTo(_bucharestDay()) < 0;
+}
 
 bool _isExpired(Map<String, dynamic> a) {
   if (a['status'] != 'pending' || a['opportunityType'] == 'recrutare' || a['deadline'] == null) return false;
@@ -53,24 +98,43 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
   String? _answering;
   bool _notified = false;
   String? _openedApplicationId;
+  // The server pages the list and files each application under its group (the same rule as `_groupOf`).
+  Map<String, int> _counts = const {'pending': 0, 'accepted': 0, 'interview': 0, 'closed': 0};
+  late final _apps = _Paged('/api/applications', () { if (mounted) setState(() {}); });
+  late final _inv = _Paged('/api/applications/invitations', () { if (mounted) setState(() {}); });
+
+  @override
+  void initState() {
+    super.initState();
+    _loadApps();
+    _inv.load();
+  }
+
+  /// GET /api/applications?me=1[&group][&focus]: a notification opens one application (?applicationId=), which the
+  /// first page brings as `focus`.
+  Future<void> _loadApps({bool reset = true}) {
+    final focus = widget.applicationId;
+    final wantFocus = focus != null && focus.isNotEmpty && _openedApplicationId != focus;
+    return _apps.load(reset: reset, query: {'me': 1, 'group': ?_group, if (wantFocus) 'focus': focus}, onPage: (res, page) {
+      if (page == 1 && res['counts'] is Map) _counts = {for (final g in ['pending', 'accepted', 'interview', 'closed']) g: toInt(asMap(res['counts'])[g])};
+      // One-time expiry notifications for applications whose deadline passed (idempotent on the server).
+      if (!_notified) { _notified = true; api.post('/api/applications/notify-expired').catchError((_) => null); }
+      final f = res['focus'];
+      if (wantFocus && f is Map && _openedApplicationId != focus) {
+        _openedApplicationId = focus;
+        _view = 'mine';
+        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _openSent(ref.read(dictProvider), asMap(f)); });
+      }
+    });
+  }
+
+  void _setGroup(String? g) { setState(() => _group = g); _loadApps(); }
 
   @override
   void didUpdateWidget(StudentApplicationsScreen old) {
     super.didUpdateWidget(old);
     if (widget.tab != old.tab && widget.tab == 'invitations') setState(() => _view = 'invitations');
-    if (widget.applicationId != old.applicationId) _openDeepLinkedApplication();
-  }
-
-  void _openDeepLinkedApplication() {
-    final id = widget.applicationId;
-    if (id == null || id.isEmpty || id == _openedApplicationId) return;
-    final apps = asList(ref.read(swr(_appsKey)).value);
-    Map<String, dynamic>? application;
-    for (final item in apps) { if (str(item['id']) == id) { application = item; break; } }
-    if (application == null || !mounted) return;
-    _openedApplicationId = id;
-    setState(() { _view = 'mine'; _group = 'closed'; });
-    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _openSent(ref.read(dictProvider), application!); });
+    if (widget.applicationId != old.applicationId) _loadApps();
   }
 
   Future<void> _answerEvent(Map<String, dynamic> inv, bool accept) async {
@@ -79,8 +143,8 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
     try {
       await api.post('/api/applications/invitations/${inv['opportunityId']}/${accept ? 'accept' : 'decline'}');
       toast(accept ? d.s('apps.accepted') : d.s('apps.declined'), success: true);
-      revalidate(ref, _invKey);
-      if (accept) revalidate(ref, _appsKey);
+      _inv.load(reset: true);
+      if (accept) _loadApps();
     } catch (e) {
       toast(e is ApiError && e.message.isNotEmpty ? e.message : d.s('apps.answerFailed'), error: true);
     } finally {
@@ -131,8 +195,10 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
   /// The QR the card offers: the student's own when the organizer scans, the camera when the student scans.
   String? _qrFor(Map<String, dynamic> x) {
     final g = _groupOf(x);
-    if (g == 'interview' && x['interviewAttendedAt'] == null && x['interviewScheduledAt'] != null) return 'show';
-    if (g != 'accepted' || truthy(x['isValidated']) || x['opportunityType'] == 'petrecere') return null;
+    if (g == 'interview' && x['interviewAttendedAt'] == null && x['interviewScheduledAt'] != null) {
+      return _bucharestDay(x['interviewScheduledAt']).compareTo(_bucharestDay()) < 0 ? null : 'show';
+    }
+    if (g != 'accepted' || truthy(x['isValidated']) || x['opportunityType'] == 'petrecere' || _attendanceClosed(x)) return null;
     return x['checkinMode'] == 'student_scans' ? 'scan' : 'show';
   }
 
@@ -141,24 +207,12 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
   @override
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
-    final appsV = ref.watch(swr(_appsKey));
-    final invites = asList(ref.watch(swr(_invKey)).value);
+    final invites = _inv.items;
     final team = asList(asMap(ref.watch(swr(_teamKey)).value)['memberships']).where((m) => m['status'] == 'invited').toList();
-    final all = appsV.hasValue ? asList(appsV.value) : <Map<String, dynamic>>[];
-    if (appsV.hasValue && widget.applicationId != null && _openedApplicationId != widget.applicationId) { WidgetsBinding.instance.addPostFrameCallback((_) => _openDeepLinkedApplication()); }
-    if (appsV.hasValue && !_notified) {
-      _notified = true;
-      api.post('/api/applications/notify-expired').catchError((_) => null);
-    }
-    final counts = {'pending': 0, 'accepted': 0, 'interview': 0, 'closed': 0};
-    for (final x in all) { counts[_groupOf(x)] = counts[_groupOf(x)]! + 1; }
-    const order = ['interview', 'accepted', 'pending', 'closed'];
-    final shown = all.where((x) => _group == null || _groupOf(x) == _group).toList()
-      ..sort((x, y) {
-        final o = order.indexOf(_groupOf(x)).compareTo(order.indexOf(_groupOf(y)));
-        return o != 0 ? o : (DateTime.tryParse(str(y['created_at'])) ?? DateTime(0)).compareTo(DateTime.tryParse(str(x['created_at'])) ?? DateTime(0));
-      });
-    final inviteCount = invites.length + team.length;
+    final counts = _counts;
+    final allCount = counts.values.fold(0, (a, b) => a + b);
+    final shown = _apps.items;
+    final inviteCount = _inv.total + team.length;
 
     Widget body;
     if (_view == 'mine') {
@@ -168,16 +222,16 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
         IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final (i, (id, label, color)) in tiles.indexed) ...[
             if (i > 0) const SizedBox(width: 8),
-            Expanded(child: PaTile(value: '${counts[id]}', label: label, valueColor: color, selected: _group == id, onTap: () => setState(() => _group = _group == id ? null : id))),
+            Expanded(child: PaTile(value: '${counts[id]}', label: label, valueColor: color, selected: _group == id, onTap: () => _setGroup(_group == id ? null : id))),
           ],
         ])),
         if (_group != null) Row(children: [
           Expanded(child: Text(d.s('apps.filterNote.$_group'), style: PaType.sub)),
-          PaLinkButton(d.s('apps.showAll'), onTap: () => setState(() => _group = null)),
+          PaLinkButton(d.s('apps.showAll'), onTap: () => _setGroup(null)),
         ]),
-        if (appsV.hasError && !appsV.hasValue)
-          LoadError(message: d.s('apps.loadFailed'), onRetry: () => revalidate(ref, _appsKey))
-        else if (!appsV.hasValue)
+        if (_apps.error)
+          LoadError(message: d.s('apps.loadFailed'), onRetry: _loadApps)
+        else if (_apps.loading && _apps.page == 1)
           Column(children: [for (var i = 0; i < 3; i++) ...[if (i > 0) const SizedBox(height: 12), const PaSkeleton(height: 150)]])
         else if (shown.isEmpty)
           PaCard(pad: true, child: Column(children: [
@@ -186,9 +240,10 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
             PaButton(d.s('apps.explore'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => context.go('/app/opportunities')),
           ]))
         else
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final (i, x) in shown.indexed) ...[if (i > 0) const SizedBox(height: 12), PaRise(index: i % 4, child: _appCard(d, x))],
-          ]),
+          AnimatedReorderList<Map<String, dynamic>>(items: shown, keyOf: (x) => '${x['id'] ?? x['opportunityId']}-${x['departmentId'] ?? ''}', spacing: 12,
+              itemBuilder: (context, x) => PaRise(index: shown.indexOf(x).clamp(0, 1000) % 4, child: _appCard(d, x))),
+        if (!_apps.error && shown.isNotEmpty && shown.length < _apps.total)
+          PaButton(d.s('events.more'), kind: PaBtnKind.soft, onTap: _apps.loading ? null : () { _apps.page++; _loadApps(reset: false); }),
       ];
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 14), children[i]]]);
     } else {
@@ -196,26 +251,33 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
         for (final inv in invites) _inviteCard(d, inv),
         for (final m in team) _teamCard(d, m),
       ];
+      final head = _inv.error ? LoadError(message: d.s('apps.loadFailed'), onRetry: () => _inv.load(reset: true))
+          : _inv.loading && _inv.page == 1 && team.isEmpty ? const PaSkeleton(height: 150)
+          : inviteCount == 0 ? PaCard(pad: true, child: Text(d.s('apps.noInvitations'), textAlign: TextAlign.center, style: PaType.title)) : null;
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (inviteCount == 0) ...[PaCard(pad: true, child: Text(d.s('apps.noInvitations'), textAlign: TextAlign.center, style: PaType.title)), const SizedBox(height: 14)],
+        if (head != null) ...[head, const SizedBox(height: 14)],
         for (final (i, c) in cards.indexed) ...[if (i > 0) const SizedBox(height: 12), c],
+        if (invites.isNotEmpty && invites.length < _inv.total) ...[
+          const SizedBox(height: 14),
+          PaButton(d.s('events.more'), kind: PaBtnKind.soft, onTap: _inv.loading ? null : () { _inv.page++; _inv.load(); }),
+        ],
         if (cards.isNotEmpty) const SizedBox(height: 14),
         Text(d.s('apps.invitationsNote'), textAlign: TextAlign.center, style: PaType.hint),
       ]);
     }
 
     return PaPage(
-      onRefresh: () async { for (final k in [_appsKey, _invKey, _teamKey]) { revalidate(ref, k); } },
+      onRefresh: () async { revalidate(ref, _teamKey); await Future.wait([_loadApps(), _inv.load(reset: true)]); },
       children: [
         Text(d.s('apps.title'), style: PaType.h1),
         PaSegmentedRich(index: _view == 'mine' ? 0 : 1, onChanged: (i) => setState(() => _view = i == 0 ? 'mine' : 'invitations'), items: [
-          Text('${d.s('apps.mine')} · ${all.length}'),
+          Text('${d.s('apps.mine')} · $allCount'),
           Row(mainAxisSize: MainAxisSize.min, children: [
             Text('${d.s('apps.invitations')} · $inviteCount'),
             if (inviteCount > 0) ...[const SizedBox(width: 6), Container(width: 8, height: 8, decoration: const BoxDecoration(color: Pa.b600, shape: BoxShape.circle))],
           ]),
         ]),
-        PaPane(key: ValueKey(_view), child: body),
+        DirectionalSwitcher(index: _view == 'invitations' ? 1 : 0, child: body),
       ],
     );
   }
@@ -313,7 +375,7 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
             ))),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              PaPressable(onTap: () => context.push('/app/opportunities/${inv['opportunityId']}'), scale: 1,
+              PaPressable(onTap: () => context.push('/app/opportunities/${inv['opportunityId']}'),
                   child: Text(str(inv['opportunityTitle']), style: PaType.title.copyWith(color: Pa.ink))),
               Text('${inv['orgName']}${inv['eventStartDate'] != null ? ' · ${fmtDate(inv['eventStartDate'], 'd MMM', d.locale)}' : ''}', style: PaType.sub),
             ])),
@@ -386,7 +448,13 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
           const SizedBox(height: 8),
           if (str(x['externalResumeUrl']).isNotEmpty)
             PaPressable(
-              onTap: () => launchUrl(Uri.parse(mediaUrl(x['externalResumeUrl'])), mode: LaunchMode.externalApplication), scale: .99,
+              onTap: () async {
+                final source = str(x['externalResumeUrl']);
+                final path = Uri.parse(source).path;
+                if (path.startsWith('/api/upload/resumes/') || path.startsWith('/uploads/resumes/')) {
+                  try { await previewUploadedCv(context, source, str(x['title'], 'CV')); } catch (e) { toast('$e', error: true); }
+                } else { await launchUrl(Uri.parse(mediaUrl(source)), mode: LaunchMode.externalApplication); }
+              }, scale: .99,
               child: DashedBox(child: Row(children: [
                 Container(width: 72, height: 52, decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(12)), child: const Center(child: PaIcon('doc', color: Pa.b600))),
                 const SizedBox(width: 12),
@@ -421,29 +489,62 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
   }
 }
 
-/// `.seg` with rich labels (a count and a dot).
+/// `.seg` with rich labels (a count and a dot) and sliding white pill thumb.
 class PaSegmentedRich extends StatelessWidget {
   const PaSegmentedRich({super.key, required this.items, required this.index, required this.onChanged});
   final List<Widget> items;
   final int index;
   final ValueChanged<int> onChanged;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
-        child: Row(children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(child: Semantics(selected: i == index, child: PaPressable(
-              onTap: () => onChanged(i), scale: 1,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200), height: 42, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 6),
-                decoration: BoxDecoration(color: i == index ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(12),
-                    boxShadow: i == index ? const [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))] : null),
-                child: DefaultTextStyle(style: PaType.text(13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist), child: items[i]),
-              ),
-            ))),
-          ],
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final count = items.length;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          const gap = 4.0;
+          final slotW = count > 0 ? (c.maxWidth - gap * (count - 1)) / count : 0.0;
+          final active = count > 0 ? index.clamp(0, count - 1) : 0;
+          return Stack(
+            children: [
+              if (count > 0 && slotW > 0)
+                AnimatedPositioned(
+                  duration: Duration(milliseconds: reduced ? 0 : 240),
+                  curve: const Cubic(0.2, 0.85, 0.25, 1),
+                  left: active * (slotW + gap),
+                  top: 0,
+                  bottom: 0,
+                  width: slotW,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      boxShadow: [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))],
+                    ),
+                  ),
+                ),
+              Row(children: [
+                for (var i = 0; i < count; i++) ...[
+                  if (i > 0) const SizedBox(width: gap),
+                  Expanded(child: Semantics(selected: i == index, child: PaPressable(
+                    onTap: () { if (i != index) onChanged(i); },
+                    child: Container(
+                      height: 42, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: AnimatedDefaultTextStyle(
+                        duration: Duration(milliseconds: reduced ? 0 : 180),
+                        style: PaType.text(13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
+                        child: items[i],
+                      ),
+                    ),
+                  ))),
+                ],
+              ]),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }

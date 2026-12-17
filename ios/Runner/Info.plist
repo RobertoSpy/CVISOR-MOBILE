@@ -76,6 +76,8 @@
 	<string>CVISOR folosește camera ca să scanezi codul QR al organizatorului și să-ți confirmi prezența.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>CVISOR îți cere acces la poze ca să alegi poza de profil sau imaginile evenimentelor.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>CVISOR se conectează la serverul de test de pe calculatorul tău când folosești profilul local.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- Development against the local backend over plain HTTP; production uses HTTPS. -->

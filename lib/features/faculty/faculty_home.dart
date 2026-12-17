@@ -13,7 +13,7 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../shells.dart';
 import 'faculty_ui.dart';
-
+import '../../core/ui/motion.dart';
 // app/(faculty)/faculty/page.tsx: the faculty's home (Fac-Acasa).
 
 final affiliationsKey = key('/api/faculty/affiliations');
@@ -143,7 +143,7 @@ class _FacultyHomeScreenState extends ConsumerState<FacultyHomeScreen> {
         for (final (value, label, color) in kpis) PaCard(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(fmtNum(d, value), style: PaType.num(PaType.disp(28, height: 1, color: color, tracking: -.02))),
+            AnimatedNumberText(fmtNum(d, value), style: PaType.disp(28, height: 1, color: color, tracking: -.02)),
             const SizedBox(height: 4),
             Text(label, style: PaType.text(12, color: Pa.muted)),
           ]),

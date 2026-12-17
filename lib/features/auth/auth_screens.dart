@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -95,7 +96,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           AuthInput(controller: _email, hint: d.t('auth.login.emailPlaceholder'), keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email], action: TextInputAction.next),
           const SizedBox(height: 16),
           AuthLabel(d.t('auth.login.passwordLabel'), icon: 'lock', trailing: PaPressable(
-            onTap: () => context.push('/forgot-password'), scale: 1,
+            onTap: () => context.push('/forgot-password'),
             child: Text(d.t('auth.login.forgotPassword'), style: PaType.text(14, weight: FontWeight.w500, color: Pa.b700)),
           )),
           AuthInput(controller: _password, hint: d.t('auth.login.passwordPlaceholder'), password: true, autofill: const [AutofillHints.password], action: TextInputAction.done, onSubmitted: (_) => _submit()),
@@ -109,7 +110,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             if (_unverified) Padding(
               padding: const EdgeInsets.only(top: 6),
               child: PaPressable(
-                onTap: () => context.push('/register/verify${_q({'email': _email.text.trim(), 'redirect': widget.redirect})}'), scale: 1,
+                onTap: () => context.push('/register/verify${_q({'email': _email.text.trim(), 'redirect': widget.redirect})}'),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text('Introdu codul de verificare acum', style: PaType.text(14, weight: FontWeight.w600, color: Pa.b700).copyWith(decoration: TextDecoration.underline)),
                   const SizedBox(width: 6), const PaIcon('arrowRight', size: 12, color: Pa.b700, strokeWidth: 2),
@@ -163,6 +164,7 @@ class _RegisterChoiceScreenState extends ConsumerState<RegisterChoiceScreen> {
                   child: Center(child: PaIcon(icon, size: 20, color: fg, strokeWidth: 2))),
               const SizedBox(height: 24),
               Text(title, style: PaType.disp(20, height: 1.4, tracking: -.025, weight: FontWeight.w600, color: slate900)),
+              const SizedBox(height: 8),
               Text(desc, style: PaType.text(14, color: slate600, height: 1.625)),
               const SizedBox(height: 32),
               Row(children: [Text(cta, style: PaType.text(14, weight: FontWeight.w600, color: ctaColor, height: 20 / 14)), const SizedBox(width: 8), PaIcon('arrowRight', size: 14, color: ctaColor, strokeWidth: 2)]),
@@ -183,8 +185,9 @@ class _RegisterChoiceScreenState extends ConsumerState<RegisterChoiceScreen> {
         Text.rich(TextSpan(children: [
           TextSpan(text: '${d.t('auth.register.title')} '),
           TextSpan(text: d.t('auth.register.titleHighlight'), style: const TextStyle(color: Pa.b700)),
-        ]), textAlign: TextAlign.center, style: PaType.disp(32, height: 1, tracking: -.03)), // .auth-paper .disp{line-height:1} wins over leading-[1.02]
-        // Measured on the web: the subtitle (18/28) starts exactly where the 32px title ends.
+        ]), textAlign: TextAlign.center, style: PaType.disp(32, height: 1, tracking: -.02)), // .auth-paper .disp{line-height:1} wins over leading-[1.02]; computed letter-spacing -0.64px
+        // The compiled site applies the title's `mb-4`.
+        const SizedBox(height: 16),
         ConstrainedBox(constraints: const BoxConstraints(maxWidth: 512), child: Text(d.t('auth.register.subtitle'), textAlign: TextAlign.center, style: PaType.text(18, color: slate600, height: 28 / 18))),
       ])),
       const SizedBox(height: 32),
@@ -214,6 +217,7 @@ String _referralProblem(Dict d, Map<String, dynamic> check) {
     final text = date == null ? '' : '${date.toLocal().day} ${months[date.toLocal().month - 1]}';
     return d.t('auth.register.student.referralPaused', {'date': text});
   }
+  if (check['reason'] == 'closed') return d.t('auth.register.student.referralClosed');
   return check['reason'] == 'not_eligible' ? d.t('auth.register.student.referralNotEligible') : d.t('auth.register.student.referralNotFound');
 }
 
@@ -342,7 +346,7 @@ class _RegisterAccountScreenState extends ConsumerState<RegisterAccountScreen> {
           Padding(padding: const EdgeInsets.only(left: 4, top: 8), child: Text(d.t('$c.accountEmailHint'), style: PaType.text(14, color: slate600, height: 1.45))),
           const SizedBox(height: 16),
           AuthLabel(d.t('$c.passwordLabel'), icon: 'lock'),
-          AuthInput(controller: _password, hint: d.t('$c.passwordPlaceholder'), password: true, wideLeft: true, autofill: const [AutofillHints.newPassword]),
+          AuthInput(controller: _password, hint: d.t('$c.passwordPlaceholder'), password: true, wideLeft: true, autofill: const [AutofillHints.newPassword], action: TextInputAction.next),
           Padding(padding: const EdgeInsets.only(left: 4, top: 8), child: Text.rich(TextSpan(style: PaType.text(14, color: slate600, height: 1.45), children: [
             const TextSpan(text: 'Minim 8 caractere (o majusculă, o cifră și un simbol precum '),
             TextSpan(text: '- _ ! @ #', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF047857))),
@@ -350,7 +354,8 @@ class _RegisterAccountScreenState extends ConsumerState<RegisterAccountScreen> {
           ]))),
           const SizedBox(height: 16),
           AuthLabel(d.t('$c.confirmPasswordLabel'), icon: 'lock', required: true, formField: true),
-          AuthInput(controller: _confirm, hint: d.t('$c.confirmPasswordPlaceholder'), password: true, wideLeft: true, autofill: const [AutofillHints.newPassword], error: mismatch),
+          AuthInput(controller: _confirm, hint: d.t('$c.confirmPasswordPlaceholder'), password: true, wideLeft: true, autofill: const [AutofillHints.newPassword], error: mismatch,
+              action: _showCode ? TextInputAction.next : TextInputAction.done, onSubmitted: _showCode ? null : (_) => _submit()),
           if (mismatch) Padding(padding: const EdgeInsets.only(left: 4, top: 6), child: Text(d.t('$c.passwordMismatch'), style: PaType.text(13, color: const Color(0xFFE11D48)))),
         ])),
         const SizedBox(height: 16),
@@ -368,7 +373,7 @@ class _RegisterAccountScreenState extends ConsumerState<RegisterAccountScreen> {
               AuthGhostButton('Anulează', small: true, color: slate900, onTap: () { _code.clear(); _checkCode(); setState(() => _showCode = false); }),
           ]),
           const SizedBox(height: 8),
-          AuthInput(controller: _code, hint: 'Ex: ALEX-123', leadingIcon: 'tag', uppercase: true, error: _codeState == 'invalid', ok: _codeState == 'valid',
+          AuthInput(controller: _code, hint: 'Ex: ALEX-123', leadingIcon: 'tag', uppercase: true, error: _codeState == 'invalid', ok: _codeState == 'valid', action: TextInputAction.done, onSubmitted: (_) => _submit(),
               onChanged: (v) { final up = v.toUpperCase(); if (up != v) _code.value = _code.value.copyWith(text: up); _checkCode(); }),
           if (_codeMessage.isNotEmpty) Padding(
             padding: const EdgeInsets.only(left: 4, top: 8),
@@ -382,7 +387,7 @@ class _RegisterAccountScreenState extends ConsumerState<RegisterAccountScreen> {
         ]),
         const SizedBox(height: 16),
         PaPressable(
-          onTap: () => setState(() => _terms = !_terms), scale: 1,
+          onTap: () => setState(() => _terms = !_terms),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.all(16),
@@ -485,7 +490,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     try {
       await api.post('/api/auth/verify-email', {'email': _email.text.trim(), 'code': code, 'password': _password.text});
       if (_registration) PendingVerification.value = null;
-      setState(() => _status = 'success');
+      if (mounted) setState(() => _status = 'success');
     } catch (e) {
       final err = e is ApiError ? e : ApiError('$e');
       final msg = err.message.isNotEmpty && err.message != 'Something went wrong' ? err.message : d.t('auth.verify.invalidCode');
@@ -514,7 +519,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     try {
       await api.post('/api/auth/resend-verification', {'email': _email.text.trim()});
       toast(d.t('forgotPassword.codeResent'), success: true);
-      setState(() => _cooldown = 60);
+      if (mounted) setState(() => _cooldown = 60);
       _timer?.cancel();
       _timer = Timer.periodic(const Duration(seconds: 1), (t) {
         if (!mounted) return t.cancel();
@@ -542,18 +547,21 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         AuthTitle(d.t('auth.verify.title'), sub: d.t('auth.verify.description'), center: true, gradientTitle: true),
         if (!_registration) ...[
           AuthLabel(d.t('auth.verify.email'), inline: true),
-          AuthInput(controller: _email, hint: 'nume@exemplu.ro', keyboard: TextInputType.emailAddress, leadingIcon: 'mail', tall: true),
+          AuthInput(controller: _email, hint: 'nume@exemplu.ro', keyboard: TextInputType.emailAddress, leadingIcon: 'mail', tall: true, action: TextInputAction.next),
           const SizedBox(height: 16),
         ],
-        Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(d.t('auth.verify.code'), style: PaType.text(14, weight: FontWeight.w500, color: slate900)))),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(d.t('auth.verify.code'), style: PaType.text(14, weight: FontWeight.w500, color: slate900, height: 20 / 14)))),
+        LayoutBuilder(builder: (context, row) {
+        final width = (row.maxWidth + 16).clamp(0.0, 256.0);
+        final side = ((width - 5 * 8) / 6).clamp(0.0, 36.0);
+        return SizedBox(height: 48, child: OverflowBox(minWidth: width, maxWidth: width, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (var i = 0; i < 6; i++) Padding(
             padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
             // .ui-control h-9 w-9 p-0: 36 wide, the 48 minimum of .auth-paper .ui-control tall
             child: AnimatedBuilder(
               animation: _nodes[i],
               builder: (context, _) => Container(
-                width: 36, height: 48,
+                width: side, height: 48,
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(i == 0 ? 12 : 14),
                     border: Border.all(color: _nodes[i].hasFocus ? const Color(0xFF3B82F6) : Pa.b200)),
                 child: Center(child: KeyboardListener(
@@ -565,6 +573,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     controller: _digits[i], focusNode: _nodes[i], enabled: _status != 'loading',
                     keyboardType: TextInputType.number, textAlign: TextAlign.center, maxLength: 6,
                     autofillHints: i == 0 ? const [AutofillHints.oneTimeCode] : null,
+                    textInputAction: _registration ? TextInputAction.done : TextInputAction.next,
+                    onSubmitted: _registration ? (_) => _verify() : null,
                     onChanged: (v) => _onDigit(i, v),
                     style: PaType.text(14, weight: FontWeight.w600, color: const Color(0xFF1E293B), height: 20 / 14),
                     decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none, counterText: ''),
@@ -573,11 +583,12 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               ),
             ),
           ),
-        ]),
+        ])));
+        }),
         if (!_registration) ...[
           const SizedBox(height: 16),
           AuthLabel(d.t('auth.verify.password'), inline: true),
-          AuthInput(controller: _password, password: true, lockIcon: true, autofill: const [AutofillHints.password]),
+          AuthInput(controller: _password, password: true, lockIcon: true, autofill: const [AutofillHints.password], action: TextInputAction.done, onSubmitted: (_) => _verify()),
         ],
         if (_status == 'error') ...[
           const SizedBox(height: 16),
@@ -585,7 +596,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
             TextSpan(text: _error),
             if (_mismatch) ...[
               const TextSpan(text: ' '),
-              WidgetSpan(child: PaPressable(onTap: () => context.push('/forgot-password'), scale: 1, child: Text('Am uitat parola', style: PaType.text(14, weight: FontWeight.w500, color: const Color(0xFF9F1239)).copyWith(decoration: TextDecoration.underline)))),
+              WidgetSpan(child: PaPressable(onTap: () => context.push('/forgot-password'), child: Text('Am uitat parola', style: PaType.text(14, weight: FontWeight.w500, color: const Color(0xFF9F1239)).copyWith(decoration: TextDecoration.underline)))),
             ],
           ]))),
         ],
@@ -596,7 +607,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         const SizedBox(height: 24),
         Center(child: AuthGhostButton(
           _cooldown > 0 ? d.t('auth.verify.resendIn').replaceAll('{seconds}', '$_cooldown') : _resending ? d.t('auth.verify.resending') : d.t('auth.verify.resend'),
-          icon: 'refresh', color: _cooldown > 0 || _email.text.trim().isEmpty ? const Color(0xFF94A3B8) : slate600,
+          icon: 'refresh',
           onTap: _resending || _cooldown > 0 || _email.text.trim().isEmpty ? null : _resend,
         )),
       ]),
@@ -620,6 +631,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _confirm = TextEditingController();
   int _step = 1;
   String _status = 'idle';
+  String _error = '';
   bool _resending = false;
 
   bool get _fromSettings => widget.from == 'settings';
@@ -628,14 +640,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Future<void> _sendCode() async {
     final d = ref.read(dictProvider);
     if (_email.text.trim().isEmpty) return;
-    setState(() => _status = 'loading');
+    setState(() { _status = 'loading'; _error = ''; });
     try {
       await api.post('/api/auth/forgot-password', {'email': _email.text});
-      setState(() { _step = 2; _status = 'idle'; });
+      if (mounted) setState(() { _step = 2; _status = 'idle'; _error = ''; });
       toast(d.t('forgotPassword.codeSent'), success: true);
     } catch (e) {
-      setState(() => _status = 'error');
-      toast(errorText(e, d.t('forgotPassword.sendCodeFailed')), error: true);
+      final msg = errorText(e, d.t('forgotPassword.sendCodeFailed'));
+      setState(() { _status = 'error'; _error = msg; });
+      toast(msg, error: true);
     }
   }
 
@@ -657,17 +670,28 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Future<void> _reset() async {
     final d = ref.read(dictProvider);
     final code = _code.text.replaceAll(RegExp(r'\D'), '');
-    if (code.length != 6) { toast(d.t('forgotPassword.codeLength'), error: true); return; }
-    if (_new.text != _confirm.text) { setState(() => _status = 'error'); toast(d.t('forgotPassword.passwordsMismatch'), error: true); return; }
-    setState(() => _status = 'loading');
+    if (code.length != 6) {
+      final msg = d.t('forgotPassword.codeLength');
+      setState(() { _status = 'error'; _error = msg; });
+      toast(msg, error: true);
+      return;
+    }
+    if (_new.text != _confirm.text) {
+      final msg = d.t('forgotPassword.passwordsMismatch');
+      setState(() { _status = 'error'; _error = msg; });
+      toast(msg, error: true);
+      return;
+    }
+    setState(() { _status = 'loading'; _error = ''; });
     try {
       await api.post('/api/auth/reset-password', {'email': _email.text, 'code': code, 'newPassword': _new.text});
-      setState(() => _status = 'success');
+      if (mounted) setState(() { _status = 'success'; _error = ''; });
       toast(d.t('forgotPassword.resetSuccess'), success: true);
       Timer(const Duration(milliseconds: 2500), () { if (mounted) context.go(_back); });
     } catch (e) {
-      setState(() => _status = 'error');
-      toast(errorText(e, d.t('forgotPassword.resetFailed')), error: true);
+      final msg = errorText(e, d.t('forgotPassword.resetFailed'));
+      setState(() { _status = 'error'; _error = msg; });
+      toast(msg, error: true);
     }
   }
 
@@ -681,25 +705,25 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       Align(alignment: Alignment.centerLeft, child: Padding(
         padding: const EdgeInsets.only(bottom: 24),
         child: PaPressable(
-          onTap: () => context.canPop() ? context.pop() : context.go(_back), scale: 1,
+          onTap: () => context.canPop() ? context.pop() : context.go(_back),
           child: Text('←  ${_fromSettings ? d.t('forgotPassword.backToSettings') : d.t('forgotPassword.backToLoginLower')}', style: PaType.text(14, weight: FontWeight.w500, color: slate600)),
         ),
       )),
-      AuthCard(children: [
+      DirectionalSwitcher(index: _step, child: AuthCard(children: [
         Padding(padding: const EdgeInsets.only(bottom: 8), child: AuthTitle(_step == 1 ? d.t('forgotPassword.resetPassword') : d.t('forgotPassword.enterCode'),
             sub: _step == 1 ? d.t('forgotPassword.emailPrompt') : d.t('forgotPassword.codeSentTo', {'email': _email.text}))),
         if (_step == 1) ...[
           AuthLabel(d.t('forgotPassword.emailAddress'), inline: true),
           AuthInput(controller: _email, hint: 'nume@exemplu.ro', keyboard: TextInputType.emailAddress, leadingIcon: 'mail', tall: true, autofill: const [AutofillHints.email], onSubmitted: (_) => _sendCode()),
         ] else ...[
-          Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(d.t('forgotPassword.codeLabel'), style: PaType.text(14, weight: FontWeight.w500, color: slate900)))),
-          AuthInput(controller: _code, hint: '123456', keyboard: TextInputType.number, textAlign: TextAlign.center, tall: true, maxLength: 6, autofill: const [AutofillHints.oneTimeCode],
+          Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(d.t('forgotPassword.codeLabel'), style: PaType.text(14, weight: FontWeight.w500, color: slate900, height: 20 / 14)))),
+          AuthInput(controller: _code, hint: '123456', keyboard: TextInputType.number, textAlign: TextAlign.center, tall: true, maxLength: 6, autofill: const [AutofillHints.oneTimeCode], action: TextInputAction.next,
               onChanged: (v) { final clean = v.replaceAll(RegExp(r'\D'), ''); if (clean != v) _code.text = clean; }),
           const SizedBox(height: 8),
           Center(child: AuthGhostButton(_resending ? d.t('forgotPassword.resending') : d.t('forgotPassword.codeNotReceived'), color: slate900, onTap: _resending ? null : _resend)),
           const SizedBox(height: 24),
           AuthLabel(d.t('common.newPassword'), inline: true),
-          AuthInput(controller: _new, hint: '••••••••', password: true, lockIcon: true, autofill: const [AutofillHints.newPassword]),
+          AuthInput(controller: _new, hint: '••••••••', password: true, lockIcon: true, autofill: const [AutofillHints.newPassword], action: TextInputAction.next),
           Padding(padding: const EdgeInsets.only(left: 4, top: 8), child: Text.rich(TextSpan(style: PaType.text(14, color: slate600, height: 1.45), children: [
             const TextSpan(text: '🔒 Minim 8 caractere (o majusculă, o cifră și un simbol precum '),
             TextSpan(text: '- _ ! @ #', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF047857))),
@@ -707,12 +731,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ]))),
           const SizedBox(height: 16),
           AuthLabel(d.t('forgotPassword.confirmPassword'), inline: true),
-          AuthInput(controller: _confirm, hint: '••••••••', password: true, lockIcon: true, autofill: const [AutofillHints.newPassword]),
+          AuthInput(controller: _confirm, hint: '••••••••', password: true, lockIcon: true, autofill: const [AutofillHints.newPassword], action: TextInputAction.done, onSubmitted: (_) { if (_status != 'loading') _reset(); }),
+        ],
+        if (_error.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          AuthAlert(child: Text(_error)),
         ],
         const SizedBox(height: 24),
         AuthButton(_status == 'loading' ? d.t('common.processing') : _step == 1 ? d.t('forgotPassword.sendResetCode') : d.t('forgotPassword.updatePassword'),
             arrow: false, busy: _status == 'loading', onTap: _step == 1 ? _sendCode : _reset),
-      ]),
+      ])),
     ]);
   }
 }

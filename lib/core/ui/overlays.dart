@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import '../theme/type.dart';
@@ -95,16 +96,19 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
 /// PaSheet: slides up on phones (radius 28 on top, grab, title 24 + close), a centred card from 768px.
 Future<T?> showPaSheet<T>(BuildContext context, {required String title, required Widget Function(BuildContext sheetContext) builder, bool scrollable = true}) {
   final wide = MediaQuery.sizeOf(context).width >= 768;
+  // Each sheet gets its own scroll identity. Multi-step flows can open a second
+  // sheet immediately after the first; it must start at the top of its content.
+  final scrollKey = UniqueKey();
   Widget body(BuildContext ctx) {
-    final content = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (!wide) ...[Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: Pa.b200, borderRadius: BorderRadius.circular(999)))), const SizedBox(height: 14)],
-      Row(children: [
-        Expanded(child: Text(title, style: PaType.disp(24, height: 1.05))),
-        PaIconButton('close', flat: true, label: 'Închide', onTap: () => Navigator.of(ctx).pop()),
-      ]),
-      const SizedBox(height: 14),
-      builder(ctx),
-    ]);
+    final content = builder(ctx);
+    final behavior = ScrollConfiguration.of(ctx);
+    final scroll = SingleChildScrollView(
+      key: scrollKey,
+      primary: false,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+      padding: const EdgeInsets.only(bottom: 24),
+      child: content,
+    );
     return Material(
       color: Colors.white,
       borderRadius: wide ? BorderRadius.circular(28) : const BorderRadius.vertical(top: Radius.circular(28)),
@@ -112,8 +116,27 @@ Future<T?> showPaSheet<T>(BuildContext context, {required String title, required
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(16, wide ? 24 : 10, 16, 24 + MediaQuery.viewInsetsOf(ctx).bottom),
-          child: scrollable ? SingleChildScrollView(child: content) : content,
+          padding: EdgeInsets.fromLTRB(16, wide ? 24 : 10, 16, MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!wide) ...[
+              Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: Pa.b200, borderRadius: BorderRadius.circular(999)))),
+              const SizedBox(height: 14),
+            ],
+            Row(children: [
+              Expanded(child: Text(title, style: PaType.disp(24, height: 1.05))),
+              PaIconButton('close', flat: true, label: 'Închide', onTap: () => Navigator.of(ctx).pop()),
+            ]),
+            const SizedBox(height: 14),
+            if (scrollable)
+              Flexible(
+                child: ScrollConfiguration(
+                  behavior: behavior.copyWith(dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse}),
+                  child: scroll,
+                ),
+              )
+            else
+              Flexible(child: Padding(padding: const EdgeInsets.only(bottom: 24), child: content)),
+          ]),
         ),
       ),
     );
@@ -136,10 +159,29 @@ Future<T?> showPaSheet<T>(BuildContext context, {required String title, required
   );
 }
 
+/// Keeps the action visible while a long form scrolls within the sheet.
+class PaSheetFormBody extends StatelessWidget {
+  const PaSheetFormBody({super.key, required this.child, required this.action});
+  final Widget child, action;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Flexible(child: SingleChildScrollView(primary: false, child: child)),
+      const SizedBox(height: 12),
+      action,
+    ],
+  );
+}
+
 /// A confirmation in the sheet style; resolves true when the action is chosen.
-Future<bool> confirmSheet(BuildContext context, {required String title, String? message, required String confirm, String cancel = 'Anulează', bool danger = false}) async {
+/// `child`: something to look at before confirming (a drawn signature), under the message.
+Future<bool> confirmSheet(BuildContext context, {required String title, String? message, required String confirm, String cancel = 'Anulează', bool danger = false, Widget? child}) async {
   final r = await showPaSheet<bool>(context, title: title, builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (message != null) ...[Text(message, style: PaType.text(14, color: Pa.muted, height: 1.45)), const SizedBox(height: 16)],
+        if (child != null) ...[child, const SizedBox(height: 16)],
         Row(children: [
           PaButton(cancel, kind: PaBtnKind.soft, onTap: () => Navigator.of(ctx).pop(false)),
           const SizedBox(width: 10),

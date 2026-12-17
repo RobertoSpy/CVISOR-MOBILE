@@ -1,3 +1,4 @@
+import '../../core/social.dart';
 import '../../core/external_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +27,7 @@ const _socials = [
   ('website', 'https://facultatea.edu.ro', null),
   ('linkedin', 'https://linkedin.com/school/...', 'linkedin'),
   ('facebook', 'https://facebook.com/...', 'facebook'),
-  ('instagram', 'https://instagram.com/...', 'instagram'),
+  ('instagram', 'numele.facultatii', 'instagram'),
 ];
 final _patterns = {
   'instagram': RegExp(r'^https?://(www\.)?instagram\.com/.+', caseSensitive: false),
@@ -224,8 +225,10 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
   int? _avatarP, _bannerP, _videoP;
 
   TextEditingController _c(String k, {bool social = false}) => _ctl.putIfAbsent('${social ? 's.' : ''}$k', () {
-        final c = TextEditingController(text: str(social ? _draft['social'][k] : _draft[k]));
-        c.addListener(() => setState(() { if (social) { _draft['social'][k] = c.text; } else { _draft[k] = c.text; } }));
+        final ig = social && k == 'instagram';
+        final kept = str(social ? _draft['social'][k] : _draft[k]);
+        final c = TextEditingController(text: ig ? instagramHandle(kept) : kept);
+        c.addListener(() => setState(() { if (social) { _draft['social'][k] = ig ? instagramLink(c.text) : c.text; } else { _draft[k] = c.text; } }));
         return c;
       });
 
@@ -261,7 +264,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
       if (f == null || !mounted) return;
       progress(0);
       final url = await uploadImage(f, category, onProgress: progress);
-      setState(() => _draft[field] = url);
+      if (mounted) setState(() => _draft[field] = url);
       toast(ok, success: true);
     } catch (e) {
       toast('$fail: ${e is ApiError ? e.message : e}', error: true);
@@ -275,7 +278,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
     try {
       final f = await pickVideo();
       if (f == null) return;
-      setState(() => _videoP = 0);
+      if (mounted) setState(() => _videoP = 0);
       final url = await uploadBunny(f, onProgress: (p) { if (mounted) setState(() => _videoP = p); });
       setState(() => _draft['video_url'] = url);
       toast(d.t('facultyProfile.videoUploaded'), success: true);
@@ -321,7 +324,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
         ]))),
         FacField(label: fp('bannerLabel'), child: Stack(children: [
           PaPressable(
-            onTap: () => _image('banner_url', 'banner', (p) => setState(() => _bannerP = p), 'Banner încărcat cu succes!', 'Eroare la încărcare banner'), scale: 1,
+            onTap: () => _image('banner_url', 'banner', (p) => setState(() => _bannerP = p), 'Banner încărcat cu succes!', 'Eroare la încărcare banner'),
             child: Container(height: 192, clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(32), border: Border.all(color: const Color(0xFFE5E7EB))),
                 child: banner.isNotEmpty ? Image.network(mediaUrl(banner), fit: BoxFit.cover, width: double.infinity)
@@ -357,7 +360,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
           final invalid = validate != null && val.isNotEmpty && !val.toLowerCase().contains(validate);
           return FacField(label: k == 'website' ? fp('website') : k[0].toUpperCase() + k.substring(1),
               hint: invalid ? d.t('facultyProfile.mustContain', {'platform': validate}) : null,
-              child: FacInput(controller: _c(k, social: true), hint: ph, maxLength: 500, keyboard: TextInputType.url, error: invalid));
+              child: FacInput(controller: _c(k, social: true), hint: ph, maxLength: 500, keyboard: k == 'instagram' ? TextInputType.text : TextInputType.url, error: invalid));
         }),
       ];
     }

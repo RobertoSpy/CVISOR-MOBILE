@@ -19,6 +19,7 @@ import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import 'settings_home.dart' show sessionsKey;
+import '../../core/ui/motion.dart';
 
 // The /settings/<section> pages (SettingsStandalonePage and its children).
 
@@ -143,13 +144,15 @@ class _ChangePasswordState extends ConsumerState<ChangePasswordScreen> {
     setState(() => _loading = true);
     try {
       final res = asMap(await api.post('/api/auth/change-password', {'currentPassword': _cur.text, 'newPassword': _new.text, 'confirmPassword': _conf.text}));
-      setState(() { _success = str(res['message']).isNotEmpty ? str(res['message']) : d.t('common.passwordChanged'); });
+      if (mounted) setState(() { _success = str(res['message']).isNotEmpty ? str(res['message']) : d.t('common.passwordChanged'); });
       _cur.clear(); _new.clear(); _conf.clear();
       // The server ends the session after a password change.
       await Future<void>.delayed(const Duration(milliseconds: 1300));
+      if (!mounted) return;
+      final router = GoRouter.of(context);
       ref.read(sessionProvider.notifier).clear();
       await api.tokens.clear();
-      if (mounted) context.go('/login');
+      router.go('/login');
     } catch (e) {
       setState(() => _error = e is ApiError && e.message.isNotEmpty ? e.message : d.t('common.passwordChangeFailed'));
     } finally {
@@ -157,7 +160,7 @@ class _ChangePasswordState extends ConsumerState<ChangePasswordScreen> {
     }
   }
 
-  Widget _field(Dict d, int i, String label, TextEditingController c, Iterable<String> autofill, {String? help}) {
+  Widget _field(Dict d, int i, String label, TextEditingController c, Iterable<String> autofill, {String? help, VoidCallback? onDone}) {
     final shown = _visible.contains(i);
     // FormField + PasswordInput on the web: 14/600 gray-700 label with a 6px red-400 dot, then a 36px slate-200 pill.
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -184,15 +187,18 @@ class _ChangePasswordState extends ConsumerState<ChangePasswordScreen> {
             alignment: Alignment.center,
             child: TextField(
               controller: c, obscureText: !shown, autofillHints: autofill,
+              // Enter moves to the next field; on the last one it sends the form, as the web's <form> does.
+              textInputAction: onDone == null ? TextInputAction.next : TextInputAction.done,
+              onSubmitted: onDone == null ? null : (_) => onDone(),
               style: PaType.text(14, weight: FontWeight.w600, color: const Color(0xFF1E293B), height: 20 / 14),
               decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),
             ),
           )),
-          Positioned(right: 8, top: -4, child: SizedBox(width: 44, height: 44, child: IconButton(
+          Positioned(right: 8, top: -4, child: ExcludeFocusTraversal(child: SizedBox(width: 44, height: 44, child: PressScale(child: IconButton(
             tooltip: shown ? d.t('auth.hidePassword') : d.t('auth.showPassword'),
             onPressed: () => setState(() => shown ? _visible.remove(i) : _visible.add(i)),
-            icon: PaIcon(shown ? 'eyeOff' : 'eye', size: 16, color: Pa.b700),
-          ))),
+            icon: MorphIcon(child: PaIcon(shown ? 'eyeOff' : 'eye', key: ValueKey(shown), size: 16, color: _slate900)), // ui-button-ghost: color inherit (the page's slate-900)
+          ))))),
         ]),
       ),
       if (help != null) Padding(padding: const EdgeInsets.only(left: 4, top: 8), child: Text(help, style: PaType.text(12, weight: FontWeight.w500, color: _slate500, height: 16 / 12))),
@@ -209,14 +215,14 @@ class _ChangePasswordState extends ConsumerState<ChangePasswordScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(d.t('changePasswordPage.forgotHint'), style: PaType.text(14, color: _slate700)),
           const SizedBox(height: 8),
-          GestureDetector(
+          PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
             onTap: () => context.push('/forgot-password?from=settings'),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(d.t('changePasswordPage.forgotPassword'), style: PaType.text(12, weight: FontWeight.w700, color: const Color(0xFF2563EB))),
               const SizedBox(width: 6),
               const PaIcon('arrowRight', size: 14, color: Color(0xFF2563EB)),
             ]),
-          ),
+          )),
         ]),
       ),
       const SizedBox(height: 24),
@@ -224,7 +230,7 @@ class _ChangePasswordState extends ConsumerState<ChangePasswordScreen> {
       const SizedBox(height: 20),
       _field(d, 1, d.t('common.newPassword'), _new, const [AutofillHints.newPassword], help: d.t('auth.forgotPassword.passwordRuleError')),
       const SizedBox(height: 20),
-      _field(d, 2, d.t('common.confirmNewPassword'), _conf, const [AutofillHints.newPassword]),
+      _field(d, 2, d.t('common.confirmNewPassword'), _conf, const [AutofillHints.newPassword], onDone: () { if (!_loading) _submit(d); }),
       if (_error.isNotEmpty) ...[const SizedBox(height: 20), _alert(_error, ok: false)],
       if (_success.isNotEmpty) ...[const SizedBox(height: 20), _alert(_success, ok: true)],
       const SizedBox(height: 20),
@@ -295,10 +301,11 @@ class _CookiesState extends ConsumerState<CookiesScreen> {
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
     final t = DateTime.tryParse(_updatedAt ?? '');
-    final updated = t == null ? '-' : fmtDate(t, d.isEn ? 'd/M/yyyy, HH:mm:ss' : 'd.MM.yyyy, HH:mm:ss', d.locale, capitalize: false);
+    final updated = t == null ? '-' : fmtDate(t, d.isEn ? 'dd/MM/yyyy, HH:mm:ss' : 'dd.MM.yyyy, HH:mm:ss', d.locale, capitalize: false);
     Widget head(String title, String desc) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // The web's h3: Bricolage 16/24 in the ink colour, with no margin below (mb-0.5 computes to 0).
-          Text(title, style: PaType.disp(16, height: 24 / 16)),
+          // The web's h3: Bricolage 16/24 in slate-900 with its mb-0.5 (as the compiled site applies it).
+          Text(title, style: PaType.disp(16, height: 24 / 16, color: const Color(0xFF0F172A))),
+          const SizedBox(height: 2),
           CssText(desc, style: PaType.text(14, weight: FontWeight.w500, color: _slate600, height: 20 / 14)), // text-sm: 14/20
         ]);
     final label = PaType.text(12, color: _slate500, tracking: 1.2);
@@ -316,7 +323,7 @@ class _CookiesState extends ConsumerState<CookiesScreen> {
         ),
       ])),
       const SizedBox(height: 16),
-      GestureDetector(
+      PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
         onTap: () => setState(() => _analytics = !_analytics),
         child: Container(padding: const EdgeInsets.all(20), decoration: _uiCard().copyWith(borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))]) /* rounded-2xl shadow-sm */, child: Row(children: [
           Expanded(child: head(d.t('cookie.analytics'), d.t('cookie.analyticsDesc'))),
@@ -327,7 +334,7 @@ class _CookiesState extends ConsumerState<CookiesScreen> {
             child: _analytics ? const Center(child: PaIcon('check', size: 10, color: Colors.white, strokeWidth: 3)) : null,
           ),
         ])),
-      ),
+      )),
       const SizedBox(height: 24),
       const Divider(height: 1, thickness: 1, color: _slate100),
       const SizedBox(height: 24),
@@ -445,9 +452,9 @@ class _ExportState extends ConsumerState<ExportScreen> {
     final loading = v.isLoading;
     return _Standalone(title: d.t('settingsExport.title'), subtitle: d.t('settingsExport.description'), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(padding: const EdgeInsets.all(24), decoration: _uiCard(), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(d.t('dataExportPanel.title'), style: PaType.disp(18, height: 28 / 18)),
+        Text(d.t('dataExportPanel.title'), style: PaType.disp(18, height: 28 / 18, weight: FontWeight.w700, tracking: -.015)),
         const SizedBox(height: 16),
-        Text(d.t('dataExportPanel.description'), style: PaType.text(14, color: _slate500, height: 22.75 / 14)),
+        CssText(d.t('dataExportPanel.description'), style: PaType.text(14, color: _slate500, height: 22.75 / 14)),
         if (v.hasError && !loading) ...[const SizedBox(height: 16), PaError(message: d.t('dataExportPanel.loadFailed'), onRetry: () => revalidate(ref, _exportKey))],
         if (_printError) ...[const SizedBox(height: 16), _alert(d.t('dataExportPanel.printFailed'), ok: false)],
         const SizedBox(height: 16),
@@ -499,14 +506,14 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
 
   Future<void> _revoke(String id) async {
     if (!await confirmSheet(context, title: 'Revoci dispozitivul?', message: 'Ești sigur că vrei să revoci acest dispozitiv?', confirm: 'Revocă', danger: true)) return;
-    setState(() => _revoking = id);
+    if (mounted) setState(() => _revoking = id);
     try {
       await api.delete('/api/auth/sessions/$id');
       _sessions = _sessions.where((s) => str(s['id']) != id).toList();
       _flash('Sesiunea a fost revocată cu succes');
       revalidate(ref, sessionsKey);
     } catch (e) {
-      setState(() => _error = e is ApiError ? e.message : 'Eroare la revocarea sesiunii');
+      if (mounted) setState(() => _error = e is ApiError ? e.message : 'Eroare la revocarea sesiunii');
     } finally {
       if (mounted) setState(() => _revoking = null);
     }
@@ -514,14 +521,14 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
 
   Future<void> _logoutOthers() async {
     if (!await confirmSheet(context, title: 'Deconectezi celelalte dispozitive?', message: 'Toate celelalte dispozitive vor fi deconectate.', confirm: 'Deconectează', danger: true)) return;
-    setState(() => _revoking = 'logout_other');
+    if (mounted) setState(() => _revoking = 'logout_other');
     try {
       await api.post('/api/auth/sessions/logout-other-devices', {});
       _flash('Toate celelalte sesiuni au fost revocate');
       await _load();
       revalidate(ref, sessionsKey);
     } catch (e) {
-      setState(() => _error = e is ApiError ? e.message : 'Eroare la revocarea altor sesiuni');
+      if (mounted) setState(() => _error = e is ApiError ? e.message : 'Eroare la revocarea altor sesiuni');
     } finally {
       if (mounted) setState(() => _revoking = null);
     }
@@ -538,9 +545,19 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
         ]), style: PaType.text(12, weight: FontWeight.w500, color: _slate600, height: 16 / 12)); // text-xs = 12/16
 
     final manager = _loading
-        ? const Padding(padding: EdgeInsets.symmetric(vertical: 32), child: Center(child: PaSpinner(size: 32)))
+        ? const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            PaSkeleton(height: 24, width: 160, radius: 8),
+            SizedBox(height: 12),
+            PaSkeleton(height: 92, radius: 18),
+            SizedBox(height: 10),
+            PaSkeleton(height: 92, radius: 18),
+            SizedBox(height: 10),
+            PaSkeleton(height: 92, radius: 18),
+          ])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(en ? 'Active Sessions' : 'Sesiuni Active', style: PaType.disp(18, height: 28 / 18)),
+            // ActiveSessionsManager: h3 `text-lg font-black text-slate-900 mb-1`.
+            Text(en ? 'Active Sessions' : 'Sesiuni active', style: PaType.disp(18, weight: FontWeight.w900, color: _slate900, height: 28 / 18)),
+            const SizedBox(height: 4),
             Text(en
                 ? 'Manage your active sessions and devices. You can revoke any session to log out on that device.'
                 : 'Gestionează sesiunile și dispozitivele tale active. Poți revoca orice sesiune pentru a te deconecta pe acel dispozitiv.',
@@ -553,8 +570,8 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
                 child: Row(children: [
                   Expanded(child: Text(_error!, style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFFB91C1C)))),
                   const SizedBox(width: 16),
-                  GestureDetector(onTap: _load, child: Text(en ? 'Try again' : 'Încearcă din nou',
-                      style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFFB91C1C)).copyWith(decoration: TextDecoration.underline, decorationColor: const Color(0xFFB91C1C)))),
+                  PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _load, child: Text(en ? 'Try again' : 'Încearcă din nou',
+                      style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFFB91C1C)).copyWith(decoration: TextDecoration.underline, decorationColor: const Color(0xFFB91C1C))))),
                 ]),
               ),
             ],
@@ -634,14 +651,14 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
           padding: const EdgeInsets.all(20),
           decoration: _uiCard(color: const Color(0x80EFF6FF), border: const Color(0xFFDBEAFE)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(en ? 'Security tips' : 'Sfaturi de securitate', style: PaType.disp(18, height: 28 / 18)),
+            Text(en ? 'Security tips' : 'Sfaturi de securitate', style: PaType.disp(18, height: 28 / 18, weight: FontWeight.w700, color: _slate900)), // h3.text-lg.font-bold.text-slate-900
             const SizedBox(height: 16),
             for (final (i, tip) in tips.indexed) ...[
               if (i > 0) const SizedBox(height: 12),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('•', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF2563EB))),
+                Text('•', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF2563EB), height: 20 / 14)),
                 const SizedBox(width: 12),
-                Expanded(child: Text(tip, style: PaType.text(14, color: _slate700))),
+                Expanded(child: Text(tip, style: PaType.text(14, color: _slate700, height: 20 / 14))),
               ]),
             ],
           ]),
@@ -683,9 +700,10 @@ class TermsScreen extends ConsumerWidget {
       for (final (i, s) in sections.indexed) ...[
         if (i > 0) const SizedBox(height: 20),
         Container(padding: const EdgeInsets.all(24), decoration: _uiCard(), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(str(s['title']), style: PaType.disp(16, height: 24 / 16)),
+          // h3.text-base.font-black.text-slate-900
+          Text(str(s['title']), style: PaType.disp(16, height: 24 / 16, weight: FontWeight.w900, color: _slate900)),
           const SizedBox(height: 8),
-          Text(str(s['content']), style: PaType.text(14, color: _slate700, height: 1.625)),
+          CssText(str(s['content']), style: PaType.text(14, color: _slate700, height: 1.625)),
         ])),
       ],
       const SizedBox(height: 32),
@@ -754,7 +772,6 @@ class _CookieBannerState extends ConsumerState<_CookieBanner> {
                 TextSpan(text: '${d.t('cookie.body')} '),
                 WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: PaPressable(
                   onTap: () { Navigator.of(context).pop(); context.push('/cookies'); },
-                  scale: 1,
                   child: Text(d.t('cookie.policy'), style: PaType.text(12, weight: FontWeight.w600, color: const Color(0xFF1D4ED8), height: 1.625)),
                 )),
               ])),
@@ -769,14 +786,14 @@ class _CookieBannerState extends ConsumerState<_CookieBanner> {
                     Text(d.t('cookie.active').toUpperCase(), style: PaType.text(12, weight: FontWeight.w700, color: const Color(0xFF059669), height: 16 / 12, tracking: .6)),
                   ]),
                   const SizedBox(height: 6),
-                  GestureDetector(
+                  PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
                     onTap: () => setState(() => _analytics = !_analytics),
                     child: Row(children: [
                       Expanded(child: Text(d.t('cookie.analytics'), style: PaType.text(12, weight: FontWeight.w500, color: const Color(0xFF334155), height: 16 / 12))),
                       Checkbox(value: _analytics, onChanged: (v) => setState(() => _analytics = v == true), activeColor: const Color(0xFF10B981),
                           visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
                     ]),
-                  ),
+                  )),
                 ]),
               ),
               Row(children: [

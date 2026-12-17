@@ -122,7 +122,7 @@ class _FeedTile extends StatelessWidget {
   static double heightOf(FeedCard c, TextScaler scaler) {
     final tp = TextPainter(text: TextSpan(text: c.title, style: titleStyle), maxLines: 2, textDirection: TextDirection.ltr, textScaler: scaler)..layout(maxWidth: 232 - 28);
     final sub = TextPainter(text: TextSpan(text: c.sub, style: PaType.sub), maxLines: 1, textDirection: TextDirection.ltr, textScaler: scaler)..layout(maxWidth: 232 - 28);
-    return 104 + 12 + tp.height + 4 + sub.height + 14;
+    return 104 + 12 + tp.height + 4 + (c.sub.isEmpty ? 0 : sub.height) + 14;
   }
   @override
   Widget build(BuildContext context) => PaCard(
@@ -136,7 +136,8 @@ class _FeedTile extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(card.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _FeedTile.titleStyle),
               const SizedBox(height: 4),
-              Text(card.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub),
+              // React: an empty `p.sub` has no height.
+              if (card.sub.isNotEmpty) Text(card.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub),
             ]),
           ),
         ]),

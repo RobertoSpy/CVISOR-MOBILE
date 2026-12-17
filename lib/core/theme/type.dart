@@ -17,7 +17,8 @@ abstract final class PaType {
 
   /// `.disp` / h1-h3 inside `.pa`: font 800, font-stretch 78%, letter-spacing -.025em (.disp: -.02em).
   /// `.av` initials: the display face, 800, at its normal width (the avatar sets no font-stretch).
-  static TextStyle av(double size, {Color color = const Color(0xFFFFFFFF)}) => disp(size, height: 1, color: color, tracking: 0)
+  // The initials inherit Tailwind's 1.5 body line height in React; always centred in their tile, so only the box grows.
+  static TextStyle av(double size, {Color color = const Color(0xFFFFFFFF)}) => disp(size, height: 1.5, color: color, tracking: 0)
       .copyWith(fontVariations: [const FontVariation('wght', 800), const FontVariation('wdth', 100), FontVariation('opsz', size.clamp(12, 96).toDouble())]);
 
   static TextStyle disp(double size, {double? height = inherit, Color color = Pa.ink, double tracking = -0.025, FontWeight weight = FontWeight.w800}) => TextStyle(

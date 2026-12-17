@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/api/api.dart';
 import '../../core/i18n.dart';
+import '../../core/ui/motion.dart';
 import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
@@ -127,6 +128,13 @@ class OfficialPartners extends ConsumerStatefulWidget {
 
 class _OfficialPartnersState extends ConsumerState<OfficialPartners> {
   bool _busy = false;
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
+
+  @override
+  void dispose() {
+    _undo.dispose();
+    super.dispose();
+  }
 
   void _add() {
     showFacSheet(context, builder: (ctx) => _AddPartner(onBusy: (b) { if (mounted) setState(() => _busy = b); }));
@@ -136,19 +144,16 @@ class _OfficialPartnersState extends ConsumerState<OfficialPartners> {
     final d = ref.read(dictProvider);
     String o(String k, [Map<String, Object?> v = const {}]) => d.t('facultyApp.organizations.$k', v);
     facConfirmSheet(context, title: o('removeTitle'), body: o('removeBody', {'name': p['org_name']}), cancel: d.t('common.cancel'), confirm: o('remove'), run: () async {
-      setState(() => _busy = true);
-      try {
-        await api.delete('/api/faculty/partnerships/${p['org_id']}');
-        ref.invalidate(swr(partnershipsKey));
-        await ref.read(swr(partnershipsKey).future).catchError((_) => null);
-        toast(o('updated'), success: true);
-        return true;
-      } catch (e) {
-        toast(e is ApiError && e.message.isNotEmpty ? e.message : d.t('common.loadFailed'), error: true);
-        return false;
-      } finally {
-        if (mounted) setState(() => _busy = false);
-      }
+      // Rule 13: the row leaves at once, the request goes after the undo window.
+      _undo.remove(context, p['org_id'] as Object, message: d.isEn ? 'Partner removed' : 'Partener eliminat', undoLabel: d.isEn ? 'Undo' : 'Anulează',
+          onError: (e) => toast(e is ApiError && e.message.isNotEmpty ? e.message : d.t('common.loadFailed'), error: true),
+          commit: () async {
+            await api.delete('/api/faculty/partnerships/${p['org_id']}');
+            if (!mounted) return;
+            ref.invalidate(swr(partnershipsKey));
+            await ref.read(swr(partnershipsKey).future).catchError((_) => null);
+          });
+      return true;
     });
   }
 
@@ -157,7 +162,7 @@ class _OfficialPartnersState extends ConsumerState<OfficialPartners> {
     final d = ref.watch(dictProvider);
     String o(String k) => d.t('facultyApp.organizations.$k');
     final v = ref.watch(swr(partnershipsKey));
-    final partners = asList(asMap(v.value)['partnerships']);
+    final partners = _undo.visible(asList(asMap(v.value)['partnerships']), (p) => p['org_id'] as Object);
     final Widget body;
     if (v.hasError && !v.hasValue) {
       body = FacLoadError(message: d.t('common.loadFailed'), onRetry: () => revalidate(ref, partnershipsKey));
@@ -166,19 +171,20 @@ class _OfficialPartnersState extends ConsumerState<OfficialPartners> {
     } else if (partners.isEmpty) {
       body = PaCard(pad: true, child: Text(o('partnersEmpty'), style: PaType.sub));
     } else {
-      body = FacList(children: [
-        for (final (i, p) in partners.indexed) FacRow(
+      body = FacList(children: [AnimatedReorderList<(int, Map<String, dynamic>)>(items: partners.indexed.toList(), keyOf: (x) => x.$2['org_id'] as Object, itemBuilder: (context, x) => Builder(builder: (context) {
+        final (i, p) = x;
+        return FacRow(
           leading: FacAv(text: facInitials(str(p['org_name'])), color: facTints[i % facTints.length]),
           extra: [
             PaPressable(
-              onTap: () => context.push('/organizatii/${str(p['org_slug']).isNotEmpty ? p['org_slug'] : p['org_id']}'), scale: 1,
+              onTap: () => context.push('/organizatii/${str(p['org_slug']).isNotEmpty ? p['org_slug'] : p['org_id']}'),
               child: Text(str(p['org_name']), maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: PaType.title.copyWith(color: Pa.ink)),
             ),
             Text(str(p['label']).isNotEmpty ? str(p['label']) : o('partnerLabel'), maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: PaType.sub),
           ],
           trailing: FacIconBtn('close', iconSize: 16, label: o('remove'), onTap: _busy ? null : () => _remove(p)),
-        ),
-      ]);
+        );
+      }))]);
     }
     return FacStack(children: [
       Row(children: [

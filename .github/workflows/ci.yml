@@ -13,6 +13,13 @@ env:
   NODE_VERSION: '24'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   api-compatibility:
     name: Flutter API compatibility
@@ -35,6 +42,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Validate development and production profiles
+        run: |
+          node tool/build.mjs apk development --check
+          node tool/build.mjs apk production --check
+          node tool/build.mjs web production --check
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -48,13 +65,20 @@ jobs:
       - name: "🔍 Analyze"
         run: flutter analyze --no-fatal-infos
 
-      # Logic checked against the web app's own results, the dictionaries against the web app's files,
-      # components and the login screen on six phone sizes (with the app's real fonts).
+      # Logic, components and login on six phone sizes with the app's fonts.
       - name: "✅ Unit and widget tests"
-        run: flutter test --no-pub
+        run: flutter test --no-pub --coverage
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Build web (UI test build)
-        run: flutter build web --release --no-web-resources-cdn --dart-define=APP_ENV=test --dart-define=VERIFY=true --dart-define=FEATURE_VOLUNTEER_CONTRACTS=true
+        run: flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --dart-define=APP_ENV=test --dart-define=VERIFY=true --dart-define=FEATURE_VOLUNTEER_CONTRACTS=true
 
       - name: Upload web build
         uses: actions/upload-artifact@v4
@@ -95,6 +119,24 @@ jobs:
           token: ${{ secrets.CVISOR_READ_TOKEN }}
           persist-credentials: false
 
+      - name: Check access to the private CVisor repository
+        env:
+          CVISOR_READ_TOKEN: ${{ secrets.CVISOR_READ_TOKEN }}
+        run: |
+          if [ -z "$CVISOR_READ_TOKEN" ]; then
+            echo '::error::Configure CVISOR_READ_TOKEN with read access to RobertoSpy/CVisor to run the Flutter UI tests.'
+            exit 1
+          fi
+
+      - name: Checkout CVisor web fixture and backend contracts
+        uses: actions/checkout@v4
+        with:
+          repository: RobertoSpy/CVisor
+          ref: ${{ vars.CVISOR_PARITY_REF || 'dev' }}
+          path: cvisor-web
+          token: ${{ secrets.CVISOR_READ_TOKEN }}
+          persist-credentials: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -106,7 +148,12 @@ jobs:
         working-directory: tests/ui
         run: npm ci
 
-      - name: Install shared backend payload validators
+      - name: Check that the Flutter and React dictionaries match
+        run: node tool/sync-i18n.mjs --check
+        env:
+          CVISOR_ROOT: ${{ github.workspace }}/cvisor-web
+
+      - name: Install shared backend payload validators and fixture dependencies
         working-directory: cvisor-web/backend
         run: npm ci
 
@@ -117,6 +164,11 @@ jobs:
         working-directory: tests/ui
         run: npx playwright install --with-deps chromium
 
+      - name: Verify Flutter routes against the backend OpenAPI
+        run: node tool/contract.mjs
+        env:
+          CVISOR_ROOT: ${{ github.workspace }}/cvisor-web
+
       - name: Download web build
         uses: actions/download-artifact@v4
         with:
@@ -125,12 +177,76 @@ jobs:
 
       - name: "✅ UI tests (Playwright)"
         working-directory: tests/ui
-        run: npm test
+        run: npm test -- --workers=2
+        env:
+          CVISOR_ROOT: ${{ github.workspace }}/cvisor-web
+          NODE_ENV: test
 
-      - name: Upload Playwright traces and screenshots
-        if: failure()
+      - name: Upload Playwright results, traces and screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mobile-playwright-results
-          path: tests/ui/test-results/
+          path: |
+            tests/ui/test-results/
+            tests/ui/playwright-report/
+          retention-days: 7
+
+  visual-parity:
+    name: React and Flutter at ${{ matrix.width }} px
+    runs-on: ubuntu-latest
+    needs: quality-mobile
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [320, 360, 390]
+    env:
+      CVISOR_ROOT: ${{ github.workspace }}/cvisor-web
+      API_URL: http://127.0.0.1:4311
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:4311
+      NEXT_PUBLIC_BASE_URL: http://localhost:3000
+      NEXT_PUBLIC_FEATURE_VOLUNTEER_CONTRACTS: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      VIEWPORT_WIDTH: ${{ matrix.width }}
+      PARITY_FIXTURE: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: RobertoSpy/CVisor
+          ref: ${{ vars.CVISOR_PARITY_REF || 'dev' }}
+          path: cvisor-web
+          token: ${{ secrets.CVISOR_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: actions/download-artifact@v4
+        with: {name: mobile-web-build, path: build/web}
+      - name: Install locked packages and Chromium
+        run: |
+          npm --prefix tests/ui ci
+          npm --prefix cvisor-web/backend ci
+          npm --prefix cvisor-web/frontend ci
+          (cd tests/ui && npx playwright install --with-deps chromium)
+      - name: Compare both applications on the shared fixture
+        run: |
+          set -euo pipefail
+          NODE_ENV=test node cvisor-web/frontend/tests/e2e/fixture-server.mjs > "$RUNNER_TEMP/fixture.log" 2>&1 &
+          fixture_pid=$!
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fsS "$API_URL/health"
+          NODE_OPTIONS=--max-old-space-size=4096 npm --prefix cvisor-web/frontend run build
+          (cd cvisor-web/frontend && NODE_ENV=test exec node node_modules/next/dist/bin/next start -p 3000) > "$RUNNER_TEMP/next.log" 2>&1 &
+          next_pid=$!
+          API="$API_URL" node tool/serve.mjs 8095 > "$RUNNER_TEMP/flutter-web.log" 2>&1 &
+          flutter_pid=$!
+          trap 'kill "$fixture_pid" "$next_pid" "$flutter_pid" 2>/dev/null || true' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://localhost:3000/login -o /dev/null
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://localhost:8095/ -o /dev/null
+          node tool/parity_local.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: react-flutter-parity-${{ matrix.width }}
+          path: verification/parity-pilot/${{ matrix.width }}
           retention-days: 7

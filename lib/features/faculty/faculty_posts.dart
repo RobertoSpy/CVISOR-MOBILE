@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +23,9 @@ class FacultyPostsScreen extends ConsumerStatefulWidget {
 }
 
 class _FacultyPostsScreenState extends ConsumerState<FacultyPostsScreen> {
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
+  @override
+  void dispose() { _undo.dispose(); super.dispose(); }
   String _status = 'active';
   List<Map<String, dynamic>> _posts = [];
   bool _loading = true, _loadError = false;
@@ -89,13 +93,13 @@ class _FacultyPostsScreenState extends ConsumerState<FacultyPostsScreen> {
     final d = ref.read(dictProvider);
     facConfirmSheet(context, title: d.t('facultyEvents.deleteTitle'), body: d.t('facultyEvents.deleteDescription', {'title': post['title']}),
         cancel: d.t('common.cancel'), confirm: d.t('facultyEvents.delete'), run: () async {
-      try {
-        await api.delete('/api/faculty/opportunities/${post['id']}');
-        setState(() => _posts.removeWhere((p) => p['id'] == post['id']));
-        toast(d.t('facultyEvents.deleted'), success: true);
-      } catch (e) {
-        toast(e is ApiError && e.message.isNotEmpty && e.message != 'Something went wrong' ? e.message : d.t('facultyEvents.deleteFailed'), error: true);
-      }
+      if (!mounted) return true;
+      _undo.remove(context, post['id'] as Object, message: d.t('facultyEvents.deleted'), undoLabel: d.isEn ? 'Undo' : 'Anulează',
+          onError: (e) => toast(e is ApiError && e.message.isNotEmpty && e.message != 'Something went wrong' ? e.message : d.t('facultyEvents.deleteFailed'), error: true),
+          commit: () async {
+            await api.delete('/api/faculty/opportunities/${post['id']}');
+            if (mounted) setState(() => _posts.removeWhere((p) => p['id'] == post['id']));
+          });
       return true;
     });
   }
@@ -128,8 +132,7 @@ class _FacultyPostsScreenState extends ConsumerState<FacultyPostsScreen> {
         ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: Text(fe('emptyHint'), textAlign: TextAlign.center, style: PaType.sub)),
       ])));
     } else {
-      children.add(FacStack(gap: 12, children: [
-        for (final (i, post) in _posts.indexed) PaRise(index: i % 5, child: Builder(builder: (_) {
+      children.add(AnimatedReorderList<Map<String, dynamic>>(items: _undo.visible(_posts, (p) => p['id'] as Object), keyOf: (p) => p['id'] as Object, spacing: 12, itemBuilder: (context, post) => Builder(builder: (_) {
           final isEvent = post['type'] != 'anunt';
           final archived = post['status'] == 'archived';
           final kind = isEvent ? ev('event') : ev('announcement');
@@ -155,8 +158,7 @@ class _FacultyPostsScreenState extends ConsumerState<FacultyPostsScreen> {
               FacIconBtn('trash', label: ev('delete'), background: Pa.dangerBg, color: Pa.danger, onTap: () => _delete(post)),
             ]),
           ]));
-        })),
-      ]));
+        })));
     }
     return PaPage(onRefresh: _load, children: children);
   }

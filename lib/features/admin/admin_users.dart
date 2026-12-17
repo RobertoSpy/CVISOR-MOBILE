@@ -1,9 +1,11 @@
+import '../../core/ui/motion.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/shell.dart';
 import '../../core/api/api.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
@@ -11,7 +13,6 @@ import '../../core/ui/widgets.dart' show CssText, PaPressable;
 import '../../core/ui/overlays.dart';
 import 'admin_home.dart' show refreshSignals;
 import '../common/profile_previews.dart';
-import '../registry/reg_admin.dart' show PilotToggle;
 import 'admin_sheets.dart';
 import 'ak_kit.dart';
 import 'personal_account_status.dart';
@@ -21,6 +22,7 @@ import 'personal_account_status.dart';
 const _filters = [
   ('all', 'Toți'),
   ('student', 'Utilizatori'),
+  ('verified_student', 'Studenți'),
   ('organization', 'Organizații'),
   ('faculty_official', 'Facultăți'),
   ('admin', 'Admini'),
@@ -103,12 +105,20 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       final params = <String, Object?>{'page': page, 'limit': _size};
       if (_filter == 'pending') {
         params['pending'] = 'true';
+      } else if (_filter == 'student' || _filter == 'verified_student') {
+        params['verifiedStudent'] = '${_filter == 'verified_student'}';
       } else if (_filter != 'all') {
         params['role'] = _filter;
       }
       if (_query.isNotEmpty) params['search'] = _query;
       final r = asMap(await api.get('/api/admin/users', params));
       if (id != _request || !mounted) return;
+      // useAdminUsers.ts:47-49: a page that no longer exists (fewer accounts now) shows the last one.
+      final pages = toInt(asMap(r['pagination'])['totalPages'], 1).clamp(1, 1 << 30);
+      if (page > pages && page > 1) {
+        _load(pages);
+        return;
+      }
       setState(() {
         _users = asList(r['users']);
         _total = toInt(asMap(r['pagination'])['total'], _users.length);
@@ -185,7 +195,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             style: akHint,
           ),
         if (_error.isNotEmpty)
-          AkLoadFailed(message: _error, onRetry: () => _load(1))
+          AkLoadFailed(message: _error, onRetry: () => _load(_page)) // useAdminUsers.ts:94 reload() = load(page)
         else if (_users.isEmpty && _loading)
           const AkSkeletons(count: 5, height: 58)
         else if (_users.isEmpty)
@@ -199,8 +209,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         else
           AkList(
             children: [
-              for (final u in _users)
-                () {
+              AnimatedReorderList<Map<String, dynamic>>(items: _users, keyOf: (u) => '${u['id']}', separator: const AkSep(), itemBuilder: (context, u) {
                   final tag = _status(u);
                   return AkRow(
                     onTap: () => context.push('/admin/users/${u['id']}'),
@@ -216,13 +225,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     clipSub: true,
                     trailing: AkTag(tag.$1, kind: tag.$2),
                   );
-                }(),
+                }),
             ],
           ),
         if (_error.isEmpty && _users.isNotEmpty)
           AkPager(
             page: _page, totalPages: _totalPages, total: _total, size: _size, enabled: !_loading,
-            onPage: _load,
+            onPage: (n) { scrollPageToTop(); _load(n); },
             onSize: (size) { setState(() => _size = size); _load(1); },
           ),
       ],
@@ -251,6 +260,8 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
   Map<String, dynamic>? _user;
   String _error = '';
   bool _busy = false;
+  bool _officialPageLoaded = false;
+  int? _officialPageId;
 
   @override
   void initState() {
@@ -264,12 +275,71 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
     try {
       final r = asMap(await api.get('/api/admin/users/${widget.id}/profile'));
       if (mounted) setState(() => _user = r);
+      api.get('/api/admin/official-page').then((res) {
+        if (!mounted) return;
+        final org = asMap(res)['org'];
+        setState(() {
+          _officialPageLoaded = true;
+          _officialPageId = org is Map ? toInt(asMap(org)['id']) : null;
+        });
+      }).catchError((_) {});
     } catch (e) {
       if (mounted) {
         setState(() => _error = errMsg(e, 'Nu am putut încărca contul.'));
       }
     }
   }
+
+  Future<void> _setOfficialPage(bool on) async {
+    setState(() => _busy = true);
+    try {
+      final r = asMap(await api.put('/api/admin/official-page', {'org_id': on ? toInt(_user!['id']) : null}));
+      final org = r['org'];
+      if (mounted) setState(() => _officialPageId = org is Map ? toInt(asMap(org)['id']) : null);
+      final movedMap = r['moved'] is Map ? asMap(r['moved']) : null;
+      final events = toInt(movedMap?['events']);
+      final volunteers = toInt(movedMap?['volunteers']);
+      final moved = events > 0 || volunteers > 0
+          ? ' Au trecut la ea $events evenimente și $volunteers voluntari de pe conturile de admin.'
+          : '';
+      toast(
+        on ? 'E pagina oficială CVISOR.$moved' : 'Nu mai e pagina oficială CVISOR.',
+        success: true,
+        duration: Duration(milliseconds: moved.isNotEmpty ? 7000 : 4000),
+      );
+    } catch (e) {
+      toast(errMsg(e, 'Nu am putut schimba pagina CVISOR.'), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _askOfficialPage(bool on, String name) => showAkSheet(
+        context,
+        builder: (ctx) => AkSheet(
+          title: on ? 'Faci din ea pagina CVISOR?' : 'Oprești pagina CVISOR?',
+          footer: [
+            AkButton('Renunță', kind: AkBtnKind.ghost, onTap: () => Navigator.of(ctx).pop()),
+            AkButton(
+              on ? 'Da, fă-o pagina CVISOR' : 'Da, oprește',
+              kind: on ? AkBtnKind.primary : AkBtnKind.danger,
+              enabled: !_busy,
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _setOfficialPage(on);
+              },
+            ),
+          ],
+          children: [
+            Text(
+              on
+                  ? '„$name” devine pagina CVISOR: apare mereu la organizații, „Profil” din admin îi editează pagina, iar evenimentele CVISOR se postează din contul ei. Ce au postat adminii până acum (evenimentele, liniile de CV confirmate și voluntarii recrutărilor vechi) trece la ea.${_officialPageId != null ? ' Înlocuiește asociația care e acum pagina CVISOR.' : ''}'
+                  : 'Asociația rămâne o organizație obișnuită, cu tot ce are. „Profil” din admin nu mai are ce edita până alegi altă asociație.',
+              style: akSub,
+            ),
+          ],
+        ),
+      );
 
   Widget get _head => AkHead(
     title: 'Utilizator',
@@ -363,7 +433,8 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
     final name = str(org?['name']).isNotEmpty
         ? str(org!['name'])
         : str(user['full_name']);
-    final avatar = str(pd?['avatar_url']);
+    // A student's profile carries the photo as avatarUrl; an organization's and a faculty's as avatar_url (React users/[id]/page.tsx).
+    final avatar = str(pd?['avatar_url']).isNotEmpty ? str(pd?['avatar_url']) : str(pd?['avatarUrl']);
     final opportunities = asList(org?['opportunities']);
     final fullProfileHref = pd == null
         ? null
@@ -453,6 +524,7 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
       if (str(user['updated_at']).isNotEmpty) ('Ultima modificare', timeAgo(user['updated_at'])),
     ];
     final manage = role != 'admin' && !isOfficial;
+    final isOfficialPage = _officialPageId != null && _officialPageId == toInt(user['id']);
 
     final left = <Widget>[
       if (manage)
@@ -469,6 +541,23 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
                   value: facultyVerified, enabled: !_busy, onChanged: _setFacultyVerified),
           ]),
         ]),
+      if (role == 'organization' && _officialPageLoaded)
+        AkSec(kicker: 'Pagina CVISOR', children: [
+          AkList(children: [
+            AkSwitchRow(
+              icon: 'VerifiedBadgeLine',
+              title: 'Pagina oficială CVISOR',
+              sub: isOfficialPage
+                  ? 'E fața oficială CVISOR: postează evenimentele CVISOR'
+                  : _officialPageId != null
+                      ? 'Altă organizație e acum pagina CVISOR'
+                      : 'Fă din ea fața oficială CVISOR',
+              value: isOfficialPage,
+              enabled: !_busy,
+              onChanged: (v) => _askOfficialPage(v, name),
+            ),
+          ]),
+        ]),
       AkSec(kicker: 'Detalii', children: [
         AkList(children: [
           for (final (k, v) in facts)
@@ -481,7 +570,6 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
       ]),
     ];
     final right = <Widget>[
-      if (manage && role == 'organization') AkSec(kicker: 'Registrul voluntarilor', children: [PilotToggle(orgId: toInt(user['id']))]),
       if (role != 'admin')
         AkSec(kicker: 'Profil și activitate', children: [
           AkList(children: [
@@ -672,13 +760,12 @@ class AkPager extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              alignment: Alignment.center,
               decoration: BoxDecoration(
                 gradient: current ? Ak.grad : null, color: current ? null : Colors.white, borderRadius: BorderRadius.circular(12),
                 border: current ? null : Border.all(color: Pa.b100),
               ),
-              child: Opacity(opacity: to == null && !current ? .45 : 1,
-                  child: ExcludeSemantics(child: Text(text, style: PaType.text(14, weight: FontWeight.w600, color: current ? Colors.white : Pa.b800)))),
+              child: Center(widthFactor: 1, heightFactor: 1, child: Opacity(opacity: to == null && !current ? .45 : 1,
+                  child: ExcludeSemantics(child: Text(text, style: PaType.text(14, weight: FontWeight.w600, color: current ? Colors.white : Pa.b800))))),
             ),
           ),
         );

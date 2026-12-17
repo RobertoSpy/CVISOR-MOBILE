@@ -1,7 +1,9 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api.dart';
+import '../../core/exports/preview.dart';
 import '../../core/format.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
@@ -60,6 +62,12 @@ class _ParticipantsState extends State<_Participants> {
   bool _volunteers = false;
   String _filter = 'all';
   int? _updating;
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
+  @override
+  void dispose() {
+    _undo.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -83,17 +91,14 @@ class _ParticipantsState extends State<_Participants> {
   Future<void> _remove(Map<String, dynamic> p) async {
     final ok = await confirmSheet(context, title: 'Elimini participantul?', message: 'Sigur dorești să elimini pe ${str(p['name'])} din acest eveniment?', confirm: 'Elimină', danger: true);
     if (!ok) return;
+    if (!mounted) return;
     final id = toInt(p['userId']);
-    setState(() => _updating = id);
-    try {
-      await api.delete('${widget.base}/participants/$id');
-      setState(() => _all.removeWhere((x) => toInt(x['userId']) == id));
-      toast('Participant eliminat.', success: true);
-    } catch (e) {
-      toast(e is ApiError && e.message.isNotEmpty && e.message != 'Something went wrong' ? e.message : 'Eroare la eliminare', error: true);
-    } finally {
-      if (mounted) setState(() => _updating = null);
-    }
+    _undo.remove(context, id, message: 'Participant eliminat.',
+        onError: (e) => toast(e is ApiError && e.message.isNotEmpty && e.message != 'Something went wrong' ? e.message : 'Eroare la eliminare', error: true),
+        commit: () async {
+          await api.delete('${widget.base}/participants/$id');
+          if (mounted) setState(() => _all.removeWhere((x) => toInt(x['userId']) == id));
+        });
   }
 
   Future<void> _status(Map<String, dynamic> p, String status) async {
@@ -101,7 +106,7 @@ class _ParticipantsState extends State<_Participants> {
     setState(() => _updating = id);
     try {
       await api.patch('${widget.base}/participants/$id/status', {'status': status});
-      setState(() { for (final x in _all) { if (toInt(x['userId']) == id) x['status'] = status; } });
+      if (mounted) setState(() { for (final x in _all) { if (toInt(x['userId']) == id) x['status'] = status; } });
       toast(status == 'accepted' ? 'Participant acceptat.' : 'Participant respins.', success: true);
     } catch (e) {
       toast(e is ApiError && e.message.isNotEmpty && e.message != 'Something went wrong' ? e.message : 'Eroare la actualizare', error: true);
@@ -113,7 +118,7 @@ class _ParticipantsState extends State<_Participants> {
   @override
   Widget build(BuildContext context) {
     final volunteerCount = _all.where(_isVolunteer).length;
-    final inTab = _all.where((p) => _volunteers ? _isVolunteer(p) : !_isVolunteer(p)).toList();
+    final inTab = _undo.visible(_all, (p) => toInt(p['userId'])).where((p) => _volunteers ? _isVolunteer(p) : !_isVolunteer(p)).toList();
     int count(String k) => k == 'all' ? inTab.length : inTab.where((p) => p['status'] == k).length;
     final visible = _filter == 'all' ? inTab : inTab.where((p) => p['status'] == _filter).toList();
     const cards = [('all', 'Total', _slate900), ('accepted', 'Acceptați', Color(0xFF059669)), ('pending', 'În așteptare', Color(0xFFD97706)), ('rejected', 'Respinși', Color(0xFFDC2626))];
@@ -130,7 +135,7 @@ class _ParticipantsState extends State<_Participants> {
     if (_loadError) {
       body = FacLoadError(message: 'Participanții nu au putut fi încărcați.', onRetry: _fetch);
     } else if (_loading) {
-      body = Padding(padding: const EdgeInsets.all(48), child: Text('Se încarcă...', textAlign: TextAlign.center, style: PaType.text(16, color: _gray400)));
+      body = Padding(padding: const EdgeInsets.all(16), child: Column(children: [for (var i = 0; i < 4; i++) const Padding(padding: EdgeInsets.only(bottom: 12), child: PaSkeleton(height: 64))]));
     } else if (_all.isEmpty) {
       body = empty('Niciun participant înscris.', icon: true);
     } else if (visible.isEmpty) {
@@ -174,14 +179,12 @@ class _ParticipantsState extends State<_Participants> {
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(999)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  child: SlidingTabIndicator(index: _volunteers ? 1 : 0, indicator: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))]), tabs: [
                     for (final vol in [false, true]) PaPressable(
-                      onTap: () => setState(() { _volunteers = vol; _filter = 'all'; }), scale: 1,
+                      onTap: () => setState(() { _volunteers = vol; _filter = 'all'; }),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(color: _volunteers == vol ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(999),
-                            boxShadow: _volunteers == vol ? const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))] : null),
-                        child: Text(vol ? 'Voluntari ($volunteerCount)' : 'Participanți (${_all.length - volunteerCount})',
+                                                child: Text(vol ? 'Voluntari ($volunteerCount)' : 'Participanți (${_all.length - volunteerCount})',
                             style: PaType.text(14, weight: FontWeight.w600, color: _volunteers == vol ? const Color(0xFF1D4ED8) : _slate500, height: 20 / 14)),
                       ),
                     ),
@@ -198,13 +201,13 @@ class _ParticipantsState extends State<_Participants> {
                       final (k, label, tone) = cards[r * 2 + c];
                       final on = _filter == k;
                       return PaPressable(
-                        onTap: () => setState(() => _filter = k), scale: 1,
+                        onTap: () => setState(() => _filter = k),
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(color: on ? const Color(0x99EFF6FF) : Colors.white, borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: on ? const Color(0xFF60A5FA) : _gray100)),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('${count(k)}', style: PaType.text(24, weight: FontWeight.w700, color: tone, height: 32 / 24)),
+                            AnimatedNumberText('${count(k)}', style: PaType.text(24, weight: FontWeight.w700, color: tone, height: 32 / 24)),
                             Text(label, style: PaType.text(12, weight: FontWeight.w600, color: _gray500, height: 16 / 12)),
                           ]),
                         ),
@@ -215,7 +218,10 @@ class _ParticipantsState extends State<_Participants> {
               ],
             ]),
           ),
-          Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: body)),
+          Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(20),
+              // Another tab or filter: the rows cross-fade instead of jumping.
+              child: AnimatedSwitcher(duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260),
+                  child: KeyedSubtree(key: ValueKey('$_volunteers/$_filter/$_loading'), child: body)))),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: const BoxDecoration(color: Color(0xB3F8FAFC), border: Border(top: BorderSide(color: Color(0xB3E2E8F0)))),
@@ -287,7 +293,7 @@ class _Table extends StatelessWidget {
               const SizedBox(width: 12),
               ConstrainedBox(constraints: const BoxConstraints(maxWidth: 220), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 PaPressable(
-                  onTap: str(p['slug']).isEmpty ? null : () => context.push('/cv/${p['slug']}'), scale: 1, button: str(p['slug']).isNotEmpty,
+                  onTap: str(p['slug']).isEmpty ? null : () => context.push('/cv/${p['slug']}'), button: str(p['slug']).isNotEmpty,
                   child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF111827), height: 20 / 14)),
                 ),
                 if (str(p['headline']).isNotEmpty) Text(str(p['headline']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(12, color: _gray400, height: 16 / 12)),
@@ -295,7 +301,13 @@ class _Table extends StatelessWidget {
                 if (str(p['externalResumeUrl']).isNotEmpty) Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: PaPressable(
-                    onTap: () => launchUrl(Uri.parse(mediaUrl(str(p['externalResumeUrl']))), mode: LaunchMode.externalApplication), scale: 1,
+                    onTap: () async {
+                      final source = str(p['externalResumeUrl']);
+                      final path = Uri.parse(source).path;
+                      if (path.startsWith('/api/upload/resumes/') || path.startsWith('/uploads/resumes/')) {
+                        try { await previewUploadedCv(context, source, str(p['name'], 'Student')); } catch (e) { toast('$e', error: true); }
+                      } else { await launchUrl(Uri.parse(mediaUrl(source)), mode: LaunchMode.externalApplication); }
+                    },
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.picture_as_pdf, size: 12, color: Color(0xFFEF4444)),
                       const SizedBox(width: 4),

@@ -117,76 +117,120 @@ class _ContactState extends ConsumerState<PublicContactScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(c('formTitle'), style: PaType.disp(30, height: 1, color: const Color(0xFF0B1630))),
+                const SizedBox(height: 18),
+                Text(c('nameLabel'), style: PaType.text(14.5, weight: FontWeight.w600, color: const Color(0xFF2A3754))),
+                const SizedBox(height: 8),
                 TextFormField(
                   controller: _name,
                   enabled: !_sending,
                   maxLength: 100,
                   autofillHints: const [AutofillHints.name],
-                  decoration: InputDecoration(
-                    labelText: c('nameLabel'),
-                    hintText: c('namePlaceholder'),
-                  ),
+                  textInputAction: TextInputAction.next,
+                  decoration: _fieldDeco(c('namePlaceholder')),
                   validator: (v) => (v?.trim().length ?? 0) < 2
                       ? d.t('contactForm.nameLength')
                       : null,
                 ),
+                const SizedBox(height: 14),
+                Text(c('emailLabel'), style: PaType.text(14.5, weight: FontWeight.w600, color: const Color(0xFF2A3754))),
+                const SizedBox(height: 8),
                 TextFormField(
                   controller: _email,
                   enabled: !_sending,
                   maxLength: 255,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
-                  decoration: InputDecoration(
-                    labelText: c('emailLabel'),
-                    hintText: c('emailPlaceholder'),
-                  ),
+                  textInputAction: TextInputAction.next,
+                  decoration: _fieldDeco(c('emailPlaceholder')),
                   validator: (v) =>
                       !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
                           .hasMatch(v?.trim() ?? '')
                       ? d.t('contactForm.emailInvalid')
                       : null,
                 ),
+                const SizedBox(height: 14),
+                Text(c('messageLabel'), style: PaType.text(14.5, weight: FontWeight.w600, color: const Color(0xFF2A3754))),
+                const SizedBox(height: 8),
                 TextFormField(
                   controller: _message,
                   enabled: !_sending,
                   maxLength: 2000,
                   maxLines: 5,
-                  decoration: InputDecoration(
-                    labelText: c('messageLabel'),
-                    hintText: c('messagePlaceholder'),
-                    alignLabelWithHint: true,
-                  ),
+                  decoration: _fieldDeco(c('messagePlaceholder')),
                   validator: (v) => (v?.trim().length ?? 0) < 10
                       ? d.t('contactForm.messageLength')
                       : null,
                 ),
-                TextButton(
-                  onPressed: _sending
-                      ? null
-                      : () => setState(() {
-                          _message.text = c('studentVerificationTemplate');
-                          _error = null;
-                          _sent = false;
-                        }),
-                  child: Text(c('verificationTopic')),
-                ),
-                if (_error != null)
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(color: Colors.red),
-                    ),
-                  ),
-                if (_sent)
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      c('successMessage'),
-                      style: const TextStyle(color: Colors.green),
-                    ),
-                  ),
                 const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: PaPressable(
+                    enabled: !_sending,
+                    onTap: _sending
+                        ? null
+                        : () => setState(() {
+                            _message.text = c('studentVerificationTemplate');
+                            _error = null;
+                            _sent = false;
+                          }),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: Pa.b300),
+                        color: Pa.b50.withValues(alpha: .5),
+                      ),
+                      child: Text(
+                        c('verificationTopic'),
+                        style: PaType.text(14, weight: FontWeight.w600, color: Pa.b700),
+                      ),
+                    ),
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 14),
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        _error!,
+                        style: PaType.text(14.5, weight: FontWeight.w500, color: const Color(0xFFB91C1C)),
+                      ),
+                    ),
+                  ),
+                ],
+                if (_sent) ...[
+                  const SizedBox(height: 14),
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD1FAE5),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.check_circle_rounded, size: 20, color: Color(0xFF047857)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              c('successMessage'),
+                              style: PaType.text(15, weight: FontWeight.w600, color: const Color(0xFF047857)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
                 PaButton(
                   c('submitButton'),
                   icon: 'send',
@@ -199,6 +243,26 @@ class _ContactState extends ConsumerState<PublicContactScreen> {
           ),
         )),
       ],
+    );
+  }
+
+  static InputDecoration _fieldDeco(String hint) {
+    OutlineInputBorder b(Color c, [double w = 1.5]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: c, width: w),
+    );
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: PaType.text(15.5, color: const Color(0xFF6B7A99)),
+      filled: true,
+      fillColor: const Color(0xFFF7FAFF),
+      counterText: '',
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: b(const Color(0xFFDBE3F0)),
+      enabledBorder: b(const Color(0xFFDBE3F0)),
+      focusedBorder: b(Pa.b500, 1.8),
+      errorBorder: b(const Color(0xFFB91C1C)),
+      focusedErrorBorder: b(const Color(0xFFB91C1C), 1.8),
     );
   }
 

@@ -4,6 +4,7 @@ import '../../core/api/api.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/pa_icon.dart';
+import '../../core/ui/motion.dart';
 
 // Pieces shared by the student_more screens (profile, parcurs, contracts, organization, CV preview):
 // the react-icons/fi and heroicons glyphs those pages draw, the `.av` and `.row` of paper-app.css with
@@ -117,7 +118,7 @@ class MoreRow extends StatelessWidget {
       ]),
     );
     if (onTap == null) return row;
-    return Material(color: Colors.transparent, child: InkWell(onTap: onTap, hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent, child: row));
+    return Material(color: Colors.transparent, child: PressScale(child: InkWell(onTap: onTap, hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent, child: row)));
   }
 }
 

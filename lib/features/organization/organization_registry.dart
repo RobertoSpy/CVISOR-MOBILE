@@ -14,7 +14,7 @@ void registerOrganizationScreens() {
     '/organization/explore': (s) => const OaRedirect(to: '/organization/opportunities?view=explore'),
     '/organization/explore/:id': (s) => OrgExploreEventScreen(id: s.pathParameters['id']!),
     '/organization/opportunities': (s) => OrgEventsScreen(
-          view: s.uri.queryParameters['view'], wantsNew: s.uri.queryParameters['new'] == '1', editId: s.uri.queryParameters['edit']),
+          view: s.uri.queryParameters['view'], wantsNew: s.uri.queryParameters['new'] == '1', wantsMeeting: s.uri.queryParameters['new'] == 'sedinta', editId: s.uri.queryParameters['edit']),
     '/organization/opportunities/:id': (s) => OrgEventScreen(id: s.pathParameters['id']!, presence: s.uri.queryParameters['prezenta'] == '1'),
     '/organization/opportunities/:id/confirmare': (s) => OrgConfirmScreen(id: s.pathParameters['id']!),
   });

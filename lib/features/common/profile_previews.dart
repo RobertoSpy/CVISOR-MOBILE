@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import '../../core/gamification.dart';
 import '../../core/ui/gap.dart';
 import '../../core/format.dart';
@@ -104,7 +105,6 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PaPressable(
     onTap: onTap,
-    scale: 1,
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -269,8 +269,10 @@ class _Social extends StatelessWidget {
 /// A student's profile as others see it (the admin's "Profilul complet" sheet): identity card with the
 /// level, then about, experience and education, and the badges.
 class StudentProfilePreview extends ConsumerWidget {
-  const StudentProfilePreview({super.key, required this.profile, this.onEditSection, this.editLabel, this.topPadding = 0});
+  const StudentProfilePreview({super.key, required this.profile, this.onEditSection, this.editLabel, this.topPadding = 0, this.cardActions});
   final Map<String, dynamic> profile;
+  /// StudentProfilePreview.tsx:532 `cardActions`: shown at the bottom of the identity card (the student's CV links).
+  final Widget? cardActions;
   /// The student's own, editable profile: a pen on each section opens that section's editor.
   final ValueChanged<String>? onEditSection;
   final String Function(String section)? editLabel;
@@ -344,7 +346,9 @@ class StudentProfilePreview extends ConsumerWidget {
     }
 
     final pens = onEditSection != null;
-    final emptyAvatar = Text('Avatar', style: PaType.text(16, weight: FontWeight.w500, color: const Color(0xFF94A3B8)));
+    // No photo: the person's initials, as on the site.
+    final initials = str(profile['name']).trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).take(2).map((part) => part.substring(0, 1).toUpperCase()).join();
+    final emptyAvatar = Text(initials.isEmpty ? '?' : initials, style: PaType.text(30, weight: FontWeight.w700, color: const Color(0xFF1D4ED8)));
     return Padding(padding: EdgeInsets.only(top: topPadding), child: Gap(
       children: [
         Stack(children: [
@@ -359,12 +363,8 @@ class StudentProfilePreview extends ConsumerWidget {
               Text(
                 str(profile['name']),
                 textAlign: TextAlign.center,
-                style: PaType.text(
-                  24,
-                  weight: FontWeight.w700,
-                  color: _s900,
-                  height: 1.2,
-                ),
+                // `.ui-page-title` in the app's display face.
+                style: PaType.disp(24, weight: FontWeight.w700, color: _s900, height: 32 / 24),
               ),
               if (str(profile['headline']).isNotEmpty) ...[
                 const SizedBox(height: 4),
@@ -522,6 +522,10 @@ class StudentProfilePreview extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (cardActions != null) ...[
+                const SizedBox(height: 12),
+                cardActions!,
+              ],
               if (social.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 _Social(social),
@@ -892,21 +896,19 @@ class _OrganizationProfilePreviewState
       padding: const EdgeInsets.all(6),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
+        child: SlidingTabIndicator(
+          index: tabs.indexWhere((t) => t.$1 == tab),
+          spacing: 4,
+          indicator: const _TabPill(),
+          tabs: [
             for (final t in tabs)
               PaPressable(
                 onTap: () => setState(() => _tab = t.$1),
-                scale: 1,
                 semanticLabel: t.$2,
-                child: Padding(padding: EdgeInsets.only(right: t == tabs.last ? 0 : 4), child: Stack(clipBehavior: Clip.none, children: [
-                  Container(
+                child: Container(
                   height: 44,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   decoration: BoxDecoration(
-                    color: tab == t.$1
-                        ? const Color(0x142563EB)
-                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
@@ -933,7 +935,7 @@ class _OrganizationProfilePreviewState
                             color: _s200,
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: Text(
+                          child: AnimatedNumberText(
                             '${t.$4}',
                             style: PaType.text(
                               12,
@@ -947,10 +949,6 @@ class _OrganizationProfilePreviewState
                     ],
                   ),
                 ),
-                  if (tab == t.$1)
-                    const Positioned(left: 16, right: 16, bottom: -1, height: 1, child: DecoratedBox(decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [Color(0xFF3B82F6), Color(0xFF10B981)])))),
-                ])),
               ),
           ],
         ),
@@ -1058,7 +1056,6 @@ class _OrganizationProfilePreviewState
                             onTap: () => setState(
                               () => open ? _openFaq.remove(i) : _openFaq.add(i),
                             ),
-                            scale: 1,
                             child: Padding(
                               padding: const EdgeInsets.all(14),
                               child: Row(
@@ -1110,8 +1107,7 @@ class _OrganizationProfilePreviewState
                               ),
                             ),
                           ),
-                          if (open && a.isNotEmpty)
-                            Padding(
+                          ExpandableSection(open: open && a.isNotEmpty, child: Padding(
                               padding: const EdgeInsets.fromLTRB(44, 4, 16, 16),
                               child: Text(
                                 a,
@@ -1121,7 +1117,7 @@ class _OrganizationProfilePreviewState
                                   height: 1.625,
                                 ),
                               ),
-                            ),
+                            )),
                         ],
                       ),
                     );
@@ -1168,7 +1164,6 @@ class _OrganizationProfilePreviewState
                                 ? _openDepts.remove(id)
                                 : _openDepts.add(id),
                           ),
-                          scale: 1,
                           child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Row(
@@ -1239,8 +1234,7 @@ class _OrganizationProfilePreviewState
                             ),
                           ),
                         ),
-                        if (open)
-                          Padding(
+                        ExpandableSection(open: open, child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                             child: Gap(
                               gap: 10,
@@ -1293,7 +1287,7 @@ class _OrganizationProfilePreviewState
                                 ],
                               ],
                             ),
-                          ),
+                          )),
                       ],
                     ),
                   );
@@ -1469,7 +1463,6 @@ class _OrganizationProfilePreviewState
                         if (str(c['email']).isNotEmpty)
                           PaPressable(
                             onTap: () => openExternal('mailto:${c['email']}'),
-                            scale: 1,
                             child: Row(
                               children: [
                                 const Icon(
@@ -1488,7 +1481,6 @@ class _OrganizationProfilePreviewState
                         if (str(c['phone']).isNotEmpty)
                           PaPressable(
                             onTap: () => openExternal('tel:${c['phone']}'),
-                            scale: 1,
                             child: Row(
                               children: [
                                 const Icon(
@@ -1536,7 +1528,8 @@ class _OrganizationProfilePreviewState
         identity,
         const SizedBox(height: 24),
         tabBar,
-        for (final w in content) ...[const SizedBox(height: 20), w],
+        const SizedBox(height: 20),
+        DirectionalSwitcher(index: tabs.indexWhere((t) => t.$1 == tab), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, w) in content.indexed) ...[if (i > 0) const SizedBox(height: 20), w]])),
       ]);
     }
     return PaPage(
@@ -1593,8 +1586,26 @@ class _OrganizationProfilePreviewState
         ),
         if (banner.isNotEmpty) const SizedBox(height: 0),
         tabBar,
-        ...content,
+        DirectionalSwitcher(index: tabs.indexWhere((t) => t.$1 == tab), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, w) in content.indexed) ...[if (i > 0) const SizedBox(height: 16), w]])),
       ],
     );
+  }
+}
+
+/// The selected profile tab: a soft blue pill with the gradient hairline under it.
+class _TabPill extends Decoration {
+  const _TabPill();
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _TabPillPainter();
+}
+
+class _TabPillPainter extends BoxPainter {
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final rect = offset & configuration.size!;
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(16)), Paint()..color = const Color(0x142563EB));
+    if (rect.width <= 32) return;
+    final line = Rect.fromLTRB(rect.left + 16, rect.bottom, rect.right - 16, rect.bottom + 1);
+    canvas.drawRect(line, Paint()..shader = const LinearGradient(colors: [Color(0xFF3B82F6), Color(0xFF10B981)]).createShader(line));
   }
 }

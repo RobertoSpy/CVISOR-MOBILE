@@ -21,7 +21,8 @@ import '../shells.dart';
 import '../student/event_detail.dart' show publicSite;
 import 'org_a_common.dart';
 import 'org_a_presence.dart';
-
+import 'org_meeting_series.dart';
+import '../../core/ui/motion.dart';
 // app/(organization)/organization/opportunities/[id]/page.tsx: the organizer's panel over the event page.
 
 class OrgEventScreen extends ConsumerStatefulWidget {
@@ -43,7 +44,7 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool initial = true}) async {
     try {
       final data = asMap(await api.get('/api/organizations/opportunities/${widget.id}'));
       _opp = data['opportunity'] is Map ? asMap(data['opportunity']) : data;
@@ -52,7 +53,7 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
     } finally {
       if (mounted) {
         setState(() => _loading = false);
-        if (widget.presence && _opp != null) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _qrSheet(); });
+        if (initial && widget.presence && _opp != null) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _qrSheet(); });
       }
     }
   }
@@ -98,6 +99,8 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
         await api.delete('/api/organizations/opportunities/${widget.id}');
         toast(d.t('$ev.deleted'), success: true);
         revalidate(ref, key('/api/organizations/opportunities'));
+        // React router.push remounts the list; go() may reuse the list page already in the stack, so tell it to reload.
+        orgEventsChanged.value++;
         if (ctx.mounted) Navigator.of(ctx).pop();
         router.go('/organization/opportunities');
         return true;
@@ -130,8 +133,9 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
     final daysLeft = last.isEmpty ? null : DateTime.parse(last).difference(DateTime.parse(today)).inDays;
     final statusText = archived ? d.t('$ev.statusArchived') : expired ? d.t('$ev.statusOver')
         : '${d.t('$ev.statusActive')}${daysLeft != null && daysLeft >= 0 ? ' · ${daysLeft == 0 ? d.t('$ev.lastDay') : d.t('$ev.daysLeft', {'n': daysLeft})}' : ''}';
-    final accepted = roster.isEmpty ? null : toInt(roster['accepted']);
-    final present = roster.isEmpty ? null : toInt(roster['present']);
+    // A roster that does not say how many is unknown, not zero (the site's `?? null`).
+    final accepted = roster['accepted'] == null ? null : toInt(roster['accepted']);
+    final present = roster['present'] == null ? null : toInt(roster['present']);
     final views = toInt(asMap(funnel['views'])['total']);
     final rows = funnel.isEmpty ? <(String, int, Color)>[] : [
       (d.t('$ev.seen'), views, Pa.b300),
@@ -140,7 +144,7 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
     ];
     final funnelMax = rows.fold<int>(1, (m, r) => r.$2 > m ? r.$2 : m);
     final conv = views > 0 ? oaPct(toInt(funnel['applied']), views) : '–';
-    final fromNotif = views > 0 ? '${(toInt(asMap(funnel['views'])['notification']) / views * 100).round()}%' : '–';
+    final fromNotif = oaPct(toInt(asMap(funnel['views'])['notification']), views, decimals: 0);
     final start = oaDay(o['event_start_date']), end = oaDay(o['event_end_date']);
     String fmtDay(String v) => fmtDate(v, 'EEE d MMM', d.locale, capitalize: false);
     final whenText = start.isEmpty ? '' : (end.isNotEmpty && end != start ? '${fmtDay(start)} – ${fmtDay(end)}' : fmtDay(start));
@@ -148,7 +152,7 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
     final spots = o['available_spots'] == null ? 0 : toInt(o['available_spots']);
     final taken = toInt(o['participant_count']);
     final pending = toInt(o['pending_count']);
-    final participantsHref = isRec ? '/organization/students?status=pending' : isMeeting ? '/organization/students' : '/organization/opportunities/${widget.id}/participants';
+    final participantsHref = isRec ? '/organization/students?status=pending' : '/organization/opportunities/${widget.id}/participants';
     final agenda = oaContentRows(o['agenda']);
     final faq = oaContentRows(o['faq']);
     final banner = str(o['banner_image']).trim();
@@ -171,7 +175,7 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
       locked
           ? ptile(top: const PaIcon('lock', size: 22, color: Pa.ink), label: d.t('$ev.participants'), disabled: true)
           : ptile(top: isMeeting ? const PaIcon('team', size: 24, color: Pa.ink) : Text('$taken', style: num()),
-              label: isMeeting ? d.t('$ev.volunteersLink') : isRec ? d.t('$ev.candidates') : '${d.t('$ev.applications')}${pending > 0 ? ' · ${d.t('$ev.newOnes', {'n': pending})}' : ''}',
+              label: isMeeting ? d.t('$ev.meetingAttendance') : isRec ? d.t('$ev.candidates') : '${d.t('$ev.applications')}${pending > 0 ? ' · ${d.t('$ev.newOnes', {'n': pending})}' : ''}',
               onTap: () => context.push(participantsHref)),
       if (!isMeeting && !isRec) accepted != null
           ? ptile(top: Text('$accepted', style: num(Pa.e700)), label: d.t('$ev.accepted'), onTap: () => context.push('/organization/opportunities/${widget.id}/participants?tab=accepted'))
@@ -199,9 +203,9 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
               SizedBox(width: 120, child: PaSegmented(mini: true, items: [d.t('$ev.total'), d.t('$ev.week')], index: _range == 'all' ? 0 : 1,
                   onChanged: (i) => setState(() => _range = i == 0 ? 'all' : 'week'))),
             ]),
-            OaPane(key: ValueKey(_range), child: OaStack(gap: 10, children: [
+            DirectionalSwitcher(index: _range == 'all' ? 0 : 1, child: OaStack(gap: 10, children: [
               for (final (label, n, color) in rows) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [Expanded(child: Text(label, style: PaType.text(13, color: Pa.muted))), Text('$n', style: PaType.num(PaType.text(13, weight: FontWeight.w700, color: Pa.foreground)))]),
+                Row(children: [Expanded(child: Text(label, style: PaType.text(13, color: Pa.muted))), AnimatedNumberText('$n', style: PaType.text(13, weight: FontWeight.w700, color: Pa.foreground))]),
                 const SizedBox(height: 5),
                 ClipRRect(borderRadius: BorderRadius.circular(6), child: Container(height: 10, color: Pa.b50, child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: ((n / funnelMax) * 100).round().clamp(2, 100) / 100), duration: const Duration(milliseconds: 1100), curve: Pa.ease,
@@ -216,7 +220,7 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
                   child: Column(children: [
-                    Text(v, style: PaType.num(PaType.disp(22, height: 1, color: Pa.b700, tracking: 0))),
+                    AnimatedNumberText(v, style: PaType.disp(22, height: 1, color: Pa.b700, tracking: 0)),
                     const SizedBox(height: 3),
                     Text(l, textAlign: TextAlign.center, style: PaType.text(11.5, color: Pa.muted)),
                   ]),
@@ -227,11 +231,23 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
           ]),
           Row(children: [
             if (!archived && o['status'] != 'expired') ...[
-              Expanded(child: PaButton(d.t('$ev.edit'), kind: PaBtnKind.soft, size: PaBtnSize.sm, block: true, onTap: () => context.push('/organization/opportunities?edit=${widget.id}'))),
+              Expanded(child: PaButton(d.t('$ev.edit'), kind: PaBtnKind.soft, size: PaBtnSize.sm, block: true, onTap: () async {
+                // Back from the edit (the list) returns here: reload, as React remounts the page from history.
+                await context.push('/organization/opportunities?edit=${widget.id}');
+                if (mounted) _load(initial: false);
+              })),
               const SizedBox(width: 8),
             ],
             Expanded(child: PaButton(d.t('$ev.delete'), kind: PaBtnKind.red, size: PaBtnSize.sm, block: true, onTap: _deleteSheet)),
           ]),
+          if (isMeeting && o['meeting_series_id'] != null) MeetingSeriesPanel(
+            seriesId: toInt(o['meeting_series_id']),
+            meetingId: toInt(o['id'] ?? widget.id),
+            onMeetingRemoved: (next) {
+              revalidate(ref, key('/api/organizations/opportunities'));
+              if (next != null) { context.pushReplacement('/organization/opportunities/$next'); } else { context.go('/organization/opportunities'); }
+            },
+          ),
           if (isMeeting) Text(d.t('$ev.meetingNote'), style: PaType.hint),
           Text(d.t('$ev.asStudents'), textAlign: TextAlign.center, style: PaType.hint),
         ]),
@@ -240,7 +256,7 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
 
     return PaPage(
       gap: 18,
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 40 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, (ShellScope.tabbarOf(context) ? 120 : 40) + MediaQuery.paddingOf(context).bottom),
       onRefresh: () async { revalidateWhere(ref, (k) => k.contains('/opportunities/${widget.id}/')); await _load(); },
       children: [
         OaHeroCover(opp: o, seed: o['id'] ?? widget.id, backHref: '/organization/opportunities', backLabel: d.t('$ev.back'), extra: [
@@ -333,7 +349,7 @@ class _ShareState extends ConsumerState<_Share> {
           const SizedBox(width: 8),
           PaButton(_copied ? d.t('$ev.copied') : d.t('$ev.copy'), size: PaBtnSize.sm, onTap: () async {
             await Clipboard.setData(ClipboardData(text: widget.url));
-            setState(() => _copied = true);
+            if (mounted) setState(() => _copied = true);
             Future.delayed(const Duration(milliseconds: 1600), () { if (mounted) setState(() => _copied = false); });
           }),
         ]),

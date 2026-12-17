@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api.dart';
@@ -9,6 +10,7 @@ import '../../core/ui/cover.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart';
+import '../common/banner_frame.dart';
 import 'faculty_confirm.dart' show TickBox;
 import 'faculty_media.dart';
 import 'faculty_ui.dart';
@@ -18,9 +20,11 @@ import 'faculty_ui.dart';
 // development events and announcements, a price for events, a kind for announcements (Fac-Publicare).
 
 const _event = 'autodezvoltare';
+/// opportunity.ts hasEventDay: a faculty event that is not a program happens on one day of its own.
+bool _facOneDay(Map<String, dynamic> f) => f['is_program'] != true && f['type'] == _event;
 const _announcement = 'anunt';
 const _facultyTypes = [_event, _announcement];
-const _minDescription = 80;
+const _minDescription = 50; // PaPublishFlow.tsx MIN_DESCRIPTION; the API takes 50 too (opportunities.validator.js)
 const _categories = [
   ('burse', 'categoryScholarship'),
   ('termen_administrativ', 'categoryDeadline'),
@@ -36,7 +40,7 @@ const _competencies = [
 
 Map<String, dynamic> _base() => {
       'title': '', 'deadline': '', 'type': _announcement, 'available_spots': '', 'price': '0', 'location': '', 'description': '',
-      'banner_image': '', 'promo_video': '', 'tags': '', 'cta_url': '', 'duration_hours': '',
+      'banner_image': '', 'banner_original': '', 'promo_video': '', 'tags': '', 'cta_url': '', 'duration_hours': '',
       'recruiting_roles': <String>['participant'], 'competency_group_ids': <int>[],
     };
 
@@ -59,6 +63,7 @@ Map<String, dynamic> formFromOpportunity(Map<String, dynamic> o) => {
       'city': str(o['city']),
       'description': str(o['description']),
       'banner_image': str(o['banner_image']),
+      'banner_original': str(o['banner_original']),
       'promo_video': str(o['promo_video']),
       'tags': o['tags'] is List ? (o['tags'] as List).take(2).join(', ') : str(o['tags']),
       'cta_url': str(o['cta_url']),
@@ -67,7 +72,9 @@ Map<String, dynamic> formFromOpportunity(Map<String, dynamic> o) => {
       'duration_hours': o['duration_hours'] != null && toDouble(o['duration_hours']) != 0 ? '${o['duration_hours']}' : '',
       'recruiting_roles': o['recruiting_roles'] is List ? [for (final r in o['recruiting_roles']) '$r'] : <String>['participant'],
       'competency_group_ids': o['competency_group_ids'] is List ? [for (final c in o['competency_group_ids']) toInt(c)] : <int>[],
-      'event_start_date': _day(o['event_start_date']),
+      // utils.ts:142-144: an event saved before it had its own day keeps the deadline as its day (as the server does).
+      'event_start_date': str(o['event_start_date']).isNotEmpty ? _day(o['event_start_date'])
+          : !truthy(o['is_program']) && (o['type'] == _event || o['type'] == 'petrecere') && str(o['deadline']).isNotEmpty ? _day(o['deadline']) : '',
       'event_end_date': _day(o['event_end_date']),
       'is_program': truthy(o['is_program']),
     };
@@ -113,6 +120,7 @@ Map<String, dynamic> buildPayload(Map<String, dynamic> f, List<(String, String)>
     'available_spots': ann ? null : n(f['available_spots']),
     'price': ann ? 0 : (n(f['price']) ?? 0),
     'banner_image': orNull(f['banner_image']),
+    'banner_original': orNull(f['banner_original']),
     'promo_video': orNull(f['promo_video']),
     'tags': tags.take(2).toList(),
     'agenda': [for (final a in agenda) if (a.$1.trim().isNotEmpty || a.$2.trim().isNotEmpty) {'time': a.$1, 'title': a.$2}],
@@ -122,8 +130,9 @@ Map<String, dynamic> buildPayload(Map<String, dynamic> f, List<(String, String)>
     'announcement_category': ann ? (str(f['announcement_category']).isEmpty ? null : f['announcement_category']) : null,
     'competency_group_ids': ann ? <int>[] : (f['competency_group_ids'] ?? <int>[]),
     'recruiting_roles': ann ? <String>[] : (f['recruiting_roles'] ?? <String>['participant']),
-    'event_start_date': str(f['event_start_date']).isEmpty ? null : f['event_start_date'],
-    'event_end_date': str(f['event_end_date']).isEmpty ? null : f['event_end_date'],
+    // A program: its first and last day. A one-day event: its day (the deadline only closes sign-ups). Else none.
+    'event_start_date': (f['is_program'] == true || _facOneDay(f)) && str(f['event_start_date']).isNotEmpty ? f['event_start_date'] : null,
+    'event_end_date': f['is_program'] == true && str(f['event_end_date']).isNotEmpty ? f['event_end_date'] : null,
     'is_program': f['is_program'] == true,
   };
 }
@@ -212,7 +221,8 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     final out = <String>[];
     final needsDescription = str(_f['description']).trim().length < _minDescription;
     if (['when', 'period', 'details'].contains(key)) {
-      if (str(_f['deadline']).isEmpty) out.add(p('fieldDeadline'));
+      if (str(_f['deadline']).isEmpty) out.add(_facOneDay(_f) ? p('fieldRegistration') : p('fieldDeadline'));
+      if (key == 'when' && _facOneDay(_f) && str(_f['event_start_date']).isEmpty) out.add(p('fieldEventDay'));
       if (key != 'period' && str(_f['location']).trim().isEmpty) out.add(p('fieldLocation'));
       if (_f['is_program'] == true && _type == _event && (str(_f['event_start_date']).isEmpty || str(_f['event_end_date']).isEmpty)) out.add(p('fieldProgram'));
     }
@@ -247,14 +257,34 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     final version = ++_bannerVersion;
     final ext = f.name.contains('.') ? f.name.split('.').last.toLowerCase() : '';
     if (!['jpg', 'jpeg', 'png', 'webp'].contains(ext)) { toast('Format invalid! Încarcă JPG, PNG, WEBP.', error: true); return; }
-    setState(() => _bannerProgress = 0);
+    if (mounted) setState(() => _bannerProgress = 0);
     try {
-      final url = await uploadImage(f, 'banner', onProgress: (p) { if (_bannerVersion == version && mounted) setState(() => _bannerProgress = p); });
-      if (_bannerVersion != version || !mounted) return;
-      setState(() => _f['banner_image'] = url);
-      toast(_create ? 'Banner încărcat!' : 'Banner actualizat!', success: true);
+      final framed = await uploadBanner(f, (p) { if (_bannerVersion == version && mounted) setState(() => _bannerProgress = p); });
+      if (_bannerVersion == version) _applyFramed(framed);
     } catch (_) {
       if (_bannerVersion == version) toast('Eroare la încărcarea imaginii', error: true);
+    } finally {
+      Future.delayed(const Duration(milliseconds: 450), () { if (_bannerVersion == version && mounted) setState(() => _bannerProgress = null); });
+    }
+  }
+
+  /// applyFramed: the cut is the banner, the whole picture its banner_original.
+  void _applyFramed(FramedBanner? framed) {
+    if (framed == null || !mounted) return;
+    setState(() { _f['banner_image'] = framed.bannerImage; _f['banner_original'] = framed.bannerOriginal; });
+    toast(_create ? 'Banner încărcat!' : 'Banner actualizat!', success: true);
+  }
+
+  /// handleReframeBanner: the framing again, from the whole picture the form has.
+  Future<void> _reframeBanner() async {
+    final version = ++_bannerVersion;
+    if (mounted) setState(() => _bannerProgress = 0);
+    try {
+      final framed = await reframeBanner(bannerImage: str(_f['banner_image']), bannerOriginal: str(_f['banner_original']),
+          onProgress: (p) { if (_bannerVersion == version && mounted) setState(() => _bannerProgress = p); });
+      if (_bannerVersion == version) _applyFramed(framed);
+    } catch (_) {
+      if (_bannerVersion == version) toast(ref.read(dictProvider).t('bannerCrop.failed'), error: true);
     } finally {
       Future.delayed(const Duration(milliseconds: 450), () { if (_bannerVersion == version && mounted) setState(() => _bannerProgress = null); });
     }
@@ -271,7 +301,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
       return;
     }
     if (f == null) return;
-    setState(() => _promoProgress = 0);
+    if (mounted) setState(() => _promoProgress = 0);
     try {
       final url = await uploadBunny(f, onProgress: (p) { if (_promoVersion == version && mounted) setState(() => _promoProgress = p); });
       if (_promoVersion != version || !mounted) return;
@@ -309,8 +339,17 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     Widget lbl(String t) => Text(t, style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink));
     Widget input(String key, {String? hint, int? max, TextInputType? keyboard, int lines = 1}) =>
         FacInput(controller: _c(key), hint: hint, maxLength: max, keyboard: keyboard, lines: lines, enabled: !_submitting);
-    final deadlineField = FacField(label: deadlineLabel, child: FacDateField(value: str(_f['deadline']), title: deadlineLabel, isRequired: true,
-        min: _create ? DateTime.now().toIso8601String().substring(0, 10) : null, onChanged: (v) => _set('deadline', v)));
+    final oneDay = _facOneDay(_f);
+    final dayIso = str(_f['event_start_date']);
+    final deadlineField = FacField(label: deadlineLabel, hint: oneDay ? p('deadlineHint') : null, child: FacDateField(value: str(_f['deadline']), title: deadlineLabel, isRequired: true,
+        min: _create ? DateTime.now().toIso8601String().substring(0, 10) : null, max: oneDay && dayIso.isNotEmpty ? dayIso : null, onChanged: (v) => _set('deadline', v)));
+    // PaPublishFlow setEventDay: the day first fills the deadline; moving the day before the deadline pulls it along.
+    final eventDayField = FacField(label: p('eventDay'), child: FacDateField(value: dayIso, title: p('eventDay'), isRequired: true,
+        min: _create ? DateTime.now().toIso8601String().substring(0, 10) : null, onChanged: (v) {
+          final dl = str(_f['deadline']).length >= 10 ? str(_f['deadline']).substring(0, 10) : str(_f['deadline']);
+          _set('event_start_date', v);
+          if (dl.isEmpty || (v.isNotEmpty && dl.compareTo(v) > 0)) _set('deadline', v);
+        }));
     final locationField = FacField(label: p('location'), child: input('location', hint: p('locationPh'), max: 255));
     final cityField = FacField(label: p('city'), hint: p('cityHint'),
         child: FacCitySelect(value: str(_f['city']), placeholder: p('cityPh'), onChanged: (v) => _set('city', v)));
@@ -373,11 +412,15 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
               Text(current.isNotEmpty ? p('change') : isBanner ? p('bannerPick') : p('videoPick'), style: PaType.title.copyWith(color: Pa.ink)),
               Text(progress != null ? p('uploading', {'n': progress}) : isBanner ? p('bannerHint') : '', style: PaType.hint),
             ])),
+            if (isBanner && current.isNotEmpty && progress == null) ...[
+              const SizedBox(width: 12),
+              FacIconBtn('crop', label: d.t('bannerCrop.reframe'), onTap: _submitting ? null : _reframeBanner),
+            ],
             if (current.isNotEmpty) ...[
               const SizedBox(width: 12),
               FacIconBtn('trash', label: p('remove'), onTap: () {
                 setState(() {
-                  if (isBanner) { _bannerVersion++; _bannerProgress = null; _f['banner_image'] = ''; } else { _promoVersion++; _promoProgress = null; _f['promo_video'] = ''; }
+                  if (isBanner) { _bannerVersion++; _bannerProgress = null; _f['banner_image'] = ''; _f['banner_original'] = ''; } else { _promoVersion++; _promoProgress = null; _f['promo_video'] = ''; }
                 });
               }),
             ],
@@ -428,7 +471,8 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
               ))),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(str(_f['title']).isNotEmpty ? str(_f['title']) : '…', style: PaType.text(16, weight: FontWeight.w700, color: Pa.foreground)),
-            Text([_day(_f['deadline']), str(_f['location']), str(_f['city'])].where((x) => x.isNotEmpty).join(' · '), style: PaType.sub),
+            // PaPublishFlow.tsx:353: a one-day event shows its day, else the deadline.
+            Text([(_facOneDay(_f) && str(_f['event_start_date']).isNotEmpty ? _day(_f['event_start_date']) : _day(_f['deadline'])), str(_f['location']), str(_f['city'])].where((x) => x.isNotEmpty).join(' · '), style: PaType.sub),
           ])),
         ]),
       ),
@@ -465,7 +509,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
       case 'when':
         body = [
           if (_type == _event) PaPressable(
-            onTap: () => _set('is_program', !(_f['is_program'] == true)), scale: 1,
+            onTap: () => _set('is_program', !(_f['is_program'] == true)),
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(18)),
@@ -485,7 +529,12 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
             Expanded(child: FacField(label: p('programEnd'), child: FacDateField(value: str(_f['event_end_date']), title: p('programEnd'),
                 min: str(_f['event_start_date']).isEmpty ? null : str(_f['event_start_date']), onChanged: (v) => _set('event_end_date', v)))),
           ]),
-          deadlineField,
+          // PaPublishFlow.tsx:390: the day and the sign-up deadline side by side.
+          if (oneDay) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: eventDayField),
+            const SizedBox(width: 10),
+            Expanded(child: deadlineField),
+          ]) else deadlineField,
           locationField,
           cityField,
           if (_type == _event) FacField(label: p('duration'), hint: p('durationHint'), child: input('duration_hours', keyboard: TextInputType.number)),
@@ -565,7 +614,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
         const SizedBox(height: 14),
         IgnorePointer(
           ignoring: _submitting,
-          child: PaRise(key: ValueKey(step), child: FacStack(gap: 14, children: body)),
+          child: DirectionalSwitcher(index: _index, child: FacStack(gap: 14, children: body)),
         ),
         if (step != 'pick') ...[
           const SizedBox(height: 14),

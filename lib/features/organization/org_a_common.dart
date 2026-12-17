@@ -10,9 +10,10 @@ import '../../core/theme/type.dart';
 import '../../core/ui/cover.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
-import '../../core/ui/shell.dart' show ShellScope;
 import '../../core/ui/widgets.dart';
+import '../common/image_lightbox.dart';
 import '../student/event_card.dart' show opportunityTypeLabel;
+import '../../core/ui/motion.dart';
 
 // Pieces the organization screens of part A share: features/organization/events/eventDisplay.ts,
 // OrgEventCard.tsx, the event page sections (infogrid, skills, about, agenda, FAQ) and small CSS pieces.
@@ -108,7 +109,13 @@ List<String> oaTags(dynamic tags) {
 }
 
 /// "1,5%": one decimal with a comma, as the web's toFixed(1).replace(".", ",").
-String oaPct(num part, num whole) => whole > 0 ? '${(part / whole * 100).toStringAsFixed(1).replaceAll('.', ',')}%' : '–';
+/// percent.ts formatSharePercent: `part` as a share of `whole`, between 0 and 100 (applications can outnumber the counted
+/// views: shares, direct links, one view per device), "12,5%" or "13%" ([decimals] 0), "–" when there is nothing to divide.
+String oaPct(num part, num whole, {int decimals = 1, String empty = '–'}) {
+  if (!(whole > 0)) return empty;
+  final share = (part / whole * 100).clamp(0, 100);
+  return '${decimals > 0 ? share.toStringAsFixed(decimals).replaceAll('.', ',') : share.round()}%';
+}
 
 /// toLocaleString("ro-RO") of a whole number: 12.345.
 String oaThousands(int n) {
@@ -232,7 +239,7 @@ class OaEventCard extends ConsumerWidget {
     final status = str(event['status']);
     final archived = status == 'archived';
     final type = str(event['type']);
-    final kind = oaKind(d, type) + (truthy(event['is_program']) ? ' · ${d.t('$e.program')}' : '');
+    final kind = oaKind(d, type) + (truthy(event['is_program']) ? ' · ${d.t('$e.program')}' : '') + (event['meeting_series_id'] != null ? ' · ${d.t('orgApp.meetingSeries.chip')}' : '');
     final when = oaWhenLabel(event, d);
     final id = event['id'];
     final href = own ? '/organization/opportunities/$id' : '/organization/explore/$id';
@@ -273,7 +280,8 @@ class OaEventCard extends ConsumerWidget {
           child: Row(children: [
             if (!archived && status != 'expired' && canEdit && onEdit != null) ...[PaButton(d.t('$e.edit'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: onEdit), const SizedBox(width: 8)],
             if (type != 'anunt') OaSoftButton(d.t('$e.participants'),
-                onTap: () => context.push('/organization/opportunities/$id/participants'),
+                // A recruitment's candidates are the team's requests to join; any other event has its own list.
+                onTap: () => context.push(type == 'recrutare' ? '/organization/students?status=pending' : '/organization/opportunities/$id/participants'),
                 trailing: pending > 0 ? PaCount(pending) : null),
             const Spacer(),
             if (canEdit && onDelete != null) OaSmallIconButton('trash', label: d.t('$e.delete'), onTap: onDelete, bg: Pa.dangerBg, color: Pa.danger),
@@ -331,7 +339,7 @@ class _OaAboutState extends ConsumerState<OaAbout> {
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
     return OaSection(title: d.t('orgApp.event.about'), child: PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(widget.text, maxLines: _expanded ? null : 3, overflow: _expanded ? null : TextOverflow.ellipsis, style: PaType.text(15, color: Pa.muted, height: 1.6)),
+      AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topLeft, child: Text(widget.text, maxLines: _expanded ? null : 3, overflow: _expanded ? null : TextOverflow.ellipsis, style: PaType.text(15, color: Pa.muted, height: 1.6))),
       if (widget.text.length > 220) ...[
         const SizedBox(height: 8),
         PaLinkButton(_expanded ? d.t('orgApp.event.readLess') : d.t('orgApp.event.readMore'), onTap: () => setState(() => _expanded = !_expanded)),
@@ -383,7 +391,7 @@ class _OaFaqState extends ConsumerState<OaFaq> {
         final a = item is String ? '' : str(item['answer']);
         final open = _open == i;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Material(color: Colors.transparent, child: InkWell(
+          Material(color: Colors.transparent, child: PressScale(child: InkWell(
             onTap: () => setState(() => _open = open ? null : i),
             hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
             child: Container(
@@ -395,8 +403,8 @@ class _OaFaqState extends ConsumerState<OaFaq> {
                 AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 200), child: const PaIcon('down', size: 20, color: Pa.b300)),
               ]),
             ),
-          )),
-          if (open && a.isNotEmpty) _Pane(child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: Text(a, style: PaType.text(14, color: Pa.muted, height: 1.4)))),
+          ))),
+          ExpandableSection(open: open && a.isNotEmpty, child: _Pane(child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: Text(a, style: PaType.text(14, color: Pa.muted, height: 1.4))))),
         ]);
       }),
     ]));
@@ -445,7 +453,7 @@ class OaInfoGrid extends StatelessWidget {
             if (c.small != null && c.small!.isNotEmpty) ...[const SizedBox(height: 3), Text(c.small!, style: PaType.text(12.5, color: Pa.muted))],
             if (c.link != null) ...[
               const SizedBox(height: 3),
-              PaPressable(onTap: () => launchUrl(Uri.parse(c.link!), mode: LaunchMode.externalApplication), scale: 1,
+              PaPressable(onTap: () => launchUrl(Uri.parse(c.link!), mode: LaunchMode.externalApplication),
                   child: Text(c.linkLabel ?? '', style: PaType.text(13, weight: FontWeight.w600, color: Pa.b700))),
             ],
           ]),
@@ -507,24 +515,27 @@ class OaCoverTag extends StatelessWidget {
       );
 }
 
+/// Bumped when the organization's own events change (an event deleted or edited from its page): the events
+/// list reloads, as React's list does when router.push remounts it.
+final orgEventsChanged = ValueNotifier<int>(0);
+
 /// The event page's top: the 220 cover reaching the screen edges with the back button and the kind.
 class OaHeroCover extends StatelessWidget {
-  const OaHeroCover({super.key, required this.opp, required this.seed, required this.backHref, required this.backLabel, this.extra = const []});
+  const OaHeroCover({super.key, required this.opp, required this.seed, required this.backHref, required this.backLabel, this.extra = const [], this.zoomBottom = 16});
   final Map<String, dynamic> opp;
   final Object seed;
   final String backHref, backLabel;
   final List<Widget> extra;
+  /// BannerZoom's `bottom`: above a flag that sits in the bottom-right corner.
+  final double zoomBottom;
   @override
   Widget build(BuildContext context) => Bleed(child: AppCover(
         type: str(opp['type']), seed: seed, banner: str(opp['banner_image']).trim().isEmpty ? null : str(opp['banner_image']), height: 220,
         child: Positioned.fill(child: Stack(children: [
-          if (!ShellScope.barBackOf(context)) Positioned(left: 16, top: 16, child: PaIconButton('back', label: backLabel, onTap: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go(backHref);
-            }
-          })),
+          // Tapping the banner opens the whole picture (banner_original, or the banner itself).
+          BannerZoom(src: str(opp['banner_original']).trim().isNotEmpty ? str(opp['banner_original']) : str(opp['banner_image']), title: str(opp['title']), bottom: zoomBottom),
+          // React: a plain `Link data-pa-back` to the parent page, never the history (opportunities/[id]:206, explore/[id]:80).
+          Positioned(left: 16, top: 16, child: PaIconButton('back', label: backLabel, onTap: () => context.go(backHref))),
           ...extra,
         ])),
       ));
@@ -561,7 +572,7 @@ class OaExternalLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PaCard(pad: true, child: OaStack(gap: 6, children: [
         OaLbl(label),
-        PaPressable(onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication), scale: 1,
+        PaPressable(onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
             child: Text(url, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(14, weight: FontWeight.w600, color: Pa.b700))),
         if (hint != null) Text(hint!, style: PaType.hint),
       ]));

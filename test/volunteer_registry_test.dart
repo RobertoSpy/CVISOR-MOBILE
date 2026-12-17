@@ -1,12 +1,6 @@
 import 'dart:convert';
 
 import 'package:cvisor/core/api/api.dart';
-import 'package:cvisor/core/i18n.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:cvisor/core/exports/preview.dart';
-import 'package:dio/dio.dart';
-import 'package:cvisor/features/registry/template_preview.dart';
-import 'package:cvisor/features/registry/overlay_geometry.dart';
 import 'package:cvisor/features/registry/reg_admin.dart';
 import 'package:cvisor/features/registry/reg_kit.dart';
 import 'package:cvisor/features/registry/reg_contracts.dart';
@@ -21,57 +15,42 @@ import 'fonts.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late List<int> pdf;
-  setUpAll(() async {
-    await loadAppFonts();
-    DictNotifier.initial = await loadDict('ro');
-    final fixture = pw.Document()..addPage(pw.Page(build: (_) => pw.Text('Test')));
-    pdf = await fixture.save();
-  });
+  setUpAll(loadAppFonts);
   final original = regApi;
   tearDown(() => regApi = original);
 
   Widget screen(Widget child) => ProviderScope(child: MaterialApp(home: Scaffold(body: child)));
 
-  for (final own in [false, true]) {
-    testWidgets('opens the read-only PDF for a ${own ? "published" : "standard"} template', (tester) async {
-      final requests = <String>[];
-      regApi = client((request, _) async {
-        requests.add('${request.method} ${request.path}');
-        return ResponseBody.fromBytes(pdf, 200);
-      });
-      await tester.pumpWidget(screen(TemplatePreview(
-        access: RegAccess({'org_id': 7}),
-        standard: const {'name': 'Certificat', 'code': 'certificat_v2'},
-        published: own ? const {'id': 3, 'name': 'Test', 'version': 2} : null,
-      )));
-      await tester.tap(find.text('Vezi PDF-ul'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      final preview = tester.widget<PdfExportPreview>(find.byType(PdfExportPreview, skipOffstage: false));
-      expect(await preview.document.bytes(), pdf);
-      expect(requests, [own
-          ? 'POST /api/registry/7/templates/3/preview'
-          : 'GET /api/registry/7/templates/standard/certificat_v2/preview']);
-    });
-  }
+  testWidgets('a compact form keeps its heading visible and scrolls to the first invalid field', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 560));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(screen(Builder(builder: (context) => TextButton(
+      onPressed: () => regForm(context, title: 'Formular registru',
+        fields: [const RegField('name', 'Numele', required: true),
+          for (var n = 0; n < 10; n++) RegField('field$n', 'Câmpul $n')],
+        onSubmit: (_) async => fail('The required name was not entered')),
+      child: const Text('Deschide'),
+    ))));
+    await tester.tap(find.text('Deschide'));
+    await tester.pumpAndSettle();
+    final heading = find.text('Formular registru');
+    final top = tester.getTopLeft(heading);
+    final sheetScroll = find.byType(SingleChildScrollView).first;
+    await tester.drag(sheetScroll, const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(heading), top);
+    await tester.tap(find.text('Salvează').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('Completează: Numele').hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(heading), top);
+    expect(tester.takeException(), isNull);
+  });
 
   test('Excel accepts the full server field catalog, even an unfamiliar field', () {
     final catalog = {'activity_hours': ['title', 'organization_reference']};
     expect(importFieldLabels('activity_hours', catalog).keys, ['title', 'organization_reference']);
     expect(columnsFor('activity_hours', {'organization_reference': 4, 'obsolete': 2}, catalog),
         {'organization_reference': 4});
-  });
-
-  test('PDF fields retain top-left page coordinates across screen scales and repeated fields', () {
-    const scale = PageScale(page: Size(600, 800), view: Size(300, 400));
-    final rect = drawnZone(scale.toPoints(const Offset(250, 120)), scale.toPoints(const Offset(50, 90)), scale.page)!;
-    expect(rect, const Rect.fromLTRB(100, 180, 500, 240));
-    expect(scale.toScreen(rect), const Rect.fromLTRB(50, 90, 250, 120));
-    final field = OverlayField(id: 'first', key: 'org_name', page: 1, rect: rect);
-    final copy = OverlayField.fromJson(field.copyWith(id: 'second').toJson());
-    expect([copy.id, copy.key, copy.page, copy.rect], ['second', field.key, 1, rect.translate(8, 8)]);
-    expect(moveZone(rect, const Offset(1000, 1000), scale.page).bottomRight, const Offset(600, 800));
   });
 
   test('a certificate keeps simultaneous activities as text and counts the parent once', () {
@@ -94,12 +73,16 @@ void main() {
         {'id': 8, 'kind': 'certificate', 'number': 11, 'status': 'ready', 'total_minutes': 150,
           'issued_on': '2026-11-25', 'org_name': 'Asociație test'},
       ]}),
+      '/api/registry/me/contracts' => jsonResponse({'contracts': []}),
+      '/api/registry/me/attestations' => jsonResponse({'attestations': []}),
+      '/api/registry/me/change-requests' => jsonResponse({'requests': []}),
+      '/api/registry/me/identity' => jsonResponse({'identity': null}),
       _ => jsonResponse({'message': 'Unexpected route ${request.path}'}, 500),
     });
-    await tester.pumpWidget(screen(const StudentContractsRoute(tab: 'documents')));
+    await tester.pumpWidget(screen(const StudentContractsRoute(section: 'documents')));
     await tester.pumpAndSettle();
-    expect(find.text('Certificat de voluntariat nr. 11'), findsOneWidget);
-    expect(find.textContaining('2 h 30 min'), findsOneWidget);
+    expect(find.text('Certificat Nr. 11'), findsOneWidget);
+    expect(find.textContaining('2,5 h'), findsOneWidget);
   });
 
   testWidgets('refresh after permission revocation hides earlier content', (tester) async {
@@ -157,6 +140,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(posted, {'decision': 'approve', 'approved_minutes': 150, 'reason': 'Pauză de 30 de minute'});
     expect(changes, 1);
-    expect(find.text('Confirmat: 2 h 30 min'), findsOneWidget);
+    expect(find.text('Confirmat: 2,5 h'), findsOneWidget);
   });
 }

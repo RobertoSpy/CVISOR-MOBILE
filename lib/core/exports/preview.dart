@@ -1,3 +1,4 @@
+import '../ui/motion.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,14 +75,14 @@ class _PdfExportPreviewState extends ConsumerState<PdfExportPreview> {
         if (result.hasError) {
           return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(d.isEn ? 'Could not prepare the document.' : 'Documentul nu a putut fi pregătit.'),
-          const SizedBox(height: 12), Text('${result.error}'), TextButton(onPressed: () => setState(() => _bytes = widget.document.bytes()), child: Text(d.t('common.retry'))),
+          const SizedBox(height: 12), Text('${result.error}'), PressScale(child: TextButton(onPressed: () => setState(() => _bytes = widget.document.bytes()), child: Text(d.t('common.retry')))),
         ])));
         }
         if (!result.hasData) return const Center(child: CircularProgressIndicator());
         return Column(children: [
           Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.center, children: [
-            FilledButton.icon(onPressed: _busy ? null : () => _save(), icon: const Icon(Icons.download), label: Text(d.isEn ? 'Download PDF' : 'Descarcă PDF')),
-            OutlinedButton.icon(onPressed: _busy ? null : () => _save(print: true), icon: const Icon(Icons.print), label: Text(d.isEn ? 'Print' : 'Tipărește')),
+            PressScale(child: FilledButton.icon(onPressed: _busy ? null : () => _save(), icon: const Icon(Icons.download), label: Text(d.isEn ? 'Download PDF' : 'Descarcă PDF'))),
+            PressScale(child: OutlinedButton.icon(onPressed: _busy ? null : () => _save(print: true), icon: const Icon(Icons.print), label: Text(d.isEn ? 'Print' : 'Tipărește'))),
           ])),
           if (_busy) const LinearProgressIndicator(),
           Expanded(child: PdfPreview(build: (_) async => result.data!, pdfFileName: widget.document.filename,

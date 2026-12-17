@@ -5,6 +5,7 @@ import '../../core/api/api.dart';
 import '../../core/format.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/ui/widgets.dart' show PaPressable;
 import 'admin_home.dart' show refreshSignals;
 import 'ak_kit.dart';
 
@@ -12,6 +13,7 @@ import 'ak_kit.dart';
 
 String _today() => bucharestDay();
 String _phase(Map<String, dynamic> s) => s['closed'] == true ? 'closed' : str(s['start_date']).substring(0, 10).compareTo(_today()) > 0 ? 'scheduled' : 'running';
+bool _awaitsApproval(Map<String, dynamic> s) => s['closed'] == true && (!truthy(s['students_published']) || !truthy(s['orgs_published']));
 String _day(Object? v) => roDate(v, 'd MMM y');
 int _daysLeft(String end) => (DateTime.parse(end.substring(0, 10)).difference(DateTime.parse(_today())).inHours / 24).ceil().clamp(0, 1 << 30);
 const _rankColors = [Pa.a700, Pa.muted, Color(0xFF92400E)];
@@ -79,6 +81,7 @@ class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
     final running = _seasons.where((s) => _phase(s) == 'running').firstOrNull;
     final rows = o == null ? <Map<String, dynamic>>[] : asList(o[_board]);
     final others = _seasons.where((s) => s['id'] != running?['id']).toList();
+    final pending = _seasons.where(_awaitsApproval).toList();
     String? champion(String name) => _history.where((h) => h['seasonName'] == name).expand((h) => asList(h['winners']))
         .where((w) => toInt(w['rank']) == 1 && w['role'] == 'student').map((w) => str(w['fullName'])).firstOrNull;
 
@@ -88,6 +91,17 @@ class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
       if (_error.isNotEmpty) AkLoadFailed(message: _error, onRetry: _load)
       else if (o == null) const AkSkeletons(count: 3, height: 120)
       else ...[
+        for (final s in pending)
+          AkCard(
+            child: AkRow(
+              onTap: () => context.push('/admin/leadership/${s['id']}'),
+              leading: const AkIco('TrophyLine', tone: AkTone.am),
+              title: '${s['name']}: rezultatele așteaptă aprobarea ta',
+              bold: true,
+              sub: '${[if (!truthy(s['students_published'])) 'studenți', if (!truthy(s['orgs_published'])) (truthy(s['has_championship']) ? 'organizații (campionat)' : 'organizații')].join(' · ')} · nimic nu se premiază până nu aprobi',
+              chevron: true,
+            ),
+          ),
         if (running != null)
           AkStage(children: [
             Text('În desfășurare', style: akKicker.copyWith(color: Pa.b700)),
@@ -96,6 +110,8 @@ class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
                 style: akSub.copyWith(fontSize: 14)),
             Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 8, runSpacing: 8, children: [
               AkButton('Editează', small: true, kind: AkBtnKind.ghost, icon: 'EditLine', onTap: () => _form(running)),
+              if (truthy(running['has_championship']))
+                AkButton('Campionat', small: true, kind: AkBtnKind.ghost, icon: 'TrophyLine', onTap: () => context.push('/admin/leadership/${running['id']}')),
               AkButton('Încheie sezonul', small: true, icon: 'FlagLine', onTap: () => showAkSheet(context, builder: (_) => _EndSheet(season: running, onEnded: _load))),
             ])),
           ])
@@ -119,7 +135,7 @@ class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
               ),
             ]),
             if (rows.length > _shown) AkButton('Arată mai mulți', kind: AkBtnKind.ghost, block: true, onTap: () => setState(() => _shown += 20)),
-            Text('La încheiere, primii 3 studenți primesc insignele de sezon, iar primele 3 organizații ecusoanele de leadership. Câștigătorii rămân în istoric.${o['snapshotDate'] != null ? ' Clasament calculat pe ${_day(o['snapshotDate'])}.' : ''}', style: akHint),
+            Text('La încheiere, clasamentul se îngheață și așteaptă aprobarea ta; abia după aprobare primii 3 studenți și primele 3 organizații (sau primele 3 din campionat) primesc premiile.${o['snapshotDate'] != null ? ' Clasament calculat pe ${_day(o['snapshotDate'])}.' : ''}', style: akHint),
           ]),
           AkSec(kicker: 'Istoric', children: [
             if (others.isEmpty) const AkEmpty('Niciun alt sezon încă.')
@@ -144,7 +160,9 @@ class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
                                 children: [Text('${s['name']} nu a început încă, așa că nu se pierd puncte.', style: akSub)],
                               ))),
                         ])
-                      : const AkTag('Încheiat', kind: AkTagKind.plain),
+                      : _awaitsApproval(s)
+                          ? PaPressable(onTap: () => context.push('/admin/leadership/${s['id']}'), child: const AkTag('De aprobat', kind: AkTagKind.am))
+                          : PaPressable(onTap: () => context.push('/admin/leadership/${s['id']}'), child: const AkTag('Încheiat', kind: AkTagKind.plain)),
                 );
               }(),
             ]),
@@ -179,6 +197,9 @@ class _SeasonSheetState extends State<_SeasonSheet> {
   late String _start = widget.season != null ? str(widget.season!['start_date']).substring(0, 10) : _today();
   late String _end = widget.season != null ? str(widget.season!['end_date']).substring(0, 10) : DateTime.now().toUtc().add(const Duration(days: 90)).toIso8601String().substring(0, 10);
   late bool _active = widget.season != null && truthy(widget.season!['is_active']);
+  late bool _hasChampionship = widget.season != null && truthy(widget.season!['has_championship']);
+  late int _minLevel = widget.season != null ? toInt(widget.season!['championship_min_level'], 2) : 2;
+  bool get _championshipLocked => widget.season != null && truthy(widget.season!['orgs_published']);
   bool _busy = false;
   @override
   void dispose() { _name.dispose(); super.dispose(); }
@@ -187,7 +208,13 @@ class _SeasonSheetState extends State<_SeasonSheet> {
     if (_name.text.trim().length < 2 || _start.isEmpty || _end.isEmpty || _end.compareTo(_start) < 0) { toast('Completează numele și o perioadă validă.', error: true); return; }
     setState(() => _busy = true);
     try {
-      final body = {'name': _name.text.trim(), 'startDate': _start, 'endDate': _end, 'isActive': _active};
+      final body = {
+        'name': _name.text.trim(),
+        'startDate': _start,
+        'endDate': _end,
+        'isActive': _active,
+        if (!_championshipLocked) ...{'hasChampionship': _hasChampionship, 'championshipMinLevel': _minLevel},
+      };
       if (widget.season != null) {
         await api.put('/api/admin/seasons/${widget.season!['id']}', body);
       } else {
@@ -215,6 +242,24 @@ class _SeasonSheetState extends State<_SeasonSheet> {
             Expanded(child: AkField(label: 'Se încheie pe', child: AkDateField(title: 'Se încheie pe', value: _end, min: _start.isEmpty ? null : _start, onChanged: (v) => setState(() => _end = v)))),
           ]),
           AkCheck(title: 'Sezonul activ', hint: 'Doar un sezon poate fi activ; punctele de sezon se adună în el.', value: _active, onChanged: (v) => setState(() => _active = v)),
+          AkCheck(
+            title: 'Campionat între organizații',
+            hint: 'Opțional. Probele (fizice, de cunoștințe…) le introduci tu; scorul final al organizațiilor = 30% platformă + 70% probe.',
+            value: _hasChampionship,
+            enabled: !_championshipLocked,
+            onChanged: (v) => setState(() => _hasChampionship = v),
+          ),
+          if (_hasChampionship)
+            AkField(
+              label: 'Nivelul minim ca să intre în campionat',
+              child: AkSelect(
+                title: 'Nivelul minim ca să intre în campionat',
+                value: '$_minLevel',
+                enabled: !_championshipLocked,
+                options: [for (final l in [1, 2, 3, 4, 5]) ('$l', 'Nivelul $l', false)],
+                onChanged: (v) => setState(() => _minLevel = int.parse(v)),
+              ),
+            ),
         ],
       );
 }
@@ -247,12 +292,18 @@ class _EndSheetState extends State<_EndSheet> {
         title: _done ? 'Sezon încheiat' : 'Închei sezonul?',
         footer: _done
             ? [AkButton('Gata', onTap: () => Navigator.of(context).pop())]
-            : [AkButton('Renunță', kind: AkBtnKind.ghost, onTap: () => Navigator.of(context).pop()), AkButton(_busy ? 'Se încheie…' : 'Încheie și premiază', enabled: !_busy, onTap: _end)],
+            : [AkButton('Renunță', kind: AkBtnKind.ghost, onTap: () => Navigator.of(context).pop()), AkButton(_busy ? 'Se încheie…' : 'Încheie sezonul', enabled: !_busy, onTap: _end)],
         children: _done
-            ? [Text('Câștigătorii au fost premiați și au intrat în istoric.', style: akSub)]
+            ? [
+                Text('Clasamentul final e înghețat. Verifică-l și aprobă-l: abia atunci primesc câștigătorii premiile.', style: akSub),
+                AkButton('Verifică rezultatele', kind: AkBtnKind.soft, trailingIcon: 'ArrowRightSLine', onTap: () {
+                  Navigator.of(context).pop();
+                  context.push('/admin/leadership/${widget.season['id']}');
+                }),
+              ]
             : [
                 Text('${widget.season['name']} se încheie azi: data de final devine data de azi și nu se mai adună puncte de sezon. Nu se poate anula.', style: akSub),
-                const AkNote(text: 'Primii 3 studenți primesc insignele Campion de sezon, Top 2 și Top 3; primele 3 organizații, ecusoanele de leadership. Câștigătorii rămân în istoric.'),
+                AkNote(text: 'Nu se premiază nimic încă: rezultatele așteaptă aprobarea ta, separat pentru studenți și pentru organizații${truthy(widget.season['has_championship']) ? ' (după probele campionatului)' : ''}.'),
               ],
       );
 }

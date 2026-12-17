@@ -9,6 +9,7 @@ import 'admin_profile.dart';
 import 'admin_publish.dart';
 import 'admin_reports.dart';
 import 'admin_rewards.dart';
+import 'admin_season_review.dart';
 import 'admin_universities.dart';
 import 'admin_users.dart';
 
@@ -24,6 +25,7 @@ void registerAdminScreens() {
     '/admin/reports': (s) => const AdminReportsScreen(),
     '/admin/universities': (s) => const AdminUniversitiesScreen(),
     '/admin/leadership': (s) => const AdminLeadershipScreen(),
+    '/admin/leadership/:id': (s) => AdminSeasonReviewScreen(id: s.pathParameters['id']!),
     '/admin/opportunities': (s) => AdminOpportunitiesScreen(publisher: s.uri.queryParameters['publisher']),
     '/admin/opportunities/:id': (s) => PublicOpportunityScreen(id: s.pathParameters['id']!, backHref: '/admin/opportunities', inAdminShell: true),
     '/admin/rewards': (s) => const AdminRewardsScreen(),

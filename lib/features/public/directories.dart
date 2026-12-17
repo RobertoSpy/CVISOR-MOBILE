@@ -12,11 +12,11 @@ import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/pa_icon.dart';
-import '../../core/ui/overlays.dart' show PaSpinner;
 import '../../core/ui/widgets.dart';
 import '../student/student_common.dart' show LoadError;
 import 'resource.dart';
 import 'site_page.dart';
+import '../../core/ui/motion.dart';
 
 /// app/[locale]/(public)/faculty/[ref]: no site header; the violet banner, the profile card over it
 /// (🏛️ tile, name and short name, headline, about), the recent posts, the Hall of Fame and the partners.
@@ -47,7 +47,20 @@ class PublicFacultyScreen extends ConsumerWidget {
         PaPressable(onTap: () => context.go('/'), child: Text(f('backHome'), style: PaType.text(16, weight: FontWeight.w700, color: const Color(0xFF7C3AED)))),
       ]))));
     }
-    if (!value.hasValue) return frame(const Center(child: PaSpinner(size: 48)));
+    if (!value.hasValue) {
+      return frame(SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 40),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: const [
+          PaSkeleton(height: 180, radius: 22),
+          SizedBox(height: 16),
+          PaSkeleton(height: 150, radius: 20),
+          SizedBox(height: 20),
+          PaSkeleton(height: 96, radius: 20),
+          SizedBox(height: 12),
+          PaSkeleton(height: 96, radius: 20),
+        ]),
+      ));
+    }
     final data = asMap(value.value);
     final profile = asMap(data['profile']);
     final posts = asList(data['recentPosts']);
@@ -146,7 +159,7 @@ class PublicFacultyScreen extends ConsumerWidget {
                     Text(str(post['title']), style: PaType.text(16, weight: FontWeight.w700, color: _slate800, height: 1.5)),
                     if (str(post['external_url']).isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      PaPressable(onTap: () => openExternal(str(post['external_url'])), scale: 1,
+                      PaPressable(onTap: () => openExternal(str(post['external_url'])),
                           child: Text('Vezi detalii →', style: PaType.text(14, weight: FontWeight.w500, color: const Color(0xFF7C3AED), height: 20 / 14))),
                     ],
                   ]),
@@ -161,7 +174,6 @@ class PublicFacultyScreen extends ConsumerWidget {
           else
             Container(clipBehavior: Clip.antiAlias, decoration: _card, child: Column(children: [
               for (final (i, st) in hall.indexed) PaPressable(
-                scale: 1,
                 onTap: st['id'] == null ? null : () => context.push('/app/${st['id']}'),
                 child: Container(
                   padding: const EdgeInsets.all(16),
@@ -266,16 +278,22 @@ class _UniversitiesState extends ConsumerState<UniversityDirectoryScreen> {
                 ]),
               ),
             ),
+            // `.paper.eempty`
             if (universities.isEmpty)
-              PaCard(
-                pad: true,
-                child: Text(u(query.isEmpty ? 'emptyAll' : 'emptySearch')),
+              Container(
+                margin: const EdgeInsets.only(top: 24),
+                padding: const EdgeInsets.all(28),
+                decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.all(Radius.circular(28)), boxShadow: [
+                  BoxShadow(color: Color(0x0F172B63), blurRadius: 6, offset: Offset(0, 2)),
+                  BoxShadow(color: Color(0x52172B63), blurRadius: 44, spreadRadius: -22, offset: Offset(0, 22)),
+                ]),
+                child: Text(u(query.isEmpty ? 'emptyAll' : 'emptySearch'), textAlign: TextAlign.center, style: PaType.text(16, color: const Color(0xFF475673), height: 1.5)),
               ),
             for (final (i, university) in universities.indexed) ...[
               if (i > 0) const SizedBox(height: 16),
               _UniCard(university: university, students: (n) => u(n == 1 ? 'studentOne' : 'studentMany')),
             ],
-            const SizedBox(height: 48),
+            const SizedBox(height: 72),
             const FacultyRanking(),
           ],
         );
@@ -312,48 +330,74 @@ class _RankingState extends ConsumerState<FacultyRanking> {
             toDouble(b['total_hours']).compareTo(toDouble(a['total_hours'])),
       );
     }
-    return PaCard(
-      padding: const EdgeInsets.all(24),
+    const muted = Color(0xFF475673);
+    final season = asMap(data['season']);
+    String r(String k, [Map<String, Object?> v = const {}]) => d.t('facultyRanking.$k', v);
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.all(Radius.circular(28)), boxShadow: [
+        BoxShadow(color: Color(0x0F172B63), blurRadius: 6, offset: Offset(0, 2)),
+        BoxShadow(color: Color(0x52172B63), blurRadius: 44, spreadRadius: -22, offset: Offset(0, 22)),
+      ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(d.t('facultyRanking.title'), style: PaType.disp(28)),
-          const SizedBox(height: 12),
+          Text(r('title'), style: PaType.disp(30, height: 1)),
+          const SizedBox(height: 10),
+          Text((season.isEmpty ? r('noSeason') : r(truthy(season['is_current']) ? 'seasonCurrent' : 'seasonLast', {'name': season['name']})).toUpperCase(),
+              style: PaType.monoLabel(size: 12, color: muted, weight: FontWeight.w400, height: 1.5).copyWith(letterSpacing: .96)),
+          const SizedBox(height: 16),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
               for (final hours in [false, true])
-                ChoiceChip(
-                  label: Text(
-                    d.t('facultyRanking.${hours ? 'byHours' : 'byEngagement'}'),
+                Semantics(selected: _hours == hours, button: true, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
+                  onTap: () => setState(() => _hours = hours),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    decoration: BoxDecoration(color: _hours == hours ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: _hours == hours ? Pa.b600 : Pa.b100)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(r(hours ? 'byHours' : 'byEngagement'), style: PaType.text(15, weight: FontWeight.w600, color: _hours == hours ? Colors.white : const Color(0xFF2A3754))),
+                    ]),
                   ),
-                  selected: _hours == hours,
-                  onSelected: (_) => setState(() => _hours = hours),
-                ),
+                ))),
             ],
           ),
-          const SizedBox(height: 16),
-          if (rows.isEmpty)
-            Text(d.t('facultyRanking.empty', {'count': data['min_students'] ?? 0}), style: PaType.sub),
-          for (final (i, row) in rows.indexed)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+          if (rows.isEmpty) Padding(padding: const EdgeInsets.only(top: 20), child: Text(r('empty', {'count': data['min_students'] ?? 0}), style: PaType.text(16, color: muted, height: 1.5)))
+          else const SizedBox(height: 24),
+          AnimatedReorderList<Map<String, dynamic>>(items: rows, keyOf: (row) => '${row['faculty_id'] ?? row['id'] ?? '${row['faculty_name']}-${row['university_name']}'}', itemBuilder: (context, row) {
+            final i = rows.indexOf(row);
+            return Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFE3E9F4)))),
               child: Row(
                 children: [
-                  Text('${i + 1}', style: PaType.disp(24)),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(str(row['faculty_name']), style: PaType.title),
-                  ),
-                  Text(
-                    _hours
-                        ? '${row['total_hours'] ?? 0} h'
-                        : '${row['engagement_rate'] ?? 0}%',
-                    style: PaType.title,
-                  ),
+                  Container(width: 38, height: 38, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: i == 0 ? Pa.b600 : Pa.b50),
+                      child: Text('${i + 1}', style: PaType.text(15, weight: FontWeight.w700, color: i == 0 ? Colors.white : Pa.b700))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(str(row['faculty_name']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(16.5, weight: FontWeight.w700, color: Pa.ink)),
+                    Text('${str(row['university_short_name'], str(row['university_name']))} · ${r('engagedOf', {'engaged': row['engaged_students'] ?? 0, 'total': row['verified_students'] ?? 0})}',
+                        style: PaType.text(14, color: muted)),
+                  ])),
+                  const SizedBox(width: 12),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    AnimatedNumberText(_hours ? r('hours', {'count': row['total_hours'] ?? 0}) : '${row['engagement_rate'] ?? 0}%', style: PaType.disp(26, height: 1, color: Pa.b600)),
+                    Text(_hours ? '${row['engagement_rate'] ?? 0}%' : r('hours', {'count': row['total_hours'] ?? 0}), style: PaType.text(13, color: muted)),
+                  ]),
                 ],
               ),
-            ),
+            );
+          }),
+          Container(
+            margin: const EdgeInsets.only(top: 20),
+            padding: const EdgeInsets.only(top: 16),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFE3E9F4)))),
+            child: Text(r('explanation', {'count': data['min_students'] ?? 0}), style: PaType.text(14, color: muted, height: 1.6)),
+          ),
         ],
       ),
     );
@@ -410,7 +454,7 @@ class _UniversityFeedState extends ConsumerState<UniversityFeedScreen> {
                 if (i > 0) ...[const SizedBox(width: 8), Text('/', style: _crumb.copyWith(color: const Color(0xFF9AA8C4))), const SizedBox(width: 8)],
                 href == null
                     ? Flexible(child: Text(label.toUpperCase(), style: _crumb, maxLines: 1, overflow: TextOverflow.ellipsis))
-                    : PaPressable(onTap: () => context.go(href), scale: 1, child: Text(label.toUpperCase(), style: _crumb)),
+                    : PaPressable(onTap: () => context.go(href), child: Text(label.toUpperCase(), style: _crumb)),
               ],
             ])),
             const SizedBox(height: 22),
@@ -442,7 +486,7 @@ class _UniversityFeedState extends ConsumerState<UniversityFeedScreen> {
                 ]),
               ]),
             ),
-            const SizedBox(height: 40 + 24),
+            const SizedBox(height: 40 + 24 + 24),
             if (posts.isEmpty)
               Container(
                 padding: const EdgeInsets.all(28),
@@ -590,7 +634,7 @@ class PublicPartnersScreen extends ConsumerWidget {
             // .sec.pn-sec: 72px above each list (the second one sits right under the first), 72px under the last.
             for (final partner in [false, true]) ...[
               if (!partner) const SizedBox(height: 72),
-              Text(p(partner ? 'partnersTitle' : 'orgsTitle'), style: PaType.disp(36, height: .95, color: const Color(0xFF0B1630))),
+              BalancedText(p(partner ? 'partnersTitle' : 'orgsTitle'), style: PaType.disp(36, height: .95, color: const Color(0xFF0B1630))),
               const SizedBox(height: 14),
               Text(p(partner ? 'partnersLead' : 'orgsLead'), style: PaType.text(16, color: const Color(0xFF475673), height: 1.55)),
               const SizedBox(height: 28),
@@ -650,26 +694,41 @@ class _UniCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: _paper,
-        child: Row(children: [
-          Container(width: 52, height: 52, decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
-              child: const Center(child: PaIcon('school', size: 24, color: Pa.b700))),
-          const SizedBox(width: 16),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: LayoutBuilder(builder: (context, box) {
+          const icon = SizedBox(width: 52, height: 52, child: DecoratedBox(decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.all(Radius.circular(16))),
+              child: Center(child: PaIcon('school', size: 24, color: Pa.b700))));
+          final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             // the mono sits in the card's 24px line box
             Text(tag.toUpperCase(), style: PaType.monoLabel(size: 11.5, color: const Color(0xFF475673), weight: FontWeight.w400, height: 24 / 11.5).copyWith(letterSpacing: .92, leadingDistribution: TextLeadingDistribution.even)),
             const SizedBox(height: 3),
             Text(str(university['university_name']), style: PaType.text(18, weight: FontWeight.w600, color: const Color(0xFF0B1630), height: 1.25)),
-          ])),
-          const SizedBox(width: 16),
-          // .uni-count: right-aligned, the label inline in a 24px line box.
-          Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-            Text(count > 0 ? '$count' : '—', style: PaType.disp(30, height: 1, color: Pa.b600)),
-            Text(students(count), style: PaType.text(12.5, color: const Color(0xFF475673), height: 24 / 12.5).copyWith(leadingDistribution: TextLeadingDistribution.even)),
-          ]),
-          const SizedBox(width: 22), // gap 16 + the arrow's margin-left 6
-          Container(width: 40, height: 40, decoration: const BoxDecoration(color: Pa.b50, shape: BoxShape.circle),
-              child: const Center(child: PaIcon('arrowRight', size: 18, color: Pa.b700, strokeWidth: 2))),
-        ]),
+          ]);
+          final number = Text(count > 0 ? '$count' : '—', style: PaType.disp(30, height: 1, color: Pa.b600));
+          final label = Text(students(count), style: PaType.text(12.5, color: const Color(0xFF475673), height: 24 / 12.5).copyWith(leadingDistribution: TextLeadingDistribution.even));
+          const arrow = SizedBox(width: 40, height: 40, child: DecoratedBox(decoration: BoxDecoration(color: Pa.b50, shape: BoxShape.circle),
+              child: Center(child: PaIcon('arrowRight', size: 18, color: Pa.b700, strokeWidth: 2))));
+          // On a phone the web keeps one row and the name's column shrinks to a few letters, so the name breaks inside
+          // its words ("Universi-tatea „Alexan-dru…"). Here the name gets the card's width and the count goes under it.
+          if (box.maxWidth < 360) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [icon, const SizedBox(width: 16), Expanded(child: title)]),
+              const SizedBox(height: 12),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                number, const SizedBox(width: 8), label, const Spacer(), arrow,
+              ]),
+            ]);
+          }
+          return Row(children: [
+            icon,
+            const SizedBox(width: 16),
+            Expanded(child: title),
+            const SizedBox(width: 16),
+            // .uni-count: right-aligned, the label inline in a 24px line box.
+            Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [number, label]),
+            const SizedBox(width: 22), // gap 16 + the arrow's margin-left 6
+            arrow,
+          ]);
+        }),
       ),
     );
   }
@@ -726,7 +785,7 @@ class _PartnerCardState extends ConsumerState<_PartnerCard> {
     final sub = str(partner ? row['description'] : row['headline']);
     final initials = name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
     return PaPressable(
-      scale: .99,
+      scale: partner && _open ? 1 : .99,
       onTap: partner
           ? () => setState(() => _open = !_open)
           : () => context.push('/organizatii/${Uri.encodeComponent(str(row['slug']))}'),
@@ -761,19 +820,27 @@ class _PartnerCardState extends ConsumerState<_PartnerCard> {
             const SizedBox(height: 4),
             Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: PaType.text(14, color: muted, height: 1.45)),
           ],
-          if (partner && _open) ...[
-            const SizedBox(height: 12),
-            if (sub.isNotEmpty) ...[Text(sub, style: PaType.text(16, color: muted, height: 1.55)), const SizedBox(height: 12)],
-            if (str(row['address']).isNotEmpty) ...[
-              PaPressable(
-                onTap: () => openExternal('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(str(row['address']))}'),
-                child: Text(d.t('pages.partners.map'), style: PaType.text(16, weight: FontWeight.w600, color: Pa.b700).copyWith(
-                    decoration: TextDecoration.underline, decorationColor: Pa.b700)),
-              ),
-              const SizedBox(height: 12),
-            ],
-            PaButton(d.t('pages.partners.useDiscount'), onTap: () => context.push('/login?redirect=/app/rewards')),
-          ],
+          if (partner)
+            AnimatedSize(
+              duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 280),
+              curve: const Cubic(.2, .8, .2, 1),
+              alignment: Alignment.topLeft,
+              child: _open
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const SizedBox(height: 12),
+                      if (sub.isNotEmpty) ...[Text(sub, style: PaType.text(15.5, color: muted, height: 1.55)), const SizedBox(height: 12)],
+                      if (str(row['address']).isNotEmpty) ...[
+                        PaPressable(
+                          onTap: () => openExternal('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(str(row['address']))}'),
+                          child: Text(d.t('pages.partners.map'), style: PaType.text(15.5, weight: FontWeight.w600, color: Pa.b700).copyWith(
+                              decoration: TextDecoration.underline, decorationColor: Pa.b700)),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      PaButton(d.t('pages.partners.useDiscount'), onTap: () => context.push('/login?redirect=/app/rewards')),
+                    ])
+                  : const SizedBox.shrink(),
+            ),
         ]),
       ),
     );

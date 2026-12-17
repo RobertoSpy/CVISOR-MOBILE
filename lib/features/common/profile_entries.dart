@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart';
 import 'profile_editor.dart';
+import '../../core/ui/motion.dart';
 
 /// Education, experience, languages, contacts and FAQ use the same add/edit/remove transaction.
 /// A row is validated before joining the draft; only Save sends the whole section to the API.
@@ -19,6 +22,10 @@ Future<void> editProfileEntries(
   required String Function(Map<String, dynamic>) summary,
   required Future<void> Function(List<Map<String, dynamic>>) onSave,
   int maxEntries = 10,
+  /// The values a new entry starts with (the verified university, the first language as native).
+  Map<String, dynamic> Function(List<Map<String, dynamic>> entries)? newEntry,
+  /// Saves the draft 1.2 s after an entry is added, changed or removed; the sheet stays open, errors stay silent.
+  Future<void> Function(List<Map<String, dynamic>>)? onAutosave,
 }) async => showPaSheet<void>(
   context,
   title: title,
@@ -33,6 +40,8 @@ Future<void> editProfileEntries(
     summary: summary,
     onSave: onSave,
     maxEntries: maxEntries,
+    newEntry: newEntry,
+    onAutosave: onAutosave,
   ),
 );
 
@@ -48,7 +57,11 @@ class _Entries extends StatefulWidget {
     required this.summary,
     required this.onSave,
     required this.maxEntries,
+    this.newEntry,
+    this.onAutosave,
   });
+  final Map<String, dynamic> Function(List<Map<String, dynamic>> entries)? newEntry;
+  final Future<void> Function(List<Map<String, dynamic>>)? onAutosave;
   final List<Map<String, dynamic>> entries;
   final List<ProfileField> fields;
   final String title, addLabel, saveLabel, removeLabel, emptyLabel;
@@ -65,9 +78,23 @@ class _EntriesState extends State<_Entries> {
   ];
   bool _saving = false;
   String? _error;
+  Timer? _autosave;
+
+  @override
+  void dispose() { _autosave?.cancel(); super.dispose(); }
+
+  void _changed() {
+    if (widget.onAutosave == null) return;
+    _autosave?.cancel();
+    _autosave = Timer(const Duration(milliseconds: 1200), () async {
+      if (!mounted || _saving) return;
+      try { await widget.onAutosave!([for (final e in _entries) Map<String, dynamic>.from(e)]); } catch (_) {}
+    });
+  }
+
   Future<void> _edit(int? index) async {
     final entry = index == null
-        ? <String, dynamic>{'id': const Uuid().v4()}
+        ? <String, dynamic>{...?widget.newEntry?.call(_entries), 'id': const Uuid().v4()}
         : _entries[index];
     await editProfileSection(
       context,
@@ -85,12 +112,14 @@ class _EntriesState extends State<_Entries> {
             _entries[index] = next;
           }
         });
+        _changed();
       },
     );
   }
 
   Future<void> _save() async {
     if (_saving) return;
+    _autosave?.cancel();
     setState(() {
       _saving = true;
       _error = null;
@@ -125,18 +154,18 @@ class _EntriesState extends State<_Entries> {
             child: Row(
               children: [
                 Expanded(child: Text(widget.summary(entry))),
-                IconButton(
+                PressScale(child: IconButton(
                   tooltip: widget.title,
                   onPressed: _saving ? null : () => _edit(i),
                   icon: const Icon(Icons.edit_outlined),
-                ),
-                IconButton(
+                )),
+                PressScale(child: IconButton(
                   tooltip: widget.removeLabel,
                   onPressed: _saving
                       ? null
-                      : () => setState(() => _entries.removeAt(i)),
+                      : () { setState(() => _entries.removeAt(i)); _changed(); },
                   icon: const Icon(Icons.delete_outline),
-                ),
+                )),
               ],
             ),
           ),

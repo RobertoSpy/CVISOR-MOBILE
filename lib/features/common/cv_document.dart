@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
-import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/pa_icon.dart';
 import '../student/event_detail.dart' show competencies;
@@ -105,7 +105,8 @@ class CvDocument extends ConsumerWidget {
     final memberships = asList(data['memberships']).where((m) => '${m['org_name'] ?? ''}${m['role_label'] ?? ''}${m['org_role'] ?? ''}'.trim().isNotEmpty).toList();
     final honors = asList(data['honors']).where((h) => str(h['name']).trim().isNotEmpty).toList();
     final work = asList(profile['experience']);
-    final isEmpty = entries.isEmpty && education.isEmpty && work.isEmpty && memberships.isEmpty && honors.isEmpty;
+    final orgAwards = asList(data['org_awards']).where((a) => str(a['awarded_by']).trim().isNotEmpty).toList();
+    final isEmpty = entries.isEmpty && education.isEmpty && work.isEmpty && memberships.isEmpty && honors.isEmpty && orgAwards.isEmpty;
 
     String degreeLabel(String v) {
       final n = v.trim().toLowerCase();
@@ -116,10 +117,10 @@ class CvDocument extends ConsumerWidget {
     }
 
     // type: headings in the display face (condensed inside the app), text in Geist, slate colours
-    // React's computed styles: h1 24/32, h2 18/28, h3 14/20, all w800, -.025em, in the ink colour (not slate-900).
-    TextStyle h1() => _cvHeading(24, 32 / 24, embedded);
-    TextStyle h2() => _cvHeading(18, 28 / 18, embedded);
-    TextStyle h3() => _cvHeading(14, 20 / 14, embedded);
+    // The compiled site's styles: h1 24/32 bold, h2 18/28, h3 14/20 bold, slate-900; the display face inside the app only.
+    TextStyle h1() => _cvHeading(24, 32 / 24, embedded, FontWeight.w700);
+    TextStyle h2() => _cvHeading(18, 28 / 18, embedded, FontWeight.w600);
+    TextStyle h3() => _cvHeading(14, 20 / 14, embedded, FontWeight.w700);
     TextStyle t(double size, {FontWeight w = FontWeight.w400, Color color = _s700, double? lh}) => PaType.text(size, weight: w, color: color, height: lh ?? (size == 12 ? 16 / 12 : size == 14 ? 20 / 14 : 1.5));
     Widget section(String title, List<Widget> children, {Widget? trailing}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
@@ -130,18 +131,14 @@ class CvDocument extends ConsumerWidget {
           const SizedBox(height: 4),
           ...children,
         ]);
-    Widget link(String text, VoidCallback onTap, {Color color = _s500}) => GestureDetector(onTap: onTap,
-        child: Text(text, style: t(12, w: FontWeight.w600, color: color).copyWith(decoration: TextDecoration.underline, decorationColor: color)));
+    Widget link(String text, VoidCallback onTap, {Color color = _s500}) => PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap,
+        child: Text(text, style: t(12, w: FontWeight.w600, color: color).copyWith(decoration: TextDecoration.underline, decorationColor: color))));
 
     final contact = <Widget>[
       _iconText('pin', location, t(12, w: FontWeight.w500, color: _s600)),
-      if (str(profile['email']).isNotEmpty) GestureDetector(onTap: () => launchUrl(Uri.parse('mailto:${profile['email']}')), child: _iconText('mail', str(profile['email']), t(12, w: FontWeight.w500, color: _blue700))),
+      if (str(profile['email']).isNotEmpty) PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => launchUrl(Uri.parse('mailto:${profile['email']}')), child: _iconText('mail', str(profile['email']), t(12, w: FontWeight.w500, color: _blue700)))),
       if (str(profile['mobile_phone']).isNotEmpty) _iconText('phone', [profile['mobile_phone_prefix'], profile['mobile_phone']].where((x) => x != null && '$x'.isNotEmpty).join(' '), t(12, w: FontWeight.w500, color: _blue700)),
-      if (university.isNotEmpty) ...[Text('|', style: t(12, color: _s300)), Text(university, style: t(12, w: FontWeight.w600, color: _s700))],
-      if (str(cv['public_uuid']).isNotEmpty) ...[
-        Text('|', style: t(12, color: _s300)),
-        _iconText('shield', 'ID: ${str(cv['public_uuid']).substring(0, 8).toUpperCase()}', t(12, w: FontWeight.w700, color: const Color(0xFF047857)), iconColor: const Color(0xFF047857)),
-      ],
+      if (university.isNotEmpty) Text(university, style: t(12, w: FontWeight.w600, color: _s700)),
     ];
     final social = asMap(profile['social']).entries.where((e) => e.value is String && RegExp(r'^https?://', caseSensitive: false).hasMatch(e.value)).toList();
 
@@ -163,12 +160,12 @@ class CvDocument extends ConsumerWidget {
             Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: contact),
             if (social.isNotEmpty) ...[
               const SizedBox(height: 10), // space-y-1.5 (6) + the row's pt-1 (4)
-              Wrap(spacing: 16, runSpacing: 4, children: [for (final e in social) GestureDetector(
+              Wrap(spacing: 16, runSpacing: 4, children: [for (final e in social) PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
                 onTap: () => launchUrl(Uri.parse(e.value), mode: LaunchMode.externalApplication),
                 // `.break-all`: the label may break between any two characters (Flutter would only break at the hyphens).
                 child: _iconText('globe', '${e.key}: ${(e.value as String).replaceFirst(RegExp(r'^https?://', caseSensitive: false), '')}'.characters.join('​'),
                     t(12, w: FontWeight.w600, color: _blue700).copyWith(decoration: TextDecoration.underline), iconSize: 12),
-              )]),
+              ))]),
             ],
           ])),
           if (publicUrl != null && MediaQuery.sizeOf(context).width >= 640) ...[
@@ -196,6 +193,21 @@ class CvDocument extends ConsumerWidget {
           Padding(padding: const EdgeInsets.only(top: 4), child: Text(formatCvPeriod(e, l, c('present')), style: t(12, w: FontWeight.w600, color: _s600))),
           Padding(padding: const EdgeInsets.only(top: 2), child: Text(str(e['company']), style: t(12, w: FontWeight.w600, color: _s700))),
           if (str(e['details']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(str(e['details']), style: t(12, color: _s600, lh: 1.625))),
+        ])),
+      ]),
+      // Organization distinctions (volunteer of the month…), each with its organization.
+      if (orgAwards.isNotEmpty) section(d.t('orgAwards.cvTitle'), [
+        for (final (i, a) in orgAwards.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 4 : 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const PaIcon('award', size: 14, color: Color(0xFFD97706), strokeWidth: 2), const SizedBox(width: 6),
+            Expanded(child: Text(str(d.t('orgAwards.kinds.${a['kind']}.name')).startsWith('orgAwards.') ? str(a['name']) : d.t('orgAwards.kinds.${a['kind']}.name'), style: h3())),
+          ]),
+          Text(str(a['event_title']).isNotEmpty ? str(a['event_title'])
+              : str(asMap(a['period_label'])[d.isEn ? 'en' : 'ro']).isNotEmpty ? str(asMap(a['period_label'])[d.isEn ? 'en' : 'ro'])
+              : '${DateTime.tryParse(str(a['awarded_at']))?.year ?? ''}', style: t(12, w: FontWeight.w600, color: _s600)),
+          if (str(a['note']).isNotEmpty) Text('„${a['note']}”', style: t(12, color: _s600)),
+          const SizedBox(height: 4),
+          Text(c('awardedBy', {'name': a['awarded_by']}), style: t(12, w: FontWeight.w600, color: _s700)),
         ])),
       ]),
       if (honors.isNotEmpty) section(c('honors'), [
@@ -282,7 +294,6 @@ class CvDocument extends ConsumerWidget {
               TextSpan(text: ' ${c('validatedHours')}'),
             ],
           ])),
-          Text(c('institutionalRecord'), style: t(12, color: _s500)),
         ]),
       ),
       if (entries.length > 3) _AllByOrganization(entries: entries, d: d, embedded: embedded),
@@ -293,7 +304,7 @@ class CvDocument extends ConsumerWidget {
         child: Column(children: [
           Text.rich(TextSpan(style: t(12, color: _s500), children: [
             TextSpan(text: '${c('footer')} '),
-            const TextSpan(text: 'CVISOR.RO', style: TextStyle(fontWeight: FontWeight.w700, color: _s800)),
+            const TextSpan(text: 'CVISOR', style: TextStyle(fontWeight: FontWeight.w700, color: _s800)),
           ]), textAlign: TextAlign.center),
           if (publicUrl != null) ...[const SizedBox(height: 4), Text('${c('verificationUrl')} $publicUrl', textAlign: TextAlign.center, style: t(12, color: _s400))],
         ]),
@@ -336,9 +347,12 @@ String _entryRole(Dict d, dynamic role) {
 }
 
 /// EntryRow of CvEntriesList.
-/// A heading of the CV document: the display face, 800, -.025em, ink, condensed inside the app.
-TextStyle _cvHeading(double size, double height, bool embedded) => PaType.disp(size, height: height, weight: FontWeight.w800, color: Pa.ink, tracking: -.025).copyWith(
-    fontVariations: [const FontVariation('wght', 800), FontVariation('wdth', embedded ? 78 : 100), FontVariation('opsz', size)]);
+/// A heading of the CV document, in slate-900. On the public page it is set in the text face at its own weight; inside
+/// the app the shell gives headings the condensed display face, bold.
+TextStyle _cvHeading(double size, double height, bool embedded, FontWeight weight) => !embedded
+    ? PaType.text(size, weight: weight, color: const Color(0xFF0F172A), height: height)
+    : PaType.disp(size, height: height, weight: FontWeight.w700, color: const Color(0xFF0F172A), tracking: -.025).copyWith(
+        fontVariations: [const FontVariation('wght', 700), const FontVariation('wdth', 78), FontVariation('opsz', size)]);
 
 class _EntryRow extends StatelessWidget {
   const _EntryRow({required this.e, required this.d, this.embedded = false});
@@ -358,7 +372,7 @@ class _EntryRow extends StatelessWidget {
     final tags = ((e['tags'] as List?) ?? const []).whereType<String>().where((x) => x.trim().isNotEmpty).take(2).toList();
     TextStyle t(double s, {FontWeight w = FontWeight.w400, Color c = _s700, double? lh}) => PaType.text(s, weight: w, color: c, height: lh ?? (s == 12 ? 16 / 12 : 20 / 14));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(str(e['title'], str(e['event_title'], d.t('cvDocument.activityFallback'))), style: _cvHeading(14, 1.375, embedded)),
+      Text(str(e['title'], str(e['event_title'], d.t('cvDocument.activityFallback'))), style: _cvHeading(14, 1.375, embedded, FontWeight.w700)),
       if (date.isNotEmpty) ...[const SizedBox(height: 4), Text(date, style: t(12, w: FontWeight.w600, c: _s500))],
       const SizedBox(height: 6),
       Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [

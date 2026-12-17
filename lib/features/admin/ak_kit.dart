@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 import '../../core/ui/gap.dart';
 export '../../core/ui/gap.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +15,7 @@ import '../../core/ui/cover.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import 'ak_icon_paths.dart';
+import '../../core/ui/motion.dart';
 
 // The admin app kit (shared/components/app-kit: kit.tsx, Sheet.tsx, Select.tsx, DateField.tsx,
 // Combobox.tsx and app-kit.css). One widget per `ak-*` class; sizes, radii and colours are the CSS ones.
@@ -24,6 +27,11 @@ abstract final class Ak {
   static const redBg = Color(0xFFFDECEC);
   /// --grad: linear-gradient(100deg, b700 0%, b600 50%, e500 130%)
   static const grad = Pa.brandGradient;
+  /// Flat white gradient matching `grad` stops so AnimatedContainer lerps smoothly without flashing transparent.
+  static const _whiteGrad = LinearGradient(
+    begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(100),
+    colors: [Colors.white, Colors.white, Colors.white], stops: [0, 0.5, 1],
+  );
   /// .ak-tag.ok: linear-gradient(95deg, e100, #ccfbef)
   static const okGrad = LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(95), colors: [Pa.e100, Color(0xFFCCFBEF)]);
   /// .ak-tag: linear-gradient(95deg, tint-blue, tint-em)
@@ -158,7 +166,7 @@ class AkList extends StatelessWidget {
               Expanded(child: Text(title!, style: akLbl)),
               if (link != null) ...[
                 const SizedBox(width: 12),
-                PaPressable(onTap: onLink, scale: 1, semanticLabel: link,
+                PaPressable(onTap: onLink, semanticLabel: link,
                     child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: Center(widthFactor: 1, child: Text(link!, style: PaType.text(14, weight: FontWeight.w600, color: Pa.b700))))),
               ],
             ]),
@@ -210,7 +218,7 @@ class AkAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = size ?? (large ? 72.0 : 42.0);
     // .ak-av: font 800 var(--display), no font-stretch here, so the face keeps its normal width
-    final letters = Text(text ?? akInitials(name), style: PaType.disp(large ? 24 : 14, height: 1, color: Colors.white, tracking: 0)
+    final letters = Text(text ?? akInitials(name), style: PaType.disp(large ? 24 : 14, height: large ? 28 / 24 : 1 /* `.lg`: line-height normal, 28px */, color: Colors.white, tracking: 0)
         .copyWith(fontVariations: [const FontVariation('wght', 800), const FontVariation('wdth', 100), FontVariation('opsz', large ? 24 : 14)]));
     return Container(
       width: s, height: s, clipBehavior: Clip.antiAlias, alignment: Alignment.center,
@@ -283,7 +291,7 @@ class AkRow extends StatelessWidget {
       ]),
     );
     if (onTap == null) return row;
-    return Material(color: Colors.transparent, child: InkWell(onTap: onTap, highlightColor: Pa.b50, hoverColor: Pa.b50, splashColor: Colors.transparent, child: row));
+    return Material(color: Colors.transparent, child: PressScale(child: InkWell(onTap: onTap, highlightColor: Pa.b50, hoverColor: Pa.b50, splashColor: Colors.transparent, child: row)));
   }
 }
 
@@ -299,7 +307,7 @@ class AkStat extends StatelessWidget {
         flat: flat,
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(value, style: PaType.disp(28, height: 1, color: color, tracking: 0)),
+          AnimatedNumberText(value, style: PaType.disp(28, height: 1, color: color, tracking: 0)),
           const SizedBox(height: 4),
           Text(label, style: PaType.text(12, color: Pa.muted)),
           if (extra != null) Text(extra!, style: PaType.text(12, color: Pa.muted)),
@@ -363,7 +371,7 @@ class AkButton extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: small ? 14 : 20),
           decoration: BoxDecoration(color: bg, gradient: grad, borderRadius: BorderRadius.circular(999), boxShadow: shadow, border: border),
           child: Row(mainAxisSize: block ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (icon != null) AkIcon(icon!, size: 18, color: fg),
+            if (icon != null) MorphIcon(child: AkIcon(icon!, key: ValueKey(icon), size: 18, color: fg)),
             if (icon != null && label.isNotEmpty) const SizedBox(width: 8),
             if (label.isNotEmpty) Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(small ? 14 : 15, weight: FontWeight.w600, color: fg, height: 1))),
             if (trailingIcon != null) ...[const SizedBox(width: 8), AkIcon(trailingIcon!, size: 18, color: fg)],
@@ -386,31 +394,24 @@ class AkRound extends StatelessWidget {
   Widget build(BuildContext context) => PaPressable(
         onTap: onTap, semanticLabel: label,
         child: Container(
-          width: 44, height: 44,
+          height: 44,
+          constraints: const BoxConstraints(minWidth: 44),
           decoration: BoxDecoration(color: primary ? null : Colors.white, gradient: primary ? Ak.grad : null, borderRadius: BorderRadius.circular(14), boxShadow: Pa.shadow),
           child: Stack(children: [
-            Center(child: AkIcon(icon, size: 22, color: primary ? Colors.white : Pa.ink)),
+            RevealLabel(label: label, size: 44, onTap: onTap, color: primary ? Colors.white : Pa.ink, icon: MorphIcon(child: AkIcon(icon, key: ValueKey(icon), size: 22, color: primary ? Colors.white : Pa.ink))),
             if (dot) Positioned(top: dotTop, right: dotRight, child: const PaDot()),
           ]),
         ),
       );
 }
 
-/// The back button of a sub-screen (`.ak-round` with RiArrowLeftSLine): back in history, else to [href].
+/// The back button of a sub-screen (`.ak-round` with RiArrowLeftSLine): a plain Link to [href], as on the web
+/// (e.g. leadership/page.tsx:96, users/[id]/page.tsx:371), not a step back in history.
 class AkBack extends StatelessWidget {
   const AkBack({super.key, required this.href, required this.label});
   final String href, label;
   @override
-  Widget build(BuildContext context) => AkRound('ArrowLeftSLine', label: label, onTap: () => goBack(context, href));
-}
-
-/// Back in history when there is some, else to [href] (BackIconLink).
-void goBack(BuildContext context, String href) {
-  if (context.canPop()) {
-    context.pop();
-  } else {
-    context.go(href);
-  }
+  Widget build(BuildContext context) => AkRound('ArrowLeftSLine', label: label, onTap: () => context.go(href));
 }
 
 /// `.ak-ib`: 44 square, radius 12, transparent, a 22px ink icon.
@@ -426,14 +427,14 @@ class AkIconButton extends StatelessWidget {
         opacity: enabled ? 1 : .45,
         child: PaPressable(
           onTap: enabled ? onTap : null, semanticLabel: label, scale: .94,
-          child: SizedBox(width: 44, height: 44, child: Center(child: AkIcon(icon, size: 22, color: color))),
+          child: RevealLabel(label: label, size: 44, onTap: enabled ? onTap : null, color: color, icon: MorphIcon(child: AkIcon(icon, key: ValueKey(icon), size: 22, color: color))),
         ),
       );
 }
 
 // ── Choosing ──────────────────────────────────────────────────────────────────
 
-/// `.ak-seg` (b50 track, radius 16, padding 4, gap 4; buttons 44 tall, `.sm` 34): the pressed one white, b800.
+/// `.ak-seg` (b50 track, radius 16, padding 4, gap 4; buttons 44 tall, `.sm` 34): sliding white pill thumb.
 class AkSeg<T> extends StatelessWidget {
   const AkSeg({super.key, required this.value, required this.options, required this.onChanged, this.small = false});
   final T value;
@@ -441,34 +442,63 @@ class AkSeg<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final bool small;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
-        child: Row(children: [
-          for (var i = 0; i < options.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(child: Semantics(
-              selected: options[i].$1 == value,
-              child: PaPressable(
-                onTap: () => onChanged(options[i].$1), scale: 1, semanticLabel: options[i].$2,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  height: small ? 34 : 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: options[i].$1 == value ? Colors.white : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: options[i].$1 == value ? const [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))] : null,
+  Widget build(BuildContext context) {
+    final count = options.length;
+    final activeIdx = options.indexWhere((o) => o.$1 == value);
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          const gap = 4.0;
+          final slotW = count > 0 ? (c.maxWidth - gap * (count - 1)) / count : 0.0;
+          return Stack(
+            children: [
+              if (count > 0 && activeIdx >= 0 && slotW > 0)
+                AnimatedPositioned(
+                  duration: Duration(milliseconds: reduced ? 0 : 240),
+                  curve: const Cubic(0.2, 0.85, 0.25, 1),
+                  left: activeIdx * (slotW + gap),
+                  top: 0,
+                  bottom: 0,
+                  width: slotW,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      boxShadow: [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))],
+                    ),
                   ),
-                  child: Text(options[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                      style: PaType.text(small ? 12 : 14, weight: FontWeight.w600, color: options[i].$1 == value ? Pa.b800 : Pa.soft, height: PaType.normalGeist)),
                 ),
-              ),
-            )),
-          ],
-        ]),
-      );
+              Row(children: [
+                for (var i = 0; i < count; i++) ...[
+                  if (i > 0) const SizedBox(width: gap),
+                  Expanded(child: Semantics(
+                    selected: options[i].$1 == value,
+                    child: PaPressable(
+                      onTap: () { if (options[i].$1 != value) onChanged(options[i].$1); },
+                      semanticLabel: options[i].$2,
+                      child: Container(
+                        height: small ? 34 : 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        alignment: Alignment.center,
+                        child: AnimatedDefaultTextStyle(
+                          duration: Duration(milliseconds: reduced ? 0 : 180),
+                          style: PaType.text(small ? 12 : 14, weight: FontWeight.w600, color: options[i].$1 == value ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
+                          child: Text(options[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+                        ),
+                      ),
+                    ),
+                  )),
+                ],
+              ]),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// `.ak-chip`: 40 tall white pill with a b100 border, 600 14 b800; pressed: the gradient, white.
@@ -487,10 +517,11 @@ class AkChip extends StatelessWidget {
       child: PaPressable(
         onTap: onTap, scale: .96, semanticLabel: label,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 180),
+          curve: Curves.easeOut,
           constraints: BoxConstraints(minHeight: height),
           padding: EdgeInsets.symmetric(horizontal: padX),
-          decoration: BoxDecoration(color: selected ? null : Colors.white, gradient: selected ? Ak.grad : null, borderRadius: BorderRadius.circular(999),
+          decoration: BoxDecoration(gradient: selected ? Ak.grad : Ak._whiteGrad, borderRadius: BorderRadius.circular(999),
               border: Border.all(color: selected ? Colors.transparent : Pa.b100)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[AkIcon(icon!, size: fontSize, color: fg), const SizedBox(width: 6)],
@@ -541,26 +572,29 @@ class AkSwitchRow extends StatelessWidget {
 
 /// `.ak-check`: a bordered row (min 56, padding 10x14, radius 16) with a label, a hint and the switch.
 class AkCheck extends StatelessWidget {
-  const AkCheck({super.key, required this.title, this.hint, required this.value, required this.onChanged});
+  const AkCheck({super.key, required this.title, this.hint, required this.value, required this.onChanged, this.enabled = true});
   final String title;
   final String? hint;
-  final bool value;
+  final bool value, enabled;
   final ValueChanged<bool> onChanged;
   @override
-  Widget build(BuildContext context) => PaPressable(
-        onTap: () => onChanged(!value), scale: 1, semanticLabel: title,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Pa.b100)),
-          child: Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: akLbl),
-              if (hint != null) Text(hint!, style: akHint),
-            ])),
-            const SizedBox(width: 12),
-            IgnorePointer(child: AkSwitch(value: value, onChanged: onChanged)),
-          ]),
+  Widget build(BuildContext context) => Opacity(
+        opacity: enabled ? 1 : .55,
+        child: PaPressable(
+          onTap: enabled ? () => onChanged(!value) : null, semanticLabel: title,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Pa.b100)),
+            child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: akLbl),
+                if (hint != null) Text(hint!, style: akHint),
+              ])),
+              const SizedBox(width: 12),
+              IgnorePointer(child: AkSwitch(value: value, onChanged: enabled ? onChanged : null)),
+            ]),
+          ),
         ),
       );
 }
@@ -578,12 +612,13 @@ class AkTile extends StatelessWidget {
         child: PaPressable(
           onTap: onTap, semanticLabel: label,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 180),
+            curve: Curves.easeOut,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(color: selected ? null : Colors.white, gradient: selected ? Ak.grad : null, borderRadius: BorderRadius.circular(16),
+            decoration: BoxDecoration(gradient: selected ? Ak.grad : Ak._whiteGrad, borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: selected ? Colors.transparent : Pa.b100)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value, maxLines: 1, style: PaType.disp(22, height: 1, color: selected ? Colors.white : color, tracking: 0)),
+              AnimatedNumberText(value, style: PaType.disp(22, height: 1, color: selected ? Colors.white : color, tracking: 0), maxLines: 1),
               const SizedBox(height: 2),
               // no text-overflow on the web: a long label runs to the tile's edge instead of an ellipsis
               Text(label, maxLines: 1, softWrap: false, overflow: TextOverflow.visible, style: PaType.text(12, weight: FontWeight.w600, color: selected ? Colors.white : Pa.soft, height: PaType.normalGeist)),
@@ -658,7 +693,7 @@ class AkInput extends StatelessWidget {
     final area = lines > 1;
     final h = area ? 1.5 : PaType.normalGeist;
     final base = mono
-        ? const TextStyle(fontFamily: PaType.mono, fontSize: 15, fontWeight: FontWeight.w500, color: Pa.ink, height: PaType.normalGeist)
+        ? const TextStyle(fontFamily: PaType.mono, fontSize: 15, fontWeight: FontWeight.w500, color: Pa.ink, height: PaType.normalGeist, fontVariations: [FontVariation('wght', 500)])
         : PaType.text(15, weight: FontWeight.w500, color: Pa.ink, height: h);
     final minH = minHeight ?? (area ? 110.0 : (compact ? 40.0 : 48.0));
     return Semantics(
@@ -668,6 +703,7 @@ class AkInput extends StatelessWidget {
         constraints: BoxConstraints(minHeight: minH),
         child: TextField(
           controller: controller, enabled: enabled, onChanged: onChanged, keyboardType: keyboard ?? (area ? TextInputType.multiline : null),
+          textInputAction: area ? null : TextInputAction.next,
           minLines: area ? ((minH - 24) / (15 * 1.5)).floor().clamp(1, 20) : 1, maxLines: area ? null : 1,
           inputFormatters: [if (maxLength != null) LengthLimitingTextInputFormatter(maxLength), ...?formatters],
           textCapitalization: capitalize,
@@ -695,7 +731,7 @@ class _PickButton extends StatelessWidget {
   Widget build(BuildContext context) => Opacity(
         opacity: enabled ? 1 : .55,
         child: PaPressable(
-          onTap: enabled ? onTap : null, scale: 1, semanticLabel: text,
+          onTap: enabled ? onTap : null, semanticLabel: text,
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -735,7 +771,7 @@ class AkSelect extends StatelessWidget {
               child: Opacity(
                 opacity: o.$3 ? .45 : 1,
                 child: PaPressable(
-                  onTap: o.$3 ? null : () => Navigator.of(ctx).pop(o.$1), scale: 1, semanticLabel: o.$2,
+                  onTap: o.$3 ? null : () => Navigator.of(ctx).pop(o.$1), semanticLabel: o.$2,
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 44),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -876,6 +912,213 @@ class _CalendarState extends State<_Calendar> {
   }
 }
 
+/// TimeField.tsx: HH:mm (24h); a tap opens a sheet to pick the hour and minutes.
+class AkTimeField extends StatelessWidget {
+  const AkTimeField({super.key, required this.value, required this.onChanged, required this.title, this.step = 5, this.required = false, this.enabled = true});
+  final String value;
+  final ValueChanged<String> onChanged;
+  final String title;
+  final int step;
+  final bool required, enabled;
+
+  static (int, int)? _parse(String v) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(v.trim());
+    if (m == null) return null;
+    return (int.parse(m[1]!).clamp(0, 23), int.parse(m[2]!).clamp(0, 59));
+  }
+
+  static String _pad(int n) => n.toString().padLeft(2, '0');
+
+  @override
+  Widget build(BuildContext context) {
+    final cur = _parse(value);
+    final label = cur != null ? '${_pad(cur.$1)}:${_pad(cur.$2)}' : 'Alege ora';
+    return _PickButton(
+      text: label,
+      placeholder: cur == null,
+      enabled: enabled,
+      icon: const AkIcon('TimeLine', size: 18, color: Pa.soft),
+      onTap: () async {
+        final picked = await showAkSheet<String>(
+          context,
+          builder: (_) => _TimeSheet(initial: cur ?? (10, 0), step: step, title: title, clearable: !required && cur != null),
+        );
+        if (picked != null) onChanged(picked);
+      },
+    );
+  }
+}
+
+/// TimeField.tsx's round clock in its sheet, for any area: the picked `HH:mm`, '' when cleared, null when closed.
+Future<String?> showTimeDial(BuildContext context, {required String value, required String title, int step = 5, bool required = false}) {
+  final cur = AkTimeField._parse(value);
+  return showAkSheet<String>(context, builder: (_) => _TimeSheet(initial: cur ?? (10, 0), step: step, title: title, clearable: !required && cur != null));
+}
+
+class _TimeSheet extends StatefulWidget {
+  const _TimeSheet({required this.initial, required this.step, required this.title, required this.clearable});
+  final (int, int) initial;
+  final int step;
+  final String title;
+  final bool clearable;
+  @override
+  State<_TimeSheet> createState() => _TimeSheetState();
+}
+
+class _TimeSheetState extends State<_TimeSheet> {
+  late int _h = widget.initial.$1;
+  late int _m = widget.initial.$2;
+  bool _minutes = false;
+  bool _dragging = false;
+
+  static String _pad(int n) => n.toString().padLeft(2, '0');
+
+  /// The value under the finger: the angle gives the position, the distance from the centre the ring (for hours).
+  void _pick(Offset local, double side) {
+    final x = local.dx / side * _ClockPainter.size - _ClockPainter.c;
+    final y = local.dy / side * _ClockPainter.size - _ClockPainter.c;
+    final turn = ((math.atan2(y, x) + math.pi / 2 + 2 * math.pi) % (2 * math.pi)) / (2 * math.pi);
+    setState(() {
+      if (!_minutes) {
+        final index = (turn * 12).round() % 12;
+        final inner = math.sqrt(x * x + y * y) < (_ClockPainter.outer + _ClockPainter.inner) / 2;
+        _h = inner ? (index == 0 ? 0 : index + 12) : (index == 0 ? 12 : index);
+      } else {
+        _m = ((turn * 60 / widget.step).round() * widget.step) % 60;
+      }
+    });
+  }
+
+  void _release() {
+    if (!_dragging) return;
+    _dragging = false;
+    if (!_minutes) setState(() => _minutes = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // .ak-clock-read: 700 40/1 Geist, tabular figures, soft; each part a button (8×14, radius 16), the active one on --grad.
+    final read = PaType.num(PaType.text(40, weight: FontWeight.w700, height: 1, color: _soft));
+    Widget part(String text, bool on, VoidCallback onTap) => PaPressable(
+          onTap: onTap, semanticLabel: text,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(color: on ? null : _blue50, gradient: on ? Ak.grad : null, borderRadius: BorderRadius.circular(16)),
+            child: Text(text, style: read.copyWith(color: on ? Colors.white : Pa.ink)),
+          ),
+        );
+    return AkSheet(
+      title: widget.title,
+      footer: [
+        if (widget.clearable) AkButton('Șterge', kind: AkBtnKind.ghost, onTap: () => Navigator.of(context).pop('')),
+        AkButton('Gata', onTap: () => Navigator.of(context).pop('${_pad(_h)}:${_pad(_m)}')),
+      ],
+      children: [
+        Column(children: [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            part(_pad(_h), !_minutes, () => setState(() => _minutes = false)),
+            const SizedBox(width: 6),
+            Text(':', style: read),
+            const SizedBox(width: 6),
+            part(_pad(_m), _minutes, () => setState(() => _minutes = true)),
+          ]),
+          const SizedBox(height: 12),
+          // .ak-clock-dial: min(100%, 300px), square.
+          LayoutBuilder(builder: (context, box) {
+            final side = math.min(box.maxWidth, 300.0);
+            final target = _minutes ? _ClockPainter.at(_m / 5, _ClockPainter.outer)
+                : _ClockPainter.at((_h % 12).toDouble(), _h == 0 || _h > 12 ? _ClockPainter.inner : _ClockPainter.outer);
+            return Semantics(
+              slider: true, label: _minutes ? 'Minutele' : 'Ora', value: _minutes ? '$_m' : '$_h',
+              child: Listener(
+                onPointerDown: (e) { _dragging = true; _pick(e.localPosition, side); },
+                onPointerMove: (e) { if (_dragging) _pick(e.localPosition, side); },
+                onPointerUp: (_) => _release(),
+                onPointerCancel: (_) => _release(),
+                child: SizedBox.square(dimension: side, child: TweenAnimationBuilder<Offset>(
+                  // .hand / .knob: transition .25s cubic-bezier(.22,1.12,.36,1)
+                  tween: Tween(end: target), duration: const Duration(milliseconds: 250), curve: const Cubic(.22, 1.12, .36, 1),
+                  builder: (context, knob, _) => Stack(fit: StackFit.expand, children: [
+                    CustomPaint(painter: _ClockPainter(knob: knob)),
+                    // .nums: a new set scales in from .9 (.28s).
+                    TweenAnimationBuilder<double>(
+                      key: ValueKey(_minutes), tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 280), curve: const Cubic(.22, 1.12, .36, 1),
+                      builder: (context, t, _) => Opacity(opacity: t.clamp(0, 1), child: Transform.scale(scale: .9 + .1 * t,
+                          child: CustomPaint(painter: _ClockNumbers(minutes: _minutes, h: _h, m: _m)))),
+                    ),
+                  ]),
+                )),
+              ),
+            );
+          }),
+          const SizedBox(height: 12),
+          Text(_minutes ? 'Alege minutele.' : 'Alege ora, apoi minutele.', textAlign: TextAlign.center, style: PaType.text(13, color: _soft)),
+        ]),
+      ],
+    );
+  }
+}
+
+const _blue50 = Color(0xFFEEF4FF); // .ak --blue-50
+const _soft = Color(0xFF5B6C92); // .ak --soft
+
+/// TimeField.tsx's dial in its own 260 × 260 coordinates: the face, the hand, the pivot and the knob.
+class _ClockPainter extends CustomPainter {
+  _ClockPainter({required this.knob});
+  final Offset knob;
+  static const size = 260.0, c = size / 2, outer = 104.0, inner = 70.0;
+  static Offset at(double index, double radius) {
+    final a = index / 12 * 2 * math.pi - math.pi / 2;
+    return Offset(c + radius * math.cos(a), c + radius * math.sin(a));
+  }
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    canvas.scale(s.width / size);
+    const blue = Color(0xFF2563EB);
+    canvas.drawCircle(const Offset(c, c), c - 4, Paint()..color = _blue50);
+    canvas.drawLine(const Offset(c, c), knob, Paint()..color = blue..strokeWidth = 2.5..strokeCap = StrokeCap.round);
+    canvas.drawCircle(const Offset(c, c), 4, Paint()..color = blue);
+    canvas.drawCircle(knob, 17, Paint()..color = blue);
+  }
+
+  @override
+  bool shouldRepaint(_ClockPainter old) => old.knob != knob;
+}
+
+/// The numbers: 1–12 outside and 13–00 inside for the hour, 00–55 for the minutes; the chosen one white on the knob.
+class _ClockNumbers extends CustomPainter {
+  _ClockNumbers({required this.minutes, required this.h, required this.m});
+  final bool minutes;
+  final int h, m;
+
+  void _text(Canvas canvas, String t, Offset at, {required bool on, bool inner = false}) {
+    final tp = TextPainter(
+      text: TextSpan(text: t, style: PaType.text(inner ? 12 : 15, weight: FontWeight.w600, color: on ? Colors.white : inner ? _soft : Pa.ink, height: 1)),
+      textDirection: ui.TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    canvas.scale(s.width / _ClockPainter.size);
+    String pad(int n) => n.toString().padLeft(2, '0');
+    for (var i = 0; i < 12; i++) {
+      if (minutes) {
+        _text(canvas, pad(i * 5), _ClockPainter.at(i.toDouble(), _ClockPainter.outer), on: m == i * 5);
+      } else {
+        final o = i == 0 ? 12 : i, n = i == 0 ? 0 : i + 12;
+        _text(canvas, '$o', _ClockPainter.at(i.toDouble(), _ClockPainter.outer), on: h == o);
+        _text(canvas, pad(n), _ClockPainter.at(i.toDouble(), _ClockPainter.inner), on: h == n, inner: true);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ClockNumbers old) => old.minutes != minutes || old.h != h || old.m != m;
+}
+
 /// An option of Combobox.tsx.
 typedef ComboOption = ({String value, String? sub});
 
@@ -989,7 +1232,7 @@ class _AkComboboxState extends State<AkCombobox> {
               ? Padding(padding: const EdgeInsets.all(12), child: Text(widget.strict ? 'Nu există în listă.' : 'Nicio sugestie.', style: PaType.text(14, color: Pa.soft)))
               : ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
                   for (var i = 0; i < matches.length; i++) PaPressable(
-                    onTap: () => _pick(matches[i]), scale: 1, semanticLabel: matches[i].value,
+                    onTap: () => _pick(matches[i]), semanticLabel: matches[i].value,
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 44),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1021,7 +1264,7 @@ class AkChoice extends StatelessWidget {
     return Semantics(
         selected: selected, inMutuallyExclusiveGroup: true,
         child: PaPressable(
-          onTap: onTap, scale: 1, semanticLabel: title,
+          onTap: onTap, semanticLabel: title,
           child: PixelSnap(child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.all(14),
@@ -1054,12 +1297,12 @@ class AkCheckbox extends StatelessWidget {
   final String label;
   @override
   Widget build(BuildContext context) => PaPressable(
-        onTap: () => onChanged(!value), scale: 1, semanticLabel: label,
+        onTap: () => onChanged(!value), semanticLabel: label,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
             width: 18, height: 18,
             decoration: BoxDecoration(color: value ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(3), border: Border.all(color: value ? Pa.b600 : const Color(0xFF767676), width: value ? 0 : 1.5)),
-            child: value ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
+            child: MorphIcon(child: value ? const Icon(Icons.check_rounded, key: ValueKey('on'), size: 14, color: Colors.white) : const SizedBox(key: ValueKey('off'))),
           ),
           const SizedBox(width: 8),
           Text(label, style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
@@ -1147,38 +1390,7 @@ class AkSkeletons extends StatelessWidget {
   final int count;
   final double height;
   @override
-  Widget build(BuildContext context) => Gap(gap: 12, children: [for (var i = 0; i < count; i++) _AkSkel(height: height)]);
-}
-
-class _AkSkel extends StatefulWidget {
-  const _AkSkel({required this.height});
-  final double height;
-  @override
-  State<_AkSkel> createState() => _AkSkelState();
-}
-
-class _AkSkelState extends State<_AkSkel> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
-  @override
-  void dispose() { _c.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) {
-          // linear-gradient(100deg, #fff 30%, b50 50%, #fff 70%) 0 0 / 300% 100%, sliding to -300%.
-          final v = _c.value;
-          return Container(
-            height: widget.height,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              gradient: LinearGradient(
-                begin: Alignment(1 - v * 4, 0), end: Alignment(3 - v * 4, 0),
-                colors: const [Colors.white, Pa.b50, Colors.white],
-              ),
-            ),
-          );
-        },
-      );
+  Widget build(BuildContext context) => Gap(gap: 12, children: [for (var i = 0; i < count; i++) PaSkeleton(height: height, radius: 22)]);
 }
 
 /// kit.tsx Empty: a card with the text centred (padding 28x18, muted 15) and an optional action.
@@ -1239,7 +1451,7 @@ class AkSec extends StatelessWidget {
           child: Row(children: [
             Expanded(child: CssText(kicker!, style: akKicker)),
             const SizedBox(width: 12),
-            PaPressable(onTap: onLink, scale: 1, semanticLabel: link,
+            PaPressable(onTap: onLink, semanticLabel: link,
                 child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: Center(widthFactor: 1, child: Text(link!, style: PaType.text(14, weight: FontWeight.w600, color: Pa.b700))))),
           ]),
         )

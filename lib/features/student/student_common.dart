@@ -116,7 +116,7 @@ class _VerifyStudentState extends ConsumerState<_VerifyStudent> {
     setState(() { _busy = true; _error = ''; });
     try {
       final r = asMap(await api.post('/api/university/verification/request', {'email': _email.text.trim()}));
-      setState(() { _masked = str(r['maskedEmail']); _cooldown = toInt(r['resendAfterSeconds']); _step = 'code'; _code.clear(); });
+      if (mounted) setState(() { _masked = str(r['maskedEmail']); _cooldown = toInt(r['resendAfterSeconds']); _step = 'code'; _code.clear(); });
       _tickCooldown();
     } catch (e) {
       setState(() => _error = e is ApiError && e.message.isNotEmpty ? e.message : d.t('verifyStudentModal.sendFailed'));
@@ -130,7 +130,7 @@ class _VerifyStudentState extends ConsumerState<_VerifyStudent> {
     setState(() { _busy = true; _error = ''; });
     try {
       final r = asMap(await api.post('/api/university/verification/confirm', {'code': _code.text.trim()}));
-      setState(() { _result = r; _step = 'done'; });
+      if (mounted) setState(() { _result = r; _step = 'done'; });
       revalidate(ref, verificationKey);
       ref.read(sessionProvider.notifier).refresh();
       toast(d.t('verifyStudentModal.success'), success: true);
@@ -157,7 +157,7 @@ class _VerifyStudentState extends ConsumerState<_VerifyStudent> {
         PaNote(null, tone: PaNoteTone.blue, child: Text.rich(TextSpan(children: [
           TextSpan(text: '${d.t('$v.helpTitle')} ', style: const TextStyle(fontWeight: FontWeight.w700)),
           TextSpan(text: '${d.t('$v.helpText')} '),
-          WidgetSpan(child: PaPressable(onTap: () { Navigator.of(context).pop(); context.push('/contact?subiect=student-verification'); }, scale: 1,
+          WidgetSpan(child: PaPressable(onTap: () { Navigator.of(context).pop(); context.push('/contact?subiect=student-verification'); },
               child: Text('${d.t('$v.helpLink')} →', style: PaType.text(13, weight: FontWeight.w700, color: Pa.b700)))),
         ]))),
       ],

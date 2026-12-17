@@ -1,9 +1,9 @@
 {
   "APP_ENV": "development",
-  "API_BASE": "http://10.0.2.2:5000",
-  "SITE_BASE": "http://10.0.2.2:3000",
+  "API_BASE": "",
+  "SITE_BASE": "",
   "MEDIA_BASE": "",
   "VERIFY": false,
-  "FEATURE_VOLUNTEER_CONTRACTS": false,
+  "FEATURE_VOLUNTEER_CONTRACTS": true,
   "DEV_TOOLS": true
 }

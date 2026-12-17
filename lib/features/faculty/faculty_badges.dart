@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/api/api.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
+import '../../core/ui/motion.dart';
 import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
@@ -90,10 +91,10 @@ class _FacultyBadgesScreenState extends ConsumerState<FacultyBadgesScreen> {
         },
       }));
       revalidate(ref, awardHistoryKey);
-      setState(() {
+      if (mounted) { setState(() {
         _success = r;
         _selected = '';
-      });
+      }); }
       for (final c in [_email, _competition, _prize, _details]) { c.clear(); }
       _requestId = null;
     } catch (e) {
@@ -130,11 +131,11 @@ class _FacultyBadgesScreenState extends ConsumerState<FacultyBadgesScreen> {
     } else {
       formCard = FacStack(gap: 14, children: [
         FacField(plainLabel: true, label: fb('studentIdLabel'), hint: fb('studentIdHint'),
-            child: FacInput(controller: _email, hint: fb('studentIdPlaceholder'), keyboard: TextInputType.emailAddress)),
+            child: FacInput(controller: _email, hint: fb('studentIdPlaceholder'), keyboard: TextInputType.emailAddress, onSubmitted: _isPrize ? null : () { if (!_submitting) _award(); })),
         if (_isPrize) FacStack(gap: 14, children: [
           FacField(plainLabel: true, label: fb('competitionLabel'), child: FacInput(controller: _competition, maxLength: 200, hint: fb('competitionPlaceholder'))),
           FacField(plainLabel: true, label: fb('prizeLabel'), child: FacInput(controller: _prize, maxLength: 100, hint: fb('prizePlaceholder'))),
-          FacField(plainLabel: true, label: fb('detailsLabel'), child: FacInput(controller: _details, maxLength: 500, hint: fb('detailsPlaceholder'))),
+          FacField(plainLabel: true, label: fb('detailsLabel'), child: FacInput(controller: _details, maxLength: 500, hint: fb('detailsPlaceholder'), onSubmitted: () { if (!_submitting) _award(); })),
         ]),
         if (_selected.isEmpty) Text(fb('selectHint'), style: PaType.hint),
         if (_error.isNotEmpty) PaNote(_error, tone: PaNoteTone.red),
@@ -180,25 +181,25 @@ class _FacultyBadgesScreenState extends ConsumerState<FacultyBadgesScreen> {
 class AwardHistory extends ConsumerWidget {
   const AwardHistory({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => UndoScope(builder: (context, undo) => _history(context, ref, undo));
+
+  Widget _history(BuildContext context, WidgetRef ref, UndoableDelete<Object> undo) {
     final d = ref.watch(dictProvider);
     String b(String k, [Map<String, Object?> v = const {}]) => d.t('facultyApp.badges.$k', v);
     final v = ref.watch(swr(awardHistoryKey));
-    final awards = asList(asMap(v.value)['awards']);
+    final awards = undo.visible(asList(asMap(v.value)['awards']), (a) => '${a['kind']}-${a['id']}');
 
     Future<void> withdraw(Map<String, dynamic> a) => facConfirmSheet(context,
         title: b('withdrawTitle'), body: b('withdrawBody', {'badge': a['badge_name'], 'student': a['student_name']}),
         cancel: d.t('common.cancel'), confirm: b('withdrawConfirm'),
         run: () async {
-          try {
-            await api.delete('/api/faculty/badges/awarded/${a['kind']}/${a['id']}');
-            revalidate(ref, awardHistoryKey);
-            toast(b('withdrawn'), success: true);
-            return true;
-          } catch (e) {
-            toast(e is ApiError && e.message.isNotEmpty ? e.message : d.t('common.loadFailed'), error: true);
-            return false;
-          }
+          undo.remove(context, '${a['kind']}-${a['id']}', message: b('withdrawn'), undoLabel: d.isEn ? 'Undo' : 'Anulează',
+              onError: (e) => toast(e is ApiError && e.message.isNotEmpty ? e.message : d.t('common.loadFailed'), error: true),
+              commit: () async {
+                await api.delete('/api/faculty/badges/awarded/${a['kind']}/${a['id']}');
+                if (context.mounted) revalidate(ref, awardHistoryKey);
+              });
+          return true;
         });
 
     final Widget body;

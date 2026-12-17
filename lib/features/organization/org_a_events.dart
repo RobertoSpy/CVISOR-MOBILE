@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,7 @@ import '../student/student_common.dart' show LoadError;
 import 'org_a_common.dart';
 import 'org_a_modals.dart';
 import 'org_a_publish.dart';
+import 'org_meeting_series.dart';
 
 // app/(organization)/organization/opportunities/page.tsx: the organization's events and the others'
 // (Explore), the filters, deleting, and the publish / edit flow (?new=1, ?edit=<id>).
@@ -24,7 +26,9 @@ const _explorePage = 100;
 const _exploreMaxPages = 10;
 
 class OrgEventsScreen extends ConsumerStatefulWidget {
-  const OrgEventsScreen({super.key, this.view, this.wantsNew = false, this.editId});
+  const OrgEventsScreen({super.key, this.view, this.wantsNew = false, this.wantsMeeting = false, this.editId});
+  /// A meeting asked for from the register: the publish flow opens past the choice of kind.
+  final bool wantsMeeting;
   final String? view;
   final bool wantsNew;
   final String? editId;
@@ -33,6 +37,7 @@ class OrgEventsScreen extends ConsumerStatefulWidget {
 }
 
 class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
   late String _view = widget.view == 'explore' ? 'explore' : 'mine';
   String _query = '';
   List<String> _cats = [];
@@ -58,10 +63,12 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
   void initState() {
     super.initState();
     _load();
+    orgEventsChanged.addListener(_load);
   }
 
   @override
-  void dispose() {
+  void dispose() { _undo.dispose(); 
+    orgEventsChanged.removeListener(_load);
     _createForm.dispose();
     _editForm.dispose();
     super.dispose();
@@ -128,7 +135,7 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
   String _orgBanner(Map<String, dynamic> p) => str(p['bannerUrl']).isNotEmpty ? str(p['bannerUrl']) : str(p['banner_url']);
 
   void _maybeOpenNew(Map<String, dynamic> profile) {
-    if (!widget.wantsNew || _newHandled || profile.isEmpty) return;
+    if (!(widget.wantsNew || widget.wantsMeeting) || _newHandled || profile.isEmpty) return;
     _newHandled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -153,8 +160,9 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
   Future<void> _openCreate() async {
     final deps = await _departments();
     if (!mounted) return;
-    await openPublishFlow(context, mode: 'create', form: _createForm, departments: deps, orgBanner: _orgBanner(_profile), onSubmit: () async {
-      final created = await oaCreateEvent(_createForm, onBadges: _celebrate);
+    if (widget.wantsMeeting) _createForm.pickType('sedinta', _orgBanner(_profile));
+    await openPublishFlow(context, mode: 'create', form: _createForm, departments: deps, orgBanner: _orgBanner(_profile), startAt: widget.wantsMeeting ? 1 : 0, onSubmit: () async {
+      final created = await oaCreateEvent(_createForm, onBadges: _celebrate, d: ref.read(dictProvider));
       if (created == null) return false;
       if (mounted) setState(() => _mine = [created, ..._mine]);
       revalidate(ref, key('/api/organizations/opportunities'));
@@ -170,8 +178,27 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
     showBadgeUnlock(context, code: code, emoji: badgeEmoji(code), name: name, message: 'Felicitări! Ai deblocat: $name');
   }
 
-  /// openEditModal: a recruitment's departments first, then the event's values in the form.
+  /// startEdit: a meeting of a running series asks "only this one" or "this one and the next ones" first; a stopped
+  /// series does not (the meeting is then edited as one on its own, and may start a new one).
   Future<void> _openEdit(Map<String, dynamic> opp) async {
+    final d = ref.read(dictProvider);
+    final seriesId = opp['type'] == 'sedinta' && opp['meeting_series_id'] != null ? toInt(opp['meeting_series_id']) : null;
+    Map<String, dynamic>? series;
+    var scope = 'one';
+    if (seriesId != null) {
+      try {
+        series = await MeetingSeriesApi.get(seriesId);
+      } catch (_) {
+        toast(d.t('$msCopy.failed'), error: true);
+        return;
+      }
+      if (!mounted) return;
+      if (isOpenSeries(series)) {
+        final picked = await askSeriesScope(context, d);
+        if (picked == null || !mounted) return;
+        scope = picked;
+      }
+    }
     var departments = <int>[];
     if (opp['type'] == 'recrutare') {
       try {
@@ -183,13 +210,15 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
       }
     }
     _editForm.fill(opp, departments);
+    _editForm.fillSeries(isOpenSeries(series) ? series : null, scope);
     final deps = await _departments();
     if (!mounted) return;
     final id = opp['id'];
     await openPublishFlow(context, mode: 'edit', form: _editForm, departments: deps, onSubmit: () async {
-      final saved = await oaUpdateEvent(id, _editForm);
+      Map<String, dynamic>? added;
+      final saved = await oaUpdateEvent(id, _editForm, original: opp, d: d, onAdded: (next) => added = next);
       if (saved == null) return false;
-      if (mounted) setState(() => _mine = [for (final o in _mine) toInt(o['id']) == toInt(id) ? saved : o]);
+      if (mounted) setState(() => _mine = [?added, for (final o in _mine) toInt(o['id']) == toInt(id) ? saved : o]);
       revalidate(ref, key('/api/organizations/opportunities'));
       return true;
     });
@@ -209,14 +238,15 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
           ]),
         ]));
     if (ok != true) return;
-    try {
-      await api.delete('/api/organizations/opportunities/${opp['id']}');
-      if (mounted) setState(() => _mine = _mine.where((o) => toInt(o['id']) != toInt(opp['id'])).toList());
-      revalidate(ref, key('/api/organizations/opportunities'));
-      toast('Oportunitate ștearsă', success: true);
-    } catch (_) {
-      toast('Eroare la ștergere', error: true);
-    }
+    if (!mounted) return;
+    _undo.remove(context, toInt(opp['id']), message: 'Oportunitate ștearsă', undoLabel: d.isEn ? 'Undo' : 'Anulează',
+        onError: (_) => toast('Eroare la ștergere', error: true),
+        commit: () async {
+          await api.delete('/api/organizations/opportunities/${opp['id']}');
+          if (!mounted) return;
+          setState(() => _mine = _mine.where((o) => toInt(o['id']) != toInt(opp['id'])).toList());
+          revalidate(ref, key('/api/organizations/opportunities'));
+        });
   }
 
   List<Map<String, dynamic>> _visible() {
@@ -313,12 +343,13 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
           textAlign: TextAlign.center, style: PaType.text(14, color: Pa.muted, height: 1.4)));
     } else {
       list = OaStack(gap: 14, children: [
-        OaStack(gap: 12, children: [
-          for (var i = 0; i < visible.length && i < _shown; i++) PaRise(index: i, child: OaEventCard(
-            key: ValueKey('${visible[i]['id']}'), event: visible[i], own: isMine, canEdit: !pending,
-            onEdit: () => _openEdit(visible[i]), onDelete: () => _delete(visible[i]),
-          )),
-        ]),
+        AnimatedReorderList<Map<String, dynamic>>(
+          items: _undo.visible(visible, (o) => toInt(o['id'])).take(_shown).toList(), keyOf: (o) => toInt(o['id']), spacing: 12,
+          itemBuilder: (context, o) => OaEventCard(
+            key: ValueKey('${o['id']}'), event: o, own: isMine, canEdit: !pending,
+            onEdit: () => _openEdit(o), onDelete: () => _delete(o),
+          ),
+        ),
         if (visible.length > _shown) PaButton(d.t('$e.more'), kind: PaBtnKind.soft, block: true, onTap: () => setState(() => _shown += _page)),
       ]);
     }
@@ -329,7 +360,7 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
         if (isMine) {
           await _load();
         } else {
-          setState(() => _explore = null);
+          if (mounted) setState(() => _explore = null);
           await _loadExplore();
         }
       },
@@ -352,7 +383,7 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
             PaButton(d.t('$e.completeProfile'), size: PaBtnSize.sm, onTap: () => context.go('/organization/profile')),
           ])))
         else
-          OaPane(key: ValueKey(_view), child: OaStack(gap: 14, children: [
+          DirectionalSwitcher(index: _view == 'mine' ? 0 : 1, child: OaStack(gap: 14, children: [
             Row(children: [
               Expanded(child: PaSearchField(key: ValueKey('search-$_view'), hint: isMine ? d.t('$e.searchMine') : d.t('$e.searchExplore'),
                   onChanged: (v) => setState(() { _query = v; _shown = _page; }))),

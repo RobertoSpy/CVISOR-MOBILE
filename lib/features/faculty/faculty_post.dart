@@ -14,7 +14,7 @@ import '../../core/ui/widgets.dart';
 import 'faculty_participants.dart';
 import 'faculty_presence.dart';
 import 'faculty_ui.dart';
-
+import '../../core/ui/motion.dart';
 // app/(faculty)/faculty/posts/[id]/page.tsx: one faculty event or announcement (Fac-Eveniment).
 
 class FacultyPostScreen extends ConsumerStatefulWidget {
@@ -56,6 +56,14 @@ class _FacultyPostScreenState extends ConsumerState<FacultyPostScreen> {
     showPaSheet(context, title: d.t('facultyApp.event.presence'), builder: (ctx) => FacPresence(oppId: '${post['id']}', isOppExpired: over));
   }
 
+  /// React remounts the page when it comes back from Confirmare, so useSWR re-reads the roster (posts/[id]/page.tsx:53).
+  Future<void> _openConfirm(String href) async {
+    await context.push(href);
+    if (!mounted) return;
+    ref.invalidate(swr(_rosterKey));
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
@@ -88,7 +96,7 @@ class _FacultyPostScreenState extends ConsumerState<FacultyPostScreen> {
     final actions = <(String, String, String, VoidCallback)>[
       ('team', ev('participants'), ev('participantsSub'), () => _participants(post)),
       ('qr', ev('presence'), ev('presenceSub'), () => _presence(post, over)),
-      ('checkCircle', ev('confirm'), ev('confirmSub'), () => context.push(confirmHref)),
+      ('checkCircle', ev('confirm'), ev('confirmSub'), () => _openConfirm(confirmHref)),
     ];
 
     Widget tile(String value, String label, VoidCallback onTap, {Color color = Pa.ink}) => Expanded(child: PaPressable(
@@ -98,7 +106,7 @@ class _FacultyPostScreenState extends ConsumerState<FacultyPostScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: Pa.shadow),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text(value, style: PaType.num(PaType.disp(24, height: 1, color: color, tracking: 0))),
+              AnimatedNumberText(value, style: PaType.disp(24, height: 1, color: color, tracking: 0)),
               const SizedBox(height: 6),
               Text(label, style: PaType.text(12, weight: FontWeight.w600, color: Pa.muted, height: 1.25)),
             ]),
@@ -123,7 +131,7 @@ class _FacultyPostScreenState extends ConsumerState<FacultyPostScreen> {
           const SizedBox(width: 8),
           tile(accepted, ev('accepted'), () => _participants(post), color: Pa.e700),
           const SizedBox(width: 8),
-          tile(present, ev('present'), () => context.push(confirmHref)),
+          tile(present, ev('present'), () => _openConfirm(confirmHref)),
         ])),
         PaNote(ev('note'), tone: PaNoteTone.blue),
         FacList(children: [

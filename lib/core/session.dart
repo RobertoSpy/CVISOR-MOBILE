@@ -1,17 +1,20 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'api/api.dart';
 import 'gamification.dart';
 import 'google_identity.dart';
 
-enum Role { student, organization, admin, faculty }
+enum Role { student, organization, admin, faculty, partner }
 
 Role? roleOf(String? v) => switch (v) {
       'student' => Role.student,
       'organization' => Role.organization,
       'admin' => Role.admin,
       'faculty_official' => Role.faculty,
+      'partner' => Role.partner,
       _ => null,
     };
 
@@ -21,6 +24,7 @@ String roleHome(Role? r) => switch (r) {
       Role.organization => '/organization',
       Role.admin => '/admin',
       Role.faculty => '/faculty',
+      Role.partner => '/partener',
       null => '/',
     };
 
@@ -55,27 +59,90 @@ class SessionNotifier extends Notifier<SessionState> {
   int _version = 0;
   @override
   SessionState build() {
+    ref.onDispose(() => _retry?.cancel());
     Future.microtask(refresh);
     return const SessionState();
   }
 
+  static const _cachedUserKey = 'cvisor_session_user';
+  Timer? _retry;
+  int _attempt = 0;
+
+  /// A phone that still holds its tokens is signed in, even when the server cannot be reached at start
+  /// (no signal, timeout, 5xx): it must not fall back to the landing page as if logged out.
+  bool get _holdsSession => !kIsWeb && (api.tokens.refresh != null || api.tokens.access != null);
+
   Future<void> refresh() async {
     final v = ++_version;
+    _retry?.cancel();
     try {
       final data = asMap(await api.get('/api/auth/session'));
       final u = data['user'];
-      if (v == _version) {
-        final user = u is Map ? AuthUser(Map<String, dynamic>.from(u)) : null;
-        final changed = state.user?.id != user?.id || state.user?.roleWire != user?.roleWire;
-        state = SessionState(user: user, loading: false);
-        if (changed) resetCache();
+      if (v != _version) return;
+      if (u is! Map && _holdsSession && api.refreshUnreachable) {
+        await _unreachable(v);
+        return;
       }
+      final user = u is Map ? AuthUser(Map<String, dynamic>.from(u)) : null;
+      _attempt = 0;
+      await _remember(user);
+      _set(user);
     } catch (e) {
-      if (v == _version) {
-        final signedIn = state.signedIn;
-        state = const SessionState(user: null, loading: false);
-        if (signedIn) resetCache();
+      if (v != _version) return;
+      // Refused (401/403): the session is over. Anything else with tokens kept: the server is out of reach.
+      final refused = e is ApiError && (e.status == 401 || e.status == 403);
+      if (!refused && _holdsSession) {
+        await _unreachable(v);
+        return;
       }
+      await _remember(null);
+      _set(null);
+    }
+  }
+
+  void _set(AuthUser? user) {
+    final changed = state.user?.id != user?.id || state.user?.roleWire != user?.roleWire;
+    state = SessionState(user: user, loading: false);
+    if (changed) resetCache();
+  }
+
+  /// Out of reach: keep the splash for a few quick retries, then open the app as the last signed-in user
+  /// and keep retrying in the background.
+  Future<void> _unreachable(int v) async {
+    _attempt++;
+    if (state.user == null) {
+      final cached = await _cached();
+      if (v != _version) return;
+      if (cached != null) {
+        state = SessionState(user: cached, loading: false);
+      } else if (_attempt >= 4) {
+        state = const SessionState(user: null, loading: false);
+      }
+    }
+    final wait = Duration(seconds: _attempt < 4 ? 2 : 15);
+    _retry = Timer(wait, () { if (v == _version) refresh(); });
+  }
+
+  Future<void> _remember(AuthUser? user) async {
+    if (kIsWeb) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (user == null) {
+        await prefs.remove(_cachedUserKey);
+      } else {
+        await prefs.setString(_cachedUserKey, jsonEncode(user.raw));
+      }
+    } catch (_) {}
+  }
+
+  Future<AuthUser?> _cached() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_cachedUserKey);
+      if (raw == null) return null;
+      final m = jsonDecode(raw);
+      return m is Map ? AuthUser(Map<String, dynamic>.from(m)) : null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -109,6 +176,9 @@ class SessionNotifier extends Notifier<SessionState> {
 
   void clear() {
     _version++;
+    _retry?.cancel();
+    _attempt = 0;
+    _remember(null);
     state = const SessionState(user: null, loading: false);
     resetCache();
   }
@@ -131,7 +201,15 @@ final swr = FutureProvider.family<dynamic, String>((ref, key) async {
   _known.add(key);
   ref.watch(_generation);
   return api.get(key);
-});
+}, retry: swrRetry);
+
+/// A refusal the server means (not found, not allowed, invalid) does not change by asking again, so the page shows
+/// it at once. A lost connection, a timeout, a rate limit or a server fault is retried as Riverpod does by default.
+Duration? swrRetry(int retryCount, Object error) {
+  final status = error is ApiError ? error.status : null;
+  if (status != null && status >= 400 && status < 500 && status != 408 && status != 429) return null;
+  return ProviderContainer.defaultRetry(retryCount, error);
+}
 
 void revalidate(WidgetRef ref, String key) => ref.invalidate(swr(key));
 void revalidateWhere(WidgetRef ref, bool Function(String key) test) {
@@ -141,6 +219,21 @@ void revalidateWhere(WidgetRef ref, bool Function(String key) test) {
 }
 
 final _known = <String>{};
+DateTime _revalidatedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+/// SWR's revalidate on mount and on focus: every cached answer is marked stale. Screens on show are re-read now,
+/// the others when they are opened again, and both keep the old value on screen meanwhile. Calls within
+/// 2 s count once (SWR dedupingInterval).
+void revalidateAll() {
+  final c = _container;
+  final now = DateTime.now();
+  if (c == null || now.difference(_revalidatedAt) < const Duration(seconds: 2)) return;
+  _revalidatedAt = now;
+  for (final k in _known.toList()) {
+    // ignore: deprecated_member_use
+    if (c.exists(swr(k))) c.invalidate(swr(k));
+  }
+}
 ProviderContainer? _container;
 Timer? _awardRefresh;
 void bindContainer(ProviderContainer? c) {
@@ -178,6 +271,8 @@ String? profileKey(Role? r) => switch (r) {
       Role.organization => key('/api/organizations/users/me'),
       Role.faculty => key('/api/faculty/profile'),
       Role.admin => key('/api/admin/profile'),
+      // A reward partner reads /api/partner/me in its shell; it has no profile to complete.
+      Role.partner => null,
       null => null,
     };
 

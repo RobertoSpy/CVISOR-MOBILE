@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -85,7 +86,8 @@ class _CheckinQrState extends ConsumerState<CheckinQr> with WidgetsBindingObserv
     final expired = _pass != null && _left == 0;
     final showing = _pass != null && !expired;
     return Column(children: [
-      Semantics(
+      // The web's frame keeps its 278px when the card is narrower (320px phones): it runs over the card's padding, centred.
+      SizedBox(height: widget.size + 28, child: OverflowBox(minWidth: 0, maxWidth: widget.size + 28, child: Semantics(
         label: d.s('presence.qrAria'),
         child: Container(
           width: widget.size + 28, height: widget.size + 28, padding: const EdgeInsets.all(14), alignment: Alignment.center,
@@ -96,7 +98,7 @@ class _CheckinQrState extends ConsumerState<CheckinQr> with WidgetsBindingObserv
                   ? Text(d.s('presence.unavailable'), textAlign: TextAlign.center, style: PaType.hint)
                   : PaSkeleton(width: widget.size, height: widget.size, radius: 0),
         ),
-      ),
+      ))),
       if (showing) ...[
         const SizedBox(height: 10),
         Row(mainAxisSize: MainAxisSize.min, children: [
@@ -104,6 +106,9 @@ class _CheckinQrState extends ConsumerState<CheckinQr> with WidgetsBindingObserv
           const SizedBox(width: 6),
           Text('${d.s('presence.changesAuto')} · ${d.s('presence.validFor', {'n': _left})}', style: PaType.text(13, weight: FontWeight.w600, color: Pa.e700)),
         ]),
+        const SizedBox(height: 10),
+        ConstrainedBox(constraints: BoxConstraints(maxWidth: widget.size + 28),
+            child: Text(d.s('presence.scanInApp'), textAlign: TextAlign.center, style: PaType.hint)),
       ],
       if (expired || _error.isNotEmpty) ...[
         const SizedBox(height: 10),
@@ -234,10 +239,14 @@ class _ScanFrame extends StatelessWidget {
       });
 }
 
-/// shared/utils/camera.ts describeCameraError: the same Romanian messages for a camera that will not start.
+/// shared/utils/camera.ts describeCameraError: the same Romanian messages for a camera that will not start. The installed
+/// app is not a site in a browser, so there it points to the app's own camera permission instead.
 String cameraError(MobileScannerErrorCode code) => switch (code) {
+      MobileScannerErrorCode.permissionDenied when !kIsWeb =>
+        'Aplicația nu are acces la cameră. Deschide Setări → Aplicații → CVISOR → Permisiuni → Cameră, permite accesul și încearcă din nou.',
       MobileScannerErrorCode.permissionDenied =>
         'Camera este blocată pentru acest site. Android: în Chrome apasă ⋮ → Setări → Setările site-ului → Cameră și permite site-ul (la aplicația instalată: apasă lung pe pictogramă → Informații aplicație → Permisiuni). iPhone: Setări → Safari → Cameră → Permite. Apoi reîncarcă pagina.',
       MobileScannerErrorCode.unsupported => 'Nu a fost detectată nicio cameră video disponibilă pe acest dispozitiv.',
+      _ when !kIsWeb => 'Nu am putut porni camera. Închide alte aplicații care o folosesc și încearcă din nou.',
       _ => 'Nu am putut porni camera. Încearcă din nou sau deschide pagina în browser.',
     };

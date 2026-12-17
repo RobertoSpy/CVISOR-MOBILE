@@ -1,5 +1,21 @@
 {
+  "bannerCrop": {
+    "title": "Frame the banner",
+    "description": "Move and zoom the picture until what matters is visible. Tapping the banner opens the whole picture.",
+    "cardHint": "Cards show only the part between the dashed lines.",
+    "zoom": "Zoom",
+    "reset": "Center",
+    "cancel": "Cancel",
+    "save": "Use this",
+    "failed": "We could not load the image. Try again or pick another one.",
+    "open": "See the whole picture",
+    "close": "Close",
+    "reframe": "Change the framing"
+  },
   "common": {
+    "edit": "Edit",
+    "search": "Search…",
+    "nothingFound": "Nothing found.",
     "credits": "credits",
     "seasonPoints": "season points",
     "videoLimitsHint": "MP4, MOV or WEBM · up to {seconds} seconds · up to {mb} MB",
@@ -146,7 +162,7 @@
     "gdpr": "Privacy Policy (GDPR)",
     "copyright": "All rights reserved.",
     "madeWith": "Made with",
-    "forStudents": "for students."
+    "forStudents": "for the community."
   },
   "cookie": {
     "title": "We use cookies",
@@ -219,18 +235,7 @@
         "noNotifications": "No notifications at the moment",
         "markRead": "Mark as read",
         "delete": "Delete",
-        "viewAll": "View all notifications",
-        "pwa": {
-          "pushNotActive": "Push notifications are not active",
-          "pushNotActiveDesc": "The app is installed, but notifications are blocked. Go to Settings → Notifications and enable them for CVISOR.",
-          "pushNotifications": "Push Notifications",
-          "installTitle": "Install the app for notifications",
-          "installDesc": "Instant notifications only work if you have CVISOR installed on your phone. You need the app to receive alerts about new opportunities, badges and milestones.",
-          "installDescOrg": "Instant notifications only work if you have CVISOR installed on your phone. You need the app to receive alerts about new candidates and important events.",
-          "installAndroid": "Android: tap ↓ in the browser bar → \"Install\"",
-          "installIphone": "iPhone: tap ⬆ Share → \"Add to Home Screen\"",
-          "installNow": "Install Now"
-        }
+        "viewAll": "View all notifications"
       }
     },
     "streak": {
@@ -686,7 +691,7 @@
   "auth": {
     "login": {
       "title": "Login",
-      "subtitle": "Get back into the CVISOR community pulse",
+      "subtitle": "Sign in to your CVISOR account.",
       "emailLabel": "Email Address",
       "emailPlaceholder": "name@example.com",
       "passwordLabel": "Password",
@@ -704,12 +709,12 @@
     "register": {
       "title": "Create your",
       "titleHighlight": "account",
-      "subtitle": "See what is happening and go to events. If you are a student, you also get your benefits.",
-      "studentTitle": "I'm a student",
-      "studentDesc": "Create your account with your university details. Confirming your email activates the account; student status is verified separately after sign-in.",
-      "studentCta": "Start as a student",
-      "accountTitle": "Create an account",
-      "accountDesc": "One account for everyone: see what is on and go to events. A student? Once you are in, verify with your university email to unlock the season and discounts.",
+      "subtitle": "Choose how you want to use CVISOR.",
+      "studentTitle": "User account",
+      "studentDesc": "Create your account with your email address.",
+      "studentCta": "Create an account",
+      "accountTitle": "User account",
+      "accountDesc": "With a user account, you can join events that are open to everyone.",
       "accountCta": "Create an account",
       "orgTitle": "I'm an organization",
       "orgDesc": "Want to post opportunities? Contact us to establish a partnership and create your official account.",
@@ -718,8 +723,8 @@
       "loginLink": "Login",
       "inviteBanner": "Invite active: you get a +15 credit bonus once you verify as a student.",
       "student": {
-        "title": "Student account",
-        "accountTitleGeneral": "New account",
+        "title": "User account",
+        "accountTitleGeneral": "Create a user account",
         "subtitle": "The community pulse awaits your contribution.",
         "accountSubtitle": "See what is on and join the events open to everyone.",
         "fullNameLabel": "Full Name",
@@ -736,10 +741,10 @@
         "confirmPasswordPlaceholder": "Enter your password again",
         "passwordMismatch": "Passwords do not match.",
         "emailLabel": "Email Address",
-        "emailPlaceholder": "name@student.uaic.ro",
+        "emailPlaceholder": "name@example.com",
         "studentEmailHint": "The code activates your account. Student status is verified separately after sign-in using your institutional email.",
         "accountEmailPlaceholder": "name@example.com",
-        "accountEmailHint": "A student? Once you are in, verify with your university email to unlock your student benefits.",
+        "accountEmailHint": "We’ll send a code to this address to activate your account.",
         "passwordLabel": "Password",
         "passwordPlaceholder": "Minimum 8 characters, digits, and symbols",
         "termsPrefix": "I agree with",
@@ -758,6 +763,7 @@
         "enterVerificationCode": "Enter Verification Code",
         "registrationError": "Registration error. Try again.",
         "referralHint": "You get a +15 credit bonus once you verify as a student from your account and complete your profile or apply for the first time.",
+        "referralClosed": "Invitations are not open right now. You can continue without a code.",
         "referralChecking": "Checking the code…",
         "referralValid": "Valid code.",
         "referralNotFound": "This code does not exist. Check it or leave the field empty.",
@@ -1143,7 +1149,7 @@
       "cta": {
         "heading": "Start documenting your activity",
         "subtitle": "The numbers show how many students there are. A verified CV shows what you did.",
-        "button": "Create student account"
+        "button": "Create a user account"
       },
       "eyebrow": "Studies and public data",
       "visitSource": "View source",
@@ -1371,6 +1377,17 @@
     }
   },
   "gamification": {
+    "levelUp": {
+      "cta": "Move up to level {n}",
+      "ready": "You have enough credits for level {n}. Move up whenever you like.",
+      "title": "Move up to level {n}?",
+      "textStudent": "It costs {cost} credits from your balance. The level stays yours, and partners give you the level {n} discount. You can also keep the credits for a discount card.",
+      "textOrg": "It costs {cost} credits from your balance. The level stays the organization's. You can use the remaining credits for volunteer badges.",
+      "confirm": "Move up",
+      "cancel": "Not now",
+      "done": "You moved up to level {n}.",
+      "error": "We could not move you up. Please try again."
+    },
     "badges": {
       "lvl1": {
         "label": "Level 1",
@@ -1621,6 +1638,10 @@
     "allOpportunities": "All opportunities"
   },
   "studentProfilePreview": {
+    "verifiedStudent": "Verified student",
+    "sentCv": "CV sent with the application",
+    "sentCvHint": "The file the student attached when applying to you.",
+    "verifiedStudentHint": "Confirmed their university e-mail address.",
     "volunteerJourney": "Volunteer path",
     "journeyActive": "Active",
     "journeyFormer": "Ended",
@@ -2146,8 +2167,8 @@
     "bulkImportFailed": "Bulk import failed",
     "title": "Import from CSV",
     "description": "Invite the volunteers from a CSV or a file in one go. Each one gets the invitation by email: account holders accept it in the app, anyone else signs up from the email and joins your team right away.",
-    "rolesHint": "Role: Voluntar General, Președinte, Vicepreședinte or Coordonator Departament (also without diacritics or in lower case). Any other text becomes a custom role.",
-    "structureTitle": "Columns: email, role, department, start date",
+    "rolesHint": "Role: Voluntar General, Președinte, Vicepreședinte, Secretar General or Coordonator Departament. They are recognised however they are written: upper or lower case, without diacritics, in the feminine or short (voluntar, membru, VP, secretar, coordonator, șef departament). Any other text becomes a custom role, without the rights of the roles above.",
+    "structureTitle": "Columns: email, name, role, department, start date (the name is optional)",
     "downloadSample": "Download the template",
     "pasteLabel": "Paste the CSV rows",
     "uploadLabel": "Choose a .csv or .txt file",
@@ -2169,7 +2190,84 @@
     "createHint": "The department “{name}” is created. Fill in its description later, from Departments.",
     "noneHint": "The volunteers join without a department; you can choose one later.",
     "continueImport": "Continue the import",
-    "createDeptFailed": "The department “{name}” could not be created: {reason}"
+    "createDeptFailed": "The department “{name}” could not be created: {reason}",
+    "lineLabel": "Line {line}",
+    "listLabel": "The list",
+    "problemEmail": "“{value}” is not a valid email address.",
+    "problemTooLong": "{column} is longer than {max} characters.",
+    "problemTooMany": "The list has {n} volunteers; one import can have at most {max}. Split the list into several files.",
+    "columns": { "email": "The email", "fullName": "The name", "orgRole": "The role", "departmentName": "The department", "joinedAt": "The date" },
+    "notStarted": "The import did not start. No invitation was sent. Fix the list and send it again.",
+    "notStartedCount": "The import did not start: {n} problems in the list. No invitation was sent. Fix them and send the list again.",
+    "seeInvitations": "See the invitations and answers"
+  },
+  "orgAwards": {
+    "cvTitle": "Distinctions from organizations",
+    "title": "Volunteer distinctions",
+    "lead": "Recognize the volunteers who stood out. The distinction shows on their profile and CV with your organization's name, and they get {points} credits. You pay for it with the organization's credits.",
+    "back": "Back",
+    "balance": "Organization credits",
+    "kinds": {
+      "volunteer_of_month": {
+        "name": "Volunteer of the month",
+        "hint": "Once a month."
+      },
+      "volunteer_of_semester": {
+        "name": "Volunteer of the semester",
+        "hint": "Once a semester (Sep–Jan, Feb–Aug)."
+      },
+      "volunteer_of_year": {
+        "name": "Volunteer of the year",
+        "hint": "Once an academic year (Sep–Aug)."
+      },
+      "best_newcomer": {
+        "name": "Best newcomer",
+        "hint": "Once a semester, for someone who joined in the last {months} months."
+      },
+      "outstanding_organizer": {
+        "name": "Outstanding organizer",
+        "hint": "Once per event, for someone on its team."
+      }
+    },
+    "cost": "{n} credits",
+    "give": "Give",
+    "kind": "Distinction",
+    "period": "Period",
+    "periodTaken": "{label} (already given)",
+    "event": "Event",
+    "eventTaken": "{title} (already given)",
+    "noEvents": "No events in the last 90 days.",
+    "recipient": "Volunteer",
+    "searchVolunteer": "Search by name, role or department",
+    "searchMore": "There are {n} volunteers: type the name to find them.",
+    "noMatch": "No volunteer with this name.",
+    "choose": "Choose",
+    "noMembers": "You have no active members who can receive it.",
+    "note": "Message for the volunteer (optional)",
+    "notEnough": "The organization has {have} credits; this distinction costs {cost}.",
+    "confirmTitle": "Give “{name}”?",
+    "confirmText": "{student} gets the distinction and {points} credits. {cost} credits are taken from the organization's balance.",
+    "done": "The distinction was given.",
+    "failed": "We could not give the distinction.",
+    "history": "Given",
+    "empty": "You have not given any distinction yet.",
+    "loadFailed": "We could not load the distinctions.",
+    "link": "Distinctions"
+  },
+  "orgInvitations": {
+    "title": "Invitations",
+    "back": "Back to the team",
+    "lead": "Every invitation sent to join the team and what happened to it. For an open or declined invitation you see only the address you sent it to.",
+    "filters": { "all": "All", "sent": "Sent", "accepted": "Accepted", "declined": "Declined", "withdrawn": "Withdrawn", "expired": "Expired" },
+    "status": { "sent": "Sent", "accepted": "Accepted", "declined": "Declined", "withdrawn": "Withdrawn", "expired": "Expired" },
+    "defaultRole": "General volunteer",
+    "sentOn": "Sent on {date} · expires on {expires}",
+    "answeredOn": "On {date}",
+    "empty": "You have not sent any invitation yet.",
+    "emptyFilter": "No invitation with this status.",
+    "loadFailed": "The invitations could not be loaded.",
+    "more": "More",
+    "expiryNote": "Every invitation expires 30 days after it was sent. You can send it again at any time."
   },
   "bulkOffboardModal": {
     "title": "Move to alumni?",
@@ -2588,7 +2686,7 @@
     "institutionalRecord": "Official Institutional Record",
     "emptyTitle": "CV is being completed",
     "emptyText": "Only verified organizational roles, official activities, and academic credentials will appear on this public ATS resume.",
-    "footer": "Official digital resume verified via the university platform",
+    "footer": "Official digital resume verified via",
     "verificationUrl": "Verification URL:",
     "roles": {
       "participant": "Participant",
@@ -3065,8 +3163,8 @@
     },
     "cta": {
       "title": "Join the new student ecosystem.",
-      "text": "Create a student account and find the first event you can attend.",
-      "primary": "Create student account",
+      "text": "Create your account and find your first event.",
+      "primary": "Create a user account",
       "secondary": "Browse events",
       "titleLead": "University,",
       "titleAccent": "frame by frame."
@@ -3292,7 +3390,9 @@
     "allEvents": "All events"
   },
   "orgReport": {
-    "title": "Activity report",
+    "title": "Statistics and impact",
+    "official": "The official activity report, with the letterhead and the signature, is issued from Volunteers → Documents and stays in the documents archive.",
+    "officialCta": "Issue the activity report",
     "subtitle": "Your events in numbers for a period: for the annual report, your faculty or sponsors.",
     "open": "Activity report",
     "pdf": "Download PDF",
@@ -3341,6 +3441,7 @@
     "notes": "Views: an account counts once per event, a visitor without an account on every visit. Attendance: confirmed by the organization or through check-in. Withdrawn sign-ups are not counted."
   },
   "orgApp": {
+    "meetingSeries": {"alreadyHas": "You already have a repeating meeting. Stop it from its page, then you can start another.", "stopOnSave": "On saving, the series stops: this meeting stays, but the next ones are no longer posted.", "oneScopeHint": "This meeting is part of a series. Change the rule from “This one and the next ones”; turning it off here stops the series.", "converted": "Done: this meeting now repeats.", "repeat": "Repeats", "repeatHint": "The app posts it for you: the next meeting goes up as soon as this one is over, and volunteers get the invitation as usual.", "frequency": "How often", "weekly": "Weekly", "biweekly": "Every 2 weeks", "monthly": "Monthly", "end": "Until", "endNever": "No end", "endDate": "Until a date", "endCount": "A number of meetings", "until": "Last day", "count": "How many meetings", "ruleWeekly": "Every {day}", "ruleBiweekly": "Every other {day}", "ruleMonthly": "On the {nth} {day} of every month", "weekdays": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], "nth": ["first", "second", "third", "fourth", "last"], "pickDay": "Pick the first meeting's day: the weekday comes from it.", "scopeTitle": "What are you changing?", "scopeOne": "Only this meeting", "scopeOneHint": "The others stay as they were.", "scopeAll": "This one and the next ones", "scopeAllHint": "The rule changes too: the day, how often, until when.", "panelTitle": "Recurring meeting", "next": "Next: {date}", "noneNext": "No meeting scheduled right now.", "held": "{n} held", "statusActive": "On", "statusPaused": "Paused", "statusStopped": "Stopped", "statusEnded": "Ended", "endsOn": "until {date}", "endsAfter": "{n} meetings in all", "skip": "Skip this one", "skipHint": "The scheduled meeting is taken down and the next one goes up at once.", "pause": "Pause", "resume": "Resume", "stop": "Stop the series", "stopTitle": "Stop the series?", "stopBody": "No more meetings are posted. Meetings held stay, with their presences. You can't restart it: you make a new one.", "stopRemove": "Also delete the scheduled meeting ({date})", "stopConfirm": "Stop", "cancel": "Cancel", "created": "The meeting repeats: the next one goes up by itself after each.", "saved": "This meeting and the next ones were changed.", "skipped": "Meeting skipped: the next one is scheduled.", "paused": "The series is paused.", "resumed": "The series is on again.", "stopped": "The series is stopped.", "failed": "Couldn't save. Try again.", "chip": "Repeats"},
     "partners": {"partners": "Partners", "partnerLabel": "Partner · shown on your profile", "partnersEmpty": "You haven't added partners yet.", "addTitle": "Add a partner", "removeBody": "{name} is no longer shown on your profile."},
     "shell": {
       "home": "Home",
@@ -3486,6 +3587,8 @@
       "regenerateHint": "If a photo of the QR ends up in a group chat, tap “Regenerate”: the old one stops working.",
       "scanIdle": "Start the camera and scan the QR on the student's phone",
       "scanHint": "Keep the student's QR in the frame",
+      "inAppOnly": "Scan from here, in the app. The phone camera only reads a meaningless code that changes every few seconds.",
+      "scanNext": "Scan the next one",
       "startCamera": "Start the scanner",
       "stopCamera": "Stop the camera",
       "scannedNow": "Scanned now: {n}",
@@ -3498,16 +3601,16 @@
     "confirm": {
       "title": "Who came",
       "programTitle": "Who completed the program",
-      "body": "Tick the accepted participants who were there but weren't scanned. Those scanned are already on their CV.",
+      "body": "Tick the accepted participants who were there but weren't scanned. Those scanned are already confirmed.",
       "programBody": "Every day you scanned participants is a meeting. At the end, confirm who completed it: the program goes on their CV with the attendance so far. You have 30 days after the program ends.",
       "held": "Meetings held so far: {n}",
       "more": "Show more",
       "selectGood": "Select those with at least {pct}%",
-      "already": "Already on the CV · {n}",
-      "inCv": "On the CV",
+      "already": "Already confirmed · {n}",
+      "inCv": "Confirmed",
       "of": "{n} of {held}",
       "none": "No accepted participants yet.",
-      "allDone": "Every accepted participant is already on the CV.",
+      "allDone": "Every accepted participant is already confirmed.",
       "loadFailed": "Couldn't load the participants.",
       "retry": "Try again",
       "cta": "Confirm {n} attendances",
@@ -3539,6 +3642,7 @@
       "spots": "spots taken",
       "candidates": "candidates",
       "volunteersLink": "your volunteers",
+      "meetingAttendance": "meeting attendance",
       "qr": "Attendance QR",
       "interviewQr": "Interview scan",
       "stats": "Stats",
@@ -3661,7 +3765,7 @@
       "accepted": "Accepted",
       "rejected": "Declined",
       "search": "Search by name or email",
-      "manualNote": "Those scanned are already on their CV. For those who came but weren't scanned:",
+      "manualNote": "Those scanned are already confirmed. For those who came but weren't scanned:",
       "manualCta": "Confirm who came",
       "applied": "applied on {date}",
       "resume": "External CV",
@@ -3796,6 +3900,9 @@
       "deadlineProgram": "Last day to sign up",
       "deadlineRecruitment": "Applications until",
       "deadlineAnnouncement": "Shown until",
+      "meetingDuration": "Meeting length (hours)",
+      "meetingDurationHint": "The volunteers present get these hours. Mark it as “General Assembly” after publishing, from Registry → Activity → Meetings → Edit.",
+      "fieldMeetingDuration": "the meeting length",
       "deadlineMeeting": "Meeting date",
       "eventDay": "Event date",
       "deadlineHint": "It can be before the event. QR attendance is taken on the event day.",
@@ -3810,7 +3917,7 @@
       "titlePh": "Event name",
       "description": "Description",
       "descriptionPh": "What happens, how long it takes and what participants get.",
-      "descriptionCount": "{n}/2000 · at least 80",
+      "descriptionCount": "{n}/2000 · at least 50",
       "descriptionOptional": "What they'll do (optional)",
       "competencies": "Skills developed",
       "competenciesCount": "{n} of 2 chosen",
@@ -3908,7 +4015,7 @@
       "fieldTitle": "the title",
       "fieldDeadline": "the date",
       "fieldLocation": "the place",
-      "fieldDescription": "the description (at least 80 characters)",
+      "fieldDescription": "the description (at least 50 characters)",
       "fieldDepartments": "at least one department",
       "fieldRoles": "at least one role",
       "fieldProgram": "the program's days",
@@ -3931,6 +4038,7 @@
       "departments": "Departments",
       "anyActivity": "Any activity",
       "selectMany": "Select several",
+      "invitations": "Invitations",
       "done": "Done",
       "endFor": "End for {n}",
       "cancel": "Cancel",

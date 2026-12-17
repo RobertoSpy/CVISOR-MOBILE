@@ -1,3 +1,4 @@
+import '../common/image_lightbox.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,8 +24,7 @@ import '../../core/gamification.dart' show levelPoints;
 import '../common/badges.dart' show badgeName, achievementBadges;
 import '../student/event_card.dart' show opportunityTypeLabel;
 import '../student/event_detail.dart' show GlassTag;
-import 'org_b_volunteer_sheets.dart' show orgBContractsLaunched;
-
+import '../../core/ui/motion.dart';
 // features/organization/profile/OrgProfileHub.tsx (part): completion, the public profile's head and
 // "Despre", the administration rows, the legal details sheet and the partners.
 
@@ -46,13 +46,19 @@ List<String> _missing(Map<String, dynamic> p) {
   return m.map((e) => e.$1).toList();
 }
 
-final _editors = GlobalKey<OrganizationEditorsState>();
-
-class OrgBProfileScreen extends ConsumerWidget {
+class OrgBProfileScreen extends ConsumerStatefulWidget {
   const OrgBProfileScreen({super.key, this.edit});
   final String? edit;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrgBProfileScreen> createState() => _OrgBProfileScreenState();
+}
+
+class _OrgBProfileScreenState extends ConsumerState<OrgBProfileScreen> {
+  // One key per page: during a route change two profile pages are alive at once.
+  final _editors = GlobalKey<OrganizationEditorsState>();
+
+  @override
+  Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
     const c = 'orgApp.profile', pp = 'orgApp.publicProfile';
     final current = ref.watch(currentProfileProvider);
@@ -95,13 +101,15 @@ class OrgBProfileScreen extends ConsumerWidget {
     final footer = orgBStack([
       Text(d.t('$c.adminTitle'), style: PaType.h3),
       PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        OrgBRow(leading: const PaIco('shield'), title: d.t('$c.legal'), sub: d.t('$c.legalSub'), onTap: () => _openLegal(context, legal),
+        // The legal details and the official activity report live in the register (Voluntari): one form, one place.
+        OrgBRow(leading: const PaIco('shield'), title: d.t('$c.legal'), sub: d.t('$c.legalSub'), onTap: () => context.push('/organization/registru-voluntari?tab=settings'),
             tail: PaStatus(truthy(legal['complete']) ? d.t('$c.legalComplete') : d.t('$c.legalMissing'), tone: truthy(legal['complete']) ? PaStTone.ok : PaStTone.warn)),
         orgBSep,
-        OrgBRow(leading: const PaIco('doc'), title: d.t('$c.report'), sub: d.t('$c.reportSub'), onTap: () => context.push('/organization/raport')),
+        OrgBRow(leading: const PaIco('doc'), title: d.t('$c.report'), sub: d.t('$c.reportSub'), onTap: () => context.push('/organization/registru-voluntari?tab=documents&new=org-report')),
         orgBSep,
-        OrgBRow(leading: const PaIco('register'), title: d.t('$c.register'), sub: d.t('$c.registerSub'), onTap: () => context.push('/organization/registru-voluntari'),
-            tail: orgBContractsLaunched ? null : PaStatus(d.t('$c.soon'))),
+        OrgBRow(leading: const PaIco('chart'), title: d.t('orgReport.title'), sub: d.t('orgReport.subtitle'), onTap: () => context.push('/organization/raport')),
+        orgBSep,
+        OrgBRow(leading: const PaIco('register'), title: d.t('$c.register'), sub: d.t('$c.registerSub'), onTap: () => context.push('/organization/registru-voluntari')),
         orgBSep,
         OrgBRow(leading: const PaIco('trophy'), title: d.t('$c.season'), onTap: () => context.push('/organization/sezon'),
             sub: rank != null && toInt(rank) > 0 ? d.t('$c.seasonSub', {'rank': rank, 'level': progress.level, 'credits': credits}) : d.t('$c.seasonSubNoRank', {'level': progress.level, 'credits': credits})),
@@ -113,7 +121,7 @@ class OrgBProfileScreen extends ConsumerWidget {
     return PaPage(onRefresh: () async { revalidate(ref, orgBProfileKey); revalidate(ref, _legalKey); revalidate(ref, _partnersKey); }, children: [
       ...header,
       body,
-      if (pv.hasValue) OrganizationEditors(key: _editors, buttons: false, profile: asMap(pv.value), initialSection: edit, onSaved: () async {
+      if (pv.hasValue) OrganizationEditors(key: _editors, buttons: false, profile: asMap(pv.value), initialSection: widget.edit, onSaved: () async {
         ref.invalidate(swr(orgBProfileKey));
         final summaryKey = profileKey(Role.organization)!;
         ref.invalidate(swr(summaryKey));
@@ -122,12 +130,6 @@ class OrgBProfileScreen extends ConsumerWidget {
       footer,
       const _Partners(),
     ]);
-  }
-
-  Future<void> _openLegal(BuildContext context, Map<String, dynamic> legal) async {
-    final d = ProviderScope.containerOf(context).read(dictProvider);
-    await editLegalProfile(context, d);
-    if (context.mounted) ProviderScope.containerOf(context).invalidate(swr(_legalKey));
   }
 }
 
@@ -235,12 +237,15 @@ class _PublicState extends ConsumerState<_Public> {
         else PaNote(str(p['faculty_name']).isNotEmpty
             ? [str(p['university_short_name']), str(p['faculty_name']), if (p['affiliation_status'] == 'pending') d.t('$ed.sumPending')].where((x) => x.isNotEmpty).join(' · ')
             : d.t('$ed.sumNoFaculty'), tone: PaNoteTone.blue),
-        if (video.isNotEmpty) PaVideoBox(url: video, label: t('playVideo'), poster: AppCover(type: 'autodezvoltare', seed: '$name-video', banner: banner, height: 190)),
+        // Always there, with its pen: without a video the section is how one gets added.
+        Row(children: [Expanded(child: Text(t('videoTitle'), style: PaType.h3)), PaIconButton('edit', label: t('videoTitle'), small: true, onTap: () => widget.onEdit('media'))]),
+        if (video.isNotEmpty) PaVideoBox(url: video, label: t('playVideo'), poster: AppCover(type: 'autodezvoltare', seed: '$name-video', banner: banner, height: 190))
+        else PaNote(t('videoEmpty'), tone: PaNoteTone.blue),
         orgBStack([
           between(t('faq'), 'faq'),
           if (faq.isEmpty) PaNote(d.t('$ed.sumNoFaq'), tone: PaNoteTone.blue),
           for (var i = 0; i < faq.length; i++) PaCard(radius: 16, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            PaPressable(onTap: () => setState(() => _faqOpen = _faqOpen == i ? null : i), scale: 1, child: Container(
+            PaPressable(onTap: () => setState(() => _faqOpen = _faqOpen == i ? null : i), child: Container(
               constraints: const BoxConstraints(minHeight: 54), padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(children: [
                 Expanded(child: Text(faq[i].$1, style: PaType.text(15, weight: FontWeight.w600, color: Pa.ink))),
@@ -248,7 +253,7 @@ class _PublicState extends ConsumerState<_Public> {
                 AnimatedRotation(turns: _faqOpen == i ? .5 : 0, duration: const Duration(milliseconds: 250), child: const PaIcon('down', size: 20, color: Pa.b300)),
               ]),
             )),
-            if (_faqOpen == i && faq[i].$2.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: Text(faq[i].$2, style: muted())),
+            ExpandableSection(open: _faqOpen == i && faq[i].$2.isNotEmpty, child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: Text(faq[i].$2, style: muted()))),
           ])),
         ]),
       ]);
@@ -328,17 +333,17 @@ class _PublicState extends ConsumerState<_Public> {
               final rolesText = str(dep['roles']);
               final roles = rolesText.isEmpty ? <String>[] : rolesText.split(RegExp(r'\r?\n').hasMatch(rolesText) ? RegExp(r'\r?\n') : RegExp(',')).map((r) => r.trim()).where((r) => r.isNotEmpty).toList();
               return Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                PaPressable(onTap: () => setState(() => open ? _deptOpen.remove(id) : _deptOpen.add(id)), scale: 1,
+                PaPressable(onTap: () => setState(() => open ? _deptOpen.remove(id) : _deptOpen.add(id)),
                   child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 56), child: Row(children: [
                     Expanded(child: Text(str(dep['name']), style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink))),
                     const SizedBox(width: 10),
                     AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 250), child: const PaIcon('down', size: 20, color: Pa.b300)),
                   ]))),
-                if (open) Padding(padding: const EdgeInsets.only(bottom: 14), child: orgBStack(gap: 6, cross: CrossAxisAlignment.start, [
+                ExpandableSection(open: open, child: Padding(padding: const EdgeInsets.only(bottom: 14), child: orgBStack(gap: 6, cross: CrossAxisAlignment.start, [
                   if (str(dep['description']).isNotEmpty) Text(str(dep['description']), style: PaType.sub.copyWith(height: 1.5)),
                   if (roles.isNotEmpty) ...[lbl(t('roles')), Text(roles.join(', '), style: PaType.sub.copyWith(height: 1.5))],
                   if (str(dep['expectations_benefits']).isNotEmpty) ...[lbl(t('expectations')), Text(str(dep['expectations_benefits']), style: PaType.sub.copyWith(height: 1.5))],
-                ])),
+                ]))),
               ]));
             }(),
           ],
@@ -386,7 +391,7 @@ class _PublicState extends ConsumerState<_Public> {
         PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Container(width: 60, height: 60, decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(140), colors: [Pa.b700, Pa.e500])),
-                child: Center(child: Text('${progress.level}', style: PaType.disp(30, height: 1, color: Colors.white, tracking: -.02)))),
+                child: Center(child: AnimatedNumberText('${progress.level}', style: PaType.disp(30, height: 1, color: Colors.white, tracking: -.02)))),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(t('levelOf', {'n': progress.level, 'max': levelPoints.length}), style: PaType.disp(24, height: 1, tracking: -.02)),
@@ -432,7 +437,7 @@ class _PublicState extends ConsumerState<_Public> {
         ])),
         Positioned(left: 16, bottom: -40, child: Container(
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(28), border: Border.all(color: Pa.ground, width: 4)),
-          child: OrgBAv(name: name, url: avatar, size: 80, fontSize: 30, radius: 24, empty: 'C'),
+          child: zoomablePhoto(context, src: avatar, alt: name, child: OrgBAv(name: name, url: avatar, size: 80, fontSize: 30, radius: 24, empty: 'C')),
         )),
       ])),
       Padding(padding: const EdgeInsets.only(top: 28), child: orgBStack(gap: 10, [
@@ -449,7 +454,7 @@ class _PublicState extends ConsumerState<_Public> {
               const SizedBox(width: 6),
               Container(height: 24, padding: const EdgeInsets.symmetric(horizontal: 9), alignment: Alignment.center,
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(100), colors: [Pa.b700, Pa.e500])),
-                  child: Text(t('level', {'n': widget.level}), style: PaType.text(12, weight: FontWeight.w700, color: Colors.white, height: 1))),
+                  child: Text(t('level', {'n': widget.level}), style: PaType.text(12, weight: FontWeight.w700, color: Colors.white))),
             ]),
           ])),
           const SizedBox(width: 10),
@@ -472,23 +477,20 @@ class _PublicState extends ConsumerState<_Public> {
       Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(color: const Color(0xFFE6EEFC), borderRadius: BorderRadius.circular(16)),
-        child: Row(children: [
-          for (var i = 0; i < _pubTabs.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(child: Semantics(selected: _tab == _pubTabs[i], child: PaPressable(
-              onTap: () => setState(() => _tab = _pubTabs[i]), scale: 1, semanticLabel: t('tabs.${_pubTabs[i]}'),
+        child: SlidingTabIndicator(index: _pubTabs.indexOf(_tab), spacing: 4, flex: [for (final id in _pubTabs) t('tabs.$id').length + 4], tabs: [
+          for (var i = 0; i < _pubTabs.length; i++)
+            // Wider for a longer word, so "Evenimente" stays whole on a narrow phone.
+            Semantics(selected: _tab == _pubTabs[i], child: PaPressable(
+              onTap: () => setState(() => _tab = _pubTabs[i]), semanticLabel: t('tabs.${_pubTabs[i]}'),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200), height: 42, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 2),
-                decoration: BoxDecoration(color: _tab == _pubTabs[i] ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(12),
-                    boxShadow: _tab == _pubTabs[i] ? const [BoxShadow(color: Color(0x1A172B63), blurRadius: 6, offset: Offset(0, 2))] : null),
-                child: Text(t('tabs.${_pubTabs[i]}'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: PaType.text(13.5, weight: FontWeight.w600, color: _tab == _pubTabs[i] ? Pa.b800 : Pa.soft, height: PaType.normalGeist)),
+                                child: FittedBox(fit: BoxFit.scaleDown, child: Text(t('tabs.${_pubTabs[i]}'), maxLines: 1, softWrap: false,
+                    style: PaType.text(13.5, weight: FontWeight.w600, color: _tab == _pubTabs[i] ? Pa.b800 : Pa.soft, height: PaType.normalGeist))),
               ),
-            ))),
-          ],
+            )),
         ]),
       ),
-      KeyedSubtree(key: ValueKey(_tab), child: pane),
+      DirectionalSwitcher(index: _pubTabs.indexOf(_tab), child: pane),
     ]);
   }
 }
@@ -497,11 +499,13 @@ class _PublicState extends ConsumerState<_Public> {
 class _Partners extends ConsumerWidget {
   const _Partners();
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => UndoScope(builder: (context, undo) => _partners(context, ref, undo));
+
+  Widget _partners(BuildContext context, WidgetRef ref, UndoableDelete<Object> undo) {
     final d = ref.watch(dictProvider);
     String o(String k) => d.node('orgApp.partners.$k') != null ? d.t('orgApp.partners.$k') : d.t('facultyApp.organizations.$k');
     final v = ref.watch(swr(_partnersKey));
-    final list = asList(asMap(v.value)['partnerships']);
+    final list = undo.visible(asList(asMap(v.value)['partnerships']), (p) => p['org_id'] as Object);
     const tints = [Pa.b800, Pa.b600, Pa.e700, Pa.b500];
     return orgBStack([
       Text(o('partners').toUpperCase(), style: PaType.monoLabel(weight: FontWeight.w500)),
@@ -515,13 +519,14 @@ class _Partners extends ConsumerWidget {
           tail: PaIconButton('close', small: true, flat: true, label: o('remove'), onTap: () async {
             final ok = await confirmSheet(context, title: o('removeTitle'), message: o('removeBody').replaceAll('{name}', str(list[i]['org_name'])), confirm: o('remove'), cancel: d.t('common.cancel'), danger: true);
             if (!ok) return;
-            try {
-              await api.delete('/api/organizations/partnerships/${list[i]['org_id']}');
-              revalidate(ref, _partnersKey);
-              toast(o('updated'), success: true);
-            } catch (e) {
-              toast(orgBMessage(e, d.t('common.loadFailed')), error: true);
-            }
+            if (!context.mounted) return;
+            final id = list[i]['org_id'] as Object;
+            undo.remove(context, id, message: d.isEn ? 'Partner removed' : 'Partener eliminat', undoLabel: d.isEn ? 'Undo' : 'Anulează',
+                onError: (e) => toast(orgBMessage(e, d.t('common.loadFailed')), error: true),
+                commit: () async {
+                  await api.delete('/api/organizations/partnerships/$id');
+                  if (context.mounted) revalidate(ref, _partnersKey);
+                });
           }),
           onTap: () => context.push('/organizatii/${str(list[i]['org_slug'], '${list[i]['org_id']}')}'),
         ),

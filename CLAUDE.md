@@ -61,3 +61,7 @@ The "outside text" metric excludes the text boxes, so a screen can pass while it
   - A leftover `next` process on :5000 hides the Docker backend and returns 500s.
   - In Git Bash, set `MSYS_NO_PATHCONV=1` before `ONLY=/route`, or the path becomes `C:/Program Files/Git/route` and nothing is measured.
   - The harness (`parity_rm.mjs` with `RM=1 FLUTTER=http://localhost:<port> RES=… SHOTS=… ONLY=/route`; `DUMP=1` lists every text's dx/dy), `regions.mjs` (header / body / nav split) and the results live in a temporary scratchpad that a cleanup can wipe: `C:\Users\radum\AppData\Local\Temp\claude\bc87d5b0048cf431\ab324841-c768-42f2-8723-fffd7276867d\scratchpad`.
+
+## Micro UI
+
+Every UI change in the web app and the Flutter app follows the 13 micro-interaction rules in `.kiro/steering/micro-ui.md` (press scale, sliding tab indicator, counters, expanding cards, magnetic buttons, spotlight, icon morph, expanding buttons, slide direction, animated sorting, drag and drop, interruptible animations, animated undo). Use the shared primitives: `frontend/src/shared/components/motion/` on the web, `lib/core/ui/motion.dart` in Flutter.

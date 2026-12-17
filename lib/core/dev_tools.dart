@@ -7,6 +7,7 @@ import 'theme/tokens.dart';
 import 'theme/type.dart';
 import 'ui/overlays.dart';
 import '../router.dart';
+import 'ui/motion.dart';
 
 /// Dev tools: the admin's account switcher (the web app's DevRoleSwitcher). Only a build made with
 /// `--dart-define=DEV_TOOLS=true` contains it (see [devToolsEnabled]); a production build refuses to start with it,
@@ -91,7 +92,7 @@ final devOverviewProvider = FutureProvider<DevOverview?>((ref) {
   return ref.watch(devToolsProvider).overview();
 });
 
-const _roleLabel = {'student': 'Studenți', 'organization': 'Organizații', 'faculty_official': 'Facultăți'};
+const _roleLabel = {'student': 'Utilizatori', 'organization': 'Organizații', 'faculty_official': 'Facultăți'};
 
 /// A small DEV button above the content, on every screen, once the API has said the switch is on.
 class DevSwitcherOverlay extends ConsumerWidget {
@@ -109,7 +110,7 @@ class DevSwitcherOverlay extends ConsumerWidget {
           bottom: MediaQuery.paddingOf(context).bottom + 112,
           child: Material(
             color: Colors.transparent,
-            child: InkWell(
+            child: PressScale(child: InkWell(
               key: const ValueKey('dev-switcher'),
               borderRadius: BorderRadius.circular(999),
               onTap: () => _open(ref, overview),
@@ -122,7 +123,7 @@ class DevSwitcherOverlay extends ConsumerWidget {
                 ),
                 child: Text(overview.switched ? 'DEV · test' : 'DEV', style: PaType.text(12, weight: FontWeight.w800, color: Colors.white, tracking: .6)),
               ),
-            ),
+            )),
           ),
         ),
     ]);
@@ -162,7 +163,7 @@ class DevAccountList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget row(int id, String label, {bool current = false, Key? key}) => InkWell(
+    Widget row(int id, String label, {bool current = false, Key? key}) => PressScale(child: InkWell(
           key: key,
           onTap: current ? null : () => onPick(id),
           child: Padding(
@@ -172,7 +173,7 @@ class DevAccountList extends StatelessWidget {
               if (current) Text('acum', style: PaType.text(12, color: Pa.soft)),
             ]),
           ),
-        );
+        ));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       row(overview.adminId, 'Admin${overview.switched ? ' · înapoi la ${overview.adminName}' : ''}',
           current: overview.currentUserId == overview.adminId, key: ValueKey('dev-account-${overview.adminId}')),

@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -103,7 +104,7 @@ class _ImageCropState extends ConsumerState<_ImageCrop> {
       }),
       Slider(value: _zoom, min: 1, max: 4, semanticFormatterCallback: (v) => '${v.toStringAsFixed(1)}×',
         onChanged: _saving ? null : (value) => setState(() { _zoom = value; _normalizePan(); })),
-      TextButton(onPressed: _saving ? null : () => setState(() { _zoom = 1; _pan = Offset.zero; }), child: Text(d.t('common.reset'))),
+      PressScale(child: TextButton(onPressed: _saving ? null : () => setState(() { _zoom = 1; _pan = Offset.zero; }), child: Text(d.t('common.reset')))),
       if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
       const SizedBox(height: 12),
       PaButton(d.isEn ? 'Use image' : 'Folosește imaginea', block: true, busy: _saving, onTap: _saving ? null : _save),

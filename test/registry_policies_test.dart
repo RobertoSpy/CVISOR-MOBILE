@@ -60,7 +60,7 @@ void main() {
       await tap(tester, 'Trimite');
       expect(decision, {'approve': approve, 'reason': 'Am verificat pontajul'});
       expect(reads, greaterThanOrEqualTo(2));
-      expect(find.text('Niciun punctaj de aprobat'), findsOneWidget);
+      expect(find.text('Nimic aici încă.'), findsOneWidget);
     });
   }
 
@@ -81,7 +81,7 @@ void main() {
     await tester.pumpWidget(app(ContractEvaluations(access: coordinator)));
     await tester.pumpAndSettle();
     await tap(tester, 'Ana Test');
-    await tap(tester, 'Propune o evaluare');
+    await tap(tester, 'Propune evaluarea');
     final inputs = find.byType(TextField);
     for (final pair in [(0, 'Rezultate aprobate'), (1, 'Comunicare'), (2, 'Evaluare propusă')]) {
       await tester.ensureVisible(inputs.at(pair.$1));
@@ -97,13 +97,13 @@ void main() {
     expect(sent, containsPair('evaluation', proposal['evaluation']));
     expect(sent?['idempotency_key'], isNotEmpty);
     expect(find.text('Coordonator X'), findsOneWidget);
-    expect(find.text('Revizuiește pentru emitere'), findsNothing);
+    expect(find.text('Revizuiește și emite'), findsNothing);
   });
 
   testWidgets('issuer opens the proposed period and sends the reviewed results once', (tester) async {
     final issues = <Map<String, dynamic>>[];
     regApi = client((r, bytes) async {
-      if (r.path.endsWith('/evaluation-contracts')) return jsonResponse({'contracts': [{...contract, 'can_propose': false}]});
+      if (r.path.endsWith('/evaluation-contracts')) return jsonResponse({'contracts': [{...contract, 'can_propose': false, 'pending': issues.isEmpty ? 1 : 0}]});
       if (r.path.endsWith('/evaluations')) return jsonResponse({'evaluations': [{...proposal, if (issues.isNotEmpty) 'certificate_id': 12}]});
       if (r.path.endsWith('/certificate-preview')) {
         expect(r.queryParameters, {'from': proposal['period_start'], 'to': proposal['period_end']});
@@ -112,6 +112,11 @@ void main() {
             {'group': 'Stand', 'activities': 'Informare', 'results': 'Stand amenajat', 'hours_ids': [19], 'minutes': 150},
           ]});
       }
+      // What the certificate's sheet is written from, beside the hours.
+      if (r.path == '/api/registry/7/contracts') return jsonResponse({'contracts': [contract]});
+      if (r.path.endsWith('/org/legal')) return jsonResponse({'legal_name': 'Asociația Test'});
+      if (r.path.endsWith('/letterhead')) return jsonResponse({'letterhead': null});
+      if (r.path.endsWith('/next-numbers')) return jsonResponse({'certificate': 5});
       expect(r.path, '/api/registry/7/contracts/22/certificates');
       expect(r.method, 'POST');
       issues.add(jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);
@@ -120,27 +125,42 @@ void main() {
     await tester.pumpWidget(app(ContractEvaluations(access: issuer)));
     await tester.pumpAndSettle();
     await tap(tester, 'Ana Test');
-    expect(find.text('Propune o evaluare'), findsNothing);
-    await tap(tester, 'Revizuiește pentru emitere');
+    expect(find.text('Propune evaluarea'), findsNothing);
+    await tap(tester, 'Revizuiește și emite');
+    await tester.pumpAndSettle();
+    // The certificate first, then its report.
+    await tap(tester, 'Continuă →');
+    await tester.pumpAndSettle();
     final results = find.widgetWithText(TextField, 'Rezultate aprobate');
     await tester.ensureVisible(results);
     await tester.enterText(results, 'Rezultate revizuite');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 400));
     await tap(tester, 'Emite certificat');
+    // The save button spins while the number sheet is open: no settling here.
+    for (var i = 0; i < 6; i++) { await tester.pump(const Duration(milliseconds: 300)); }
+    // The number last (NumberSheet), the next free one written in.
+    expect(issues, isEmpty);
+    await tap(tester, 'Emite certificat');
+    await tester.pumpAndSettle();
     expect(issues, hasLength(1));
+    expect(issues.single, containsPair('number', 5));
     expect(issues.single, containsPair('evaluation_id', 13));
     expect(issues.single, containsPair('evaluation_results', 'Rezultate revizuite'));
     expect(issues.single, containsPair('skills', 'Comunicare'));
     expect(issues.single, containsPair('evaluation', 'Evaluare propusă'));
     expect(issues.single['rows'].single['minutes'], 150);
-    expect(find.text('Revizuiește pentru emitere'), findsNothing);
+    expect(find.text('Revizuiește și emite'), findsNothing);
   });
 
   testWidgets('Excel sends the selected stable source column through the mapping screen', (tester) async {
     Map<String, dynamic>? sent;
     regApi = client((r, bytes) async {
       if (r.path.endsWith('/import-mappings')) return jsonResponse({'mappings': []});
+      // The preview step (ImportPreview.tsx) reads the import's summary itself.
+      if (r.method == 'GET' && r.path == '/api/registry/7/imports/4') {
+        return jsonResponse({'import': {'status': 'preview', 'file_name': 'echipe.xlsx'}, 'counts': {'new': 1}, 'summary': {'by_entity': [], 'decisions': [], 'issues': [], 'notes': []}, 'reconciliation': [], 'rows': []});
+      }
       expect(r.path, '/api/registry/7/imports/4/mapping');
       expect(r.method, 'PUT');
       sent = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
@@ -153,10 +173,15 @@ void main() {
       }],
     }))));
     await tester.pumpAndSettle();
+    // Everything recognized: the full mapping waits under the advanced settings (ExcelPanel.tsx MappingStep).
+    expect(find.text('Automată'), findsNothing);
+    await tap(tester, 'Setări avansate (pentru cine vrea să aleagă singur foile și coloanele)');
     await tap(tester, 'Automată');
     await tap(tester, 'ID extern');
-    await tap(tester, 'Previzualizează');
+    await tap(tester, 'Continuă');
     expect(sent?['sheets'], [{'name': 'Echipe', 'entity': 'department', 'header_row': 1, 'columns': {'name': 1}, 'key_column': 2}]);
-    expect(find.text('3. Previzualizare'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Se importă 1 rânduri'), findsOneWidget);
+    expect(find.text('Confirmă importul'), findsOneWidget);
   });
 }

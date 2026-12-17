@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -137,7 +138,7 @@ class _AdminWideBar extends StatelessWidget {
             height: 44,
             padding: EdgeInsets.symmetric(horizontal: roomy ? 16 : 11),
             decoration: BoxDecoration(
-              color: cta ? null : active ? Pa.b50 : Colors.transparent,
+              color: cta ? null : Colors.transparent,
               gradient: cta ? Pa.actionGradient : null,
               borderRadius: BorderRadius.circular(999),
               boxShadow: cta ? const [BoxShadow(color: Color(0xCC2563EB), blurRadius: 20, spreadRadius: -12, offset: Offset(0, 10))] : null,
@@ -161,7 +162,7 @@ class _AdminWideBar extends StatelessWidget {
             const CvisorBulb(),
             const SizedBox(width: 4),
             CvisorWord(onTap: () => context.go('/admin')),
-            Expanded(child: Center(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Expanded(child: Center(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SlidingTabIndicator(index: AdminShell.tabs.indexWhere((t) => _isCurrent(path, t.$1) && t.$1 != '/admin/create'), indicator: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(999)), tabs: [
               for (final t in AdminShell.tabs) link(t),
             ])))),
             _AkBell(open: open),

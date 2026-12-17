@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
+import '../../core/ui/widgets.dart' show PaSkeleton;
 import 'activity_chart.dart';
 import 'admin_sheets.dart';
 import 'admin_shell.dart';
@@ -43,6 +44,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   String _error = '';
   String _period = '7', _kind = 'signups';
   bool _trend = false;
+  bool _periodLoading = false;
+  int _reqVer = 0;
 
   @override
   void initState() {
@@ -51,26 +54,40 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _error = '');
+  Future<void> _load({bool chartOnly = false}) async {
+    final ver = ++_reqVer;
+    setState(() {
+      _error = '';
+      if (chartOnly && _data != null) _periodLoading = true;
+    });
     try {
       final r = asMap(await api.get('/api/admin/stats/dashboard', {'days': int.parse(_period)}));
-      if (mounted) setState(() => _data = r);
+      if (mounted && ver == _reqVer) {
+        setState(() {
+          _data = r;
+          _periodLoading = false;
+        });
+      }
     } catch (e) {
-      if (mounted) setState(() => _error = errMsg(e, 'Nu am putut încărca statisticile.'));
+      if (mounted && ver == _reqVer) {
+        setState(() {
+          _error = errMsg(e, 'Nu am putut încărca statisticile.');
+          _periodLoading = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final today = fmtDate(DateTime.now().toUtc(), 'EEEE, d MMMM', 'ro', capitalize: false)
-        .split(' ').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
+    // page.tsx: toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long" }), lowercase.
+    final today = fmtDate(DateTime.now().toUtc(), 'EEEE, d MMMM', 'ro', capitalize: false);
     final hello = _Hello(today: today);
     final data = _data;
     if (data == null) {
       return AkPage(children: [
         hello,
-        _error.isNotEmpty ? AkLoadFailed(message: _error, onRetry: _load) : const AkSkeletons(count: 4, height: 110),
+        _error.isNotEmpty ? AkLoadFailed(message: _error, onRetry: _load) : const _AdminDashboardSkeleton(),
       ]);
     }
 
@@ -112,17 +129,34 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             Expanded(child: Text('Activitate', style: akLbl)),
             const SizedBox(width: 12),
             SizedBox(width: 190, child: AkSeg<String>(small: true, value: _period, options: const [('7', '7 zile'), ('30', '30'), ('90', '90')],
-                onChanged: (v) { setState(() => _period = v); _load(); })),
+                onChanged: (v) { setState(() => _period = v); _load(chartOnly: true); })),
           ]),
           AkChips(children: [
-            for (final k in _kinds) AkChip(k.$2, selected: _kind == k.$1, height: 34, padX: 12, fontSize: 13, onTap: () => setState(() => _kind = k.$1)),
+            for (final k in _kinds) AkChip(k.$2, selected: _kind == k.$1, height: 34, padX: 12, fontSize: 13, onTap: () { if (_kind != k.$1) setState(() => _kind = k.$1); }),
           ]),
-          ActivityChart(series: series, labels: labels, trend: _trend, smoothing: int.parse(_period) >= 30 ? 7 : 3),
-          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 12, children: [
-            series.length > 1 ? const AkLegend(items: [('Utilizatori', Pa.b600), ('Organizații', Pa.e500)]) : const SizedBox(),
-            SizedBox(width: 150, child: AkSeg<bool>(small: true, value: _trend, options: const [(false, 'Bare'), (true, 'Trend')], onChanged: (v) => setState(() => _trend = v))),
-          ]),
-          Text('${roNum(total)} $unit în ultimele $_period zile · ${_comparison(total, toInt(asMap(data['previous'])[_kind]))}', style: akHint),
+          ActivityChart(series: series, labels: labels, trend: _trend, smoothing: int.parse(_period) >= 30 ? 7 : 3, loading: _periodLoading),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 34),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 180),
+                    opacity: series.length > 1 ? 1 : 0,
+                    child: const AkLegend(items: [('Utilizatori', Pa.b600), ('Organizații', Pa.e500)]),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(width: 150, child: AkSeg<bool>(small: true, value: _trend, options: const [(false, 'Bare'), (true, 'Trend')], onChanged: (v) => setState(() => _trend = v))),
+              ],
+            ),
+          ),
+          AnimatedOpacity(
+            duration: const Duration(milliseconds: 180),
+            opacity: _periodLoading ? .45 : 1,
+            child: Text('${roNum(total)} $unit în ultimele $_period zile · ${_comparison(total, toInt(asMap(data['previous'])[_kind]))}', style: akHint),
+          ),
         ])),
         AkSec(kicker: 'De verificat', children: [
           if (pending == 0 && openReports == 0)
@@ -160,7 +194,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               : [
                   for (final u in users) AkRow(
                     onTap: () => context.push('/admin/users/${u['id']}'),
-                    leading: AkAvatar(name: str(u['full_name']), color: u['role'] == 'organization' ? Pa.e700 : Pa.b600),
+                    leading: AkAvatar(name: str(u['full_name']), url: str(u['avatar_url']), color: u['role'] == 'organization' ? Pa.e700 : Pa.b600),
                     title: str(u['full_name']), bold: true, clipTitle: true, clipSub: true,
                     sub: '${u['role'] == 'student' ? personalAccountStatus(u).$1 : _roleLabel[u['role']] ?? str(u['role'])}${u['role'] == 'organization' && u['org_verified'] == false ? ' · neverificată' : ''} · ${timeAgo(u['created_at'])}',
                     trailing: u['role'] == 'organization' && u['org_verified'] == false ? const AkTag('Verifică', kind: AkTagKind.am) : null,
@@ -179,6 +213,39 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       ]),
     ]);
   }
+}
+
+class _AdminDashboardSkeleton extends StatelessWidget {
+  const _AdminDashboardSkeleton();
+  @override
+  Widget build(BuildContext context) => Gap(children: [
+        const AkGrid(children: [
+          PaSkeleton(height: 82, radius: 18),
+          PaSkeleton(height: 82, radius: 18),
+          PaSkeleton(height: 82, radius: 18),
+          PaSkeleton(height: 82, radius: 18),
+        ]),
+        AkCard(
+          pad: true,
+          child: Gap(gap: 12, children: const [
+            Row(children: [
+              Expanded(child: PaSkeleton(height: 18, radius: 8)),
+              SizedBox(width: 24),
+              PaSkeleton(width: 160, height: 34, radius: 14),
+            ]),
+            Row(children: [
+              PaSkeleton(width: 96, height: 32, radius: 999),
+              SizedBox(width: 8),
+              PaSkeleton(width: 72, height: 32, radius: 999),
+              SizedBox(width: 8),
+              PaSkeleton(width: 98, height: 32, radius: 999),
+            ]),
+            ActivityChart(series: [], labels: [], loading: true),
+            PaSkeleton(width: 220, height: 14, radius: 7),
+          ]),
+        ),
+        const AkSkeletons(count: 2, height: 118),
+      ]);
 }
 
 /// Hello: the day (capitalised), "Platforma azi" and the administrator tag.

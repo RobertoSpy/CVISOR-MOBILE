@@ -8,10 +8,12 @@ import '../../core/i18n.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
+import '../common/banner_frame.dart';
 import 'admin_home.dart' show refreshSignals;
 import 'admin_media.dart';
 import 'ak_kit.dart';
 import '../../core/ui/widgets.dart' show cssBorder;
+import '../../core/ui/motion.dart';
 
 // app/(admin)/admin/publish: publishing (or editing) as CVISOR, in steps.
 
@@ -21,18 +23,16 @@ const _typeChoices = [
     'Autodezvoltare',
     'Înscriere, prezență prin QR, intră în CV.',
   ),
-  (
-    'recrutare',
-    'Recrutare voluntari',
-    'Pentru echipa CVISOR, pe departamente.',
-  ),
   ('petrecere', 'Petrecere', 'Cu înscriere sau link de bilete.'),
   ('anunt', 'Anunț oficial', 'Noutăți pentru toată platforma, fără înscriere.'),
 ];
 const _types = ['petrecere', 'autodezvoltare', 'recrutare', 'anunt', 'sedinta'];
-String _typeLabel(String t) =>
-    _typeChoices.where((c) => c.$1 == t).map((c) => c.$2).firstOrNull ?? '';
-const _minDescription = 80;
+String _typeLabel(String t) => switch (t) {
+  'recrutare' => 'Recrutare voluntari',
+  'sedinta' => 'Ședință',
+  _ => _typeChoices.where((c) => c.$1 == t).map((c) => c.$2).firstOrNull ?? '',
+};
+const _minDescription = 50;
 List<String> _tagList(String t) =>
     t.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
 
@@ -47,6 +47,7 @@ Map<String, dynamic> _preset(String type) {
     'location': '',
     'description': '',
     'banner_image': '',
+    'banner_original': '',
     'promo_video': '',
     'tags': '',
     'cta_url': '',
@@ -174,12 +175,14 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
           'city': str(o['city']),
           'description': str(o['description']),
           'banner_image': str(o['banner_image']),
+          'banner_original': str(o['banner_original']),
           'promo_video': str(o['promo_video']),
           'tags': tags,
           'cta_url': str(o['cta_url']),
           'audience': o['audience'],
           'announcement_category': str(o['announcement_category']),
-          'duration_hours': toInt(o['duration_hours']) > 0
+          // The API sends a decimal string ("2.00"): toInt would read it as 0 and the edit would clear the hours (utils.ts:139).
+          'duration_hours': toDouble(o['duration_hours']) > 0
               ? '${o['duration_hours']}'
               : '',
           'recruiting_roles': o['recruiting_roles'] is List
@@ -188,7 +191,12 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
           'competency_group_ids': o['competency_group_ids'] is List
               ? [for (final r in o['competency_group_ids']) toInt(r)]
               : <int>[],
-          'event_start_date': _d10(o['event_start_date']),
+          // utils.ts:142-144: an event saved before it had its own day keeps the deadline as its day.
+          'event_start_date': str(o['event_start_date']).isNotEmpty
+              ? _d10(o['event_start_date'])
+              : !truthy(o['is_program']) && (o['type'] == 'autodezvoltare' || o['type'] == 'petrecere') && str(o['deadline']).isNotEmpty
+                  ? _d10(o['deadline'])
+                  : '',
           'event_end_date': _d10(o['event_end_date']),
           'is_program': truthy(o['is_program']),
         };
@@ -237,6 +245,8 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
         ];
   int get _last => _steps.length - 1;
   bool get _program => _f['is_program'] == true;
+  /// opportunity.ts hasEventDay: a one-day workshop or party has its own day; the deadline only closes sign-ups.
+  bool get _oneDay => !_program && (_type == 'autodezvoltare' || _type == 'petrecere');
 
   void _set(String k, Object? v) => setState(() => _f[k] = v);
 
@@ -249,6 +259,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
         'city',
         'location',
         'banner_image',
+        'banner_original',
         'promo_video',
         'cta_url',
       ])
@@ -268,8 +279,14 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
       if (str(_f['title']).trim().length < 3) {
         return 'Scrie un titlu de cel puțin 3 caractere.';
       }
+      if (_oneDay && str(_f['event_start_date']).isEmpty) {
+        return 'Alege data evenimentului.';
+      }
       if (str(_f['deadline']).isEmpty) {
-        return _isAnn ? 'Alege până când e vizibil anunțul.' : 'Alege data.';
+        return _isAnn ? 'Alege până când e vizibil anunțul.' : _oneDay ? 'Alege până când se pot înscrie.' : 'Alege data.';
+      }
+      if (_oneDay && _d10(_f['deadline']).compareTo(_d10(_f['event_start_date'])) > 0) {
+        return 'Înscrierile trebuie să se închidă cel târziu în ziua evenimentului.';
       }
       if (_program &&
           (str(_f['event_start_date']).isEmpty ||
@@ -323,6 +340,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
       'available_spots': ann ? null : n('available_spots'),
       'price': ann ? 0 : (n('price') ?? 0),
       'banner_image': s('banner_image'),
+      'banner_original': s('banner_original'),
       'promo_video': s('promo_video'),
       'tags': _tagList(str(_f['tags'])).take(2).toList(),
       'agenda': [
@@ -342,8 +360,8 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
       if (!ann) 'announcement_category': null,
       'competency_group_ids': ann ? <int>[] : _f['competency_group_ids'],
       'recruiting_roles': ann ? <String>[] : _f['recruiting_roles'],
-      'event_start_date': s('event_start_date'),
-      'event_end_date': s('event_end_date'),
+      'event_start_date': _program || _oneDay ? s('event_start_date') : null,
+      'event_end_date': _program ? s('event_end_date') : null,
       'is_program': _program,
     };
   }
@@ -365,22 +383,25 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
     }
     setState(() => _busy = true);
     try {
-      if (widget.editId != null) {
-        await api.put('/api/admin/opportunities/${widget.editId}', _payload());
-      } else {
-        await api.post('/api/admin/opportunities', _payload());
-      }
-      toast(
-        widget.editId != null
-            ? 'Modificările au fost salvate.'
-            : 'Publicat din partea CVISOR.',
-        success: true,
-      );
+      await api.put('/api/admin/opportunities/${widget.editId}', _payload());
+      toast('Modificările au fost salvate.', success: true);
       if (mounted) context.go('/admin/opportunities');
     } catch (e) {
       toast(errMsg(e, 'Nu am putut publica.'), error: true);
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _applyFramed(FramedBanner? framed) {
+    if (framed == null || !mounted) return;
+    setState(() {
+      _f['banner_image'] = framed.bannerImage;
+      _f['banner_original'] = framed.bannerOriginal;
+    });
+    toast(
+      widget.editId == null ? 'Banner încărcat!' : 'Banner actualizat!',
+      success: true,
+    );
   }
 
   Future<void> _pickBanner() async {
@@ -390,22 +411,31 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
       toast('Format invalid! Încarcă JPG, PNG, WEBP.', error: true);
       return;
     }
-    setState(() => _bannerProgress = 0);
+    if (mounted) setState(() => _bannerProgress = 0);
     try {
-      final url = await uploadImage(
-        f,
-        'banner',
+      _applyFramed(await uploadBanner(f, (p) {
+        if (mounted) setState(() => _bannerProgress = p);
+      }));
+    } catch (_) {
+      toast('Eroare la încărcarea imaginii', error: true);
+    } finally {
+      if (mounted) setState(() => _bannerProgress = null);
+    }
+  }
+
+  /// handleReframeBanner: the framing again, from the whole picture the form has.
+  Future<void> _reframeBanner() async {
+    if (mounted) setState(() => _bannerProgress = 0);
+    try {
+      _applyFramed(await reframeBanner(
+        bannerImage: str(_f['banner_image']),
+        bannerOriginal: str(_f['banner_original']),
         onProgress: (p) {
           if (mounted) setState(() => _bannerProgress = p);
         },
-      );
-      _set('banner_image', url);
-      toast(
-        widget.editId == null ? 'Banner încărcat!' : 'Banner actualizat!',
-        success: true,
-      );
+      ));
     } catch (_) {
-      toast('Eroare la încărcarea imaginii', error: true);
+      toast(ref.read(dictProvider).t('bannerCrop.failed'), error: true);
     } finally {
       if (mounted) setState(() => _bannerProgress = null);
     }
@@ -415,7 +445,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
     final d = ref.read(dictProvider);
     final f = await pickFile(extensions: ['mp4', 'mov', 'm4v', 'webm']);
     if (f == null) return;
-    setState(() => _promoProgress = 0);
+    if (mounted) setState(() => _promoProgress = 0);
     try {
       final url = await uploadBunny(
         f,
@@ -457,17 +487,41 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
         ],
       );
     }
+    if (widget.editId == null) {
+      return AkPage(
+        children: [
+          AkCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text('Adminii nu publică', style: akDisp(26)),
+              const SizedBox(height: 10),
+              Text(
+                'Evenimentele CVISOR se postează din contul asociației CVISOR, ca la orice organizație: așa are credite, participanți, voluntari și rapoarte. Din admin poți edita, fixa sau arhiva orice eveniment.',
+                style: akSub,
+              ),
+              // `.ak-card` is a 10px grid; Flutter rounds each 19.5px line of the 13px sub up to 20 (+2–3px over 4–6 lines), so the gap before the button gives it back.
+              const SizedBox(height: 7.5),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AkButton('Vezi evenimentele', small: true, onTap: () => context.go('/admin/opportunities')),
+              ),
+            ]),
+          ),
+        ],
+      );
+    }
     if (!_loaded) {
       return const AkPage(children: [AkSkeletons(count: 3, height: 120)]);
     }
     final steps = _steps;
+    // publish/page.tsx: the event's own day is a separate field (below); this one closes sign-ups.
     final dateLabel = _isAnn
         ? 'Vizibil până pe'
         : _isRec
         ? 'Aplicări până pe'
-        : (_isParty || _program)
-        ? 'Înscrieri până pe'
-        : 'Data evenimentului';
+        : 'Înscrieri până pe';
+    final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+    final day = _d10(_f['event_start_date']);
     final tags = _tagList(str(_f['tags']));
     final roles = (_f['recruiting_roles'] as List).cast<String>();
     final comps = (_f['competency_group_ids'] as List)
@@ -544,19 +598,33 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
               ),
             ],
           ),
+        if (_oneDay)
+          AkField(
+            label: 'Data evenimentului',
+            child: AkDateField(
+              title: 'Data evenimentului',
+              value: str(_f['event_start_date']),
+              min: today,
+              // Picking the day first fills the deadline; moving the day before the deadline pulls it along.
+              onChanged: (v) {
+                final dl = _d10(_f['deadline']);
+                _set('event_start_date', v);
+                if (dl.isEmpty || (v.isNotEmpty && dl.compareTo(v) > 0)) _set('deadline', v);
+              },
+            ),
+          ),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: AkField(
                 label: dateLabel,
+                hint: _oneDay ? 'Poate fi înainte de eveniment. Prezența cu QR se ia în ziua evenimentului.' : null,
                 child: AkDateField(
                   title: dateLabel,
                   value: str(_f['deadline']),
-                  min: DateTime.now().toUtc().toIso8601String().substring(
-                    0,
-                    10,
-                  ),
+                  min: today,
+                  max: _oneDay && day.isNotEmpty ? day : null,
                   onChanged: (v) => _set('deadline', v),
                 ),
               ),
@@ -719,11 +787,17 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                     children: [
                       SizedBox(
                         width: 110,
-                        child: AkInput(
-                          controller: _agenda[i].time,
-                          hint: _program ? 'Ziua 1' : '18:00',
-                          semanticLabel: 'Ora ${i + 1}',
-                        ),
+                        child: _program
+                            ? AkInput(
+                                controller: _agenda[i].time,
+                                hint: 'Ziua 1',
+                                semanticLabel: 'Ora ${i + 1}',
+                              )
+                            : AkTimeField(
+                                title: 'Ora ${i + 1}',
+                                value: _agenda[i].time.text,
+                                onChanged: (v) => setState(() => _agenda[i].time.text = v),
+                              ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -910,7 +984,13 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                     : Image.network(mediaUrl(banner), fit: BoxFit.cover),
                 progress: _bannerProgress,
                 onPick: _pickBanner,
-                onRemove: () => _set('banner_image', ''),
+                onReframe: banner.isNotEmpty && _bannerProgress == null
+                    ? _reframeBanner
+                    : null,
+                onRemove: () => setState(() {
+                  _f['banner_image'] = '';
+                  _f['banner_original'] = '';
+                }),
               ),
             ),
             const SizedBox(width: 10),
@@ -1007,11 +1087,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
             ],
           ),
         ),
-        AkCard(
-          pad: true,
-          key: ValueKey(_step),
-          child: Gap(children: body),
-        ),
+        DirectionalSwitcher(index: _step, child: AkCard(pad: true, child: Gap(children: body))),
         Row(
           children: [
             if (_step > 0) ...[
@@ -1055,12 +1131,14 @@ class _MediaPick extends StatelessWidget {
     required this.preview,
     required this.progress,
     required this.onPick,
+    this.onReframe,
     required this.onRemove,
   });
   final String label, hint, icon;
   final Widget? preview;
   final int? progress;
   final VoidCallback onPick, onRemove;
+  final VoidCallback? onReframe;
   @override
   Widget build(BuildContext context) => AkField(
     label: label,
@@ -1126,6 +1204,15 @@ class _MediaPick extends StatelessWidget {
                     kind: AkBtnKind.soft,
                     onTap: onPick,
                   ),
+                  if (onReframe != null) ...[
+                    const SizedBox(width: 6),
+                    AkButton(
+                      'Încadrează',
+                      small: true,
+                      kind: AkBtnKind.soft,
+                      onTap: onReframe,
+                    ),
+                  ],
                   const SizedBox(width: 6),
                   AkButton(
                     'Scoate',
@@ -1148,9 +1235,9 @@ class PaPressableBox extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => PressScale(child: GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
     child: child,
-  );
+  ));
 }

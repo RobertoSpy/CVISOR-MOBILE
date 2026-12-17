@@ -1,15 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/social.dart';
 import '../../core/api/api.dart';
 import '../../core/i18n.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/theme/type.dart';
 import '../../core/media_upload.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart';
 import '../common/profile_editor.dart';
 import '../common/profile_entries.dart';
 import '../common/image_crop.dart';
+import '../auth/auth_ui.dart' show citiesProvider;
 import 'profile_model.dart';
+import '../../core/ui/motion.dart';
 
 /// The student's section definitions; form/list/upload mechanics are shared across roles.
 class StudentProfileEditors extends ConsumerStatefulWidget {
@@ -46,17 +53,19 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
   Future<void> _editSection(String section) => _run(() => switch (section) {
     'about' => _about(), 'contact' => _contact(), 'links' => _links(), _ => _entries(section),
   });
-  Future<void> _save(Map<String, dynamic> changes) async {
+  /// page.tsx:490: a manual save says "Profil salvat!"; the 1.2 s autosave (page.tsx:229-246) stays silent.
+  Future<void> _save(Map<String, dynamic> changes, {bool silent = false}) async {
     await api.put(
       '/api/users/me',
       studentProfilePayload({...widget.profile, ...changes}),
     );
+    if (!silent) toast(ref.read(dictProvider).t('profileWizard.common.saved'), success: true);
     await widget.onSaved();
   }
 
   Future<void> _run(Future<void> Function() task) async {
     if (_working) return;
-    setState(() => _working = true);
+    if (mounted) setState(() => _working = true);
     try {
       await task();
     } catch (error) {
@@ -99,6 +108,18 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
     final canRename =
         lastChange == null ||
         DateTime.now().difference(lastChange).inDays >= 30;
+    // RomaniaCitySelect: the city comes from /api/cities (a city saved before stays selectable).
+    List<(String, String)> cities = const [];
+    try { cities = await ref.read(citiesProvider.future); } catch (_) {}
+    final location = str(p['location']);
+    if (location.isNotEmpty && !cities.any((c) => c.$1 == location)) cities = [(location, location), ...cities];
+    if (!mounted) return;
+    Map<String, dynamic> withName(Map<String, String> changes) => {
+          ...changes,
+          'name': canRename
+              ? '${changes['first_name']} ${changes['last_name']}'.trim()
+              : str(p['name'], str(p['full_name'])),
+        };
     await editProfileSection(
       context,
       title: d.s('profile.about'),
@@ -123,21 +144,33 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
           maxLength: 100,
           enabled: canRename,
         ),
-        ProfileField('headline', d.t('profileWizard.basics.headline')),
+        // page.tsx:752-775: marked required (*), not blocking the save.
+        ProfileField('headline', '${d.t('profileWizard.basics.headline')} *'),
         ProfileField(
           'bio',
-          d.t('profileWizard.basics.bio'),
+          '${d.t('profileWizard.basics.bio')} *',
           lines: 6,
           maxLength: 5000,
         ),
-        ProfileField('location', d.t('profileWizard.basics.location')),
+        if (cities.isNotEmpty)
+          ProfileField('location', '${d.t('profileWizard.basics.location')} *', options: cities)
+        else
+          ProfileField('location', '${d.t('profileWizard.basics.location')} *'),
       ],
-      onSave: (changes) => _save({
-        ...changes,
-        'name': canRename
-            ? '${changes['first_name']} ${changes['last_name']}'.trim()
-            : str(p['name'], str(p['full_name'])),
-      }),
+      // The web's name notes: the 30-day rule, the CV link the new name gives (POST /api/cv/me/slug-preview), or the lock.
+      footer: (values) => _NameNotes(
+        saved: names.join(' ').trim(),
+        name: '${values['first_name'] ?? ''} ${values['last_name'] ?? ''}'.trim(),
+        canRename: canRename,
+        daysLeft: lastChange == null ? 0 : (30 - DateTime.now().difference(lastChange).inDays).clamp(1, 30),
+      ),
+      onSave: (changes) => _save(withName(changes)),
+      // A name change waits for Save: the backend allows one every 30 days.
+      onAutosave: (changes) async {
+        final next = withName(changes);
+        if (next['name'] != str(p['name'], str(p['full_name'])).trim()) return;
+        await _save(next, silent: true);
+      },
     );
   }
 
@@ -183,65 +216,71 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
             ),
             maxLength: 32,
             keyboard: TextInputType.phone,
-            validator: (value) => RegExp(r'^\+?[0-9()\s.-]*$').hasMatch(value)
-                ? null
-                : d.t('profileEditors.required'),
+            // No client check, as on the web: the server answers with the field's message.
           ),
         ],
       ],
       saveLabel: d.s('profile.save'),
       onSave: _save,
+      onAutosave: (changes) => _save(changes, silent: true),
     );
   }
 
   Future<void> _links() async {
     final d = ref.read(dictProvider);
-    const hosts = {
-      'instagram': ['instagram.com'],
-      'facebook': ['facebook.com', 'fb.com'],
-      'tiktok': ['tiktok.com'],
-      'linkedin': ['linkedin.com'],
+    // backend/src/shared/utils/socialLinks.js:12-18: the accepted hosts of each network.
+    final hosts = {
+      'instagram': [RegExp(r'^(www\.)?instagram\.com$')],
+      'facebook': [RegExp(r'^(www\.|m\.)?facebook\.com$'), RegExp(r'^(www\.)?fb\.com$')],
+      'tiktok': [RegExp(r'^(www\.|vm\.|vt\.)?tiktok\.com$')],
+      'linkedin': [RegExp(r'^(www\.|[a-z]{2}\.)?linkedin\.com$')],
     };
+    const labels = {'instagram': 'Instagram', 'facebook': 'Facebook', 'tiktok': 'TikTok', 'linkedin': 'LinkedIn'};
+    String? check(String network, String value) {
+      if (value.isEmpty) return null;
+      final invalid = d.s('profile.socialInvalidOne', {'network': labels[network]});
+      if (value.length > 300 || RegExp(r'[\s\\\x00-\x1f\x7f]').hasMatch(value)) return invalid;
+      final url = Uri.tryParse(value);
+      if (url == null || !['http', 'https'].contains(url.scheme) || url.userInfo.isNotEmpty || url.hasPort) return invalid;
+      final host = url.host.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
+      if (!hosts[network]!.any((h) => h.hasMatch(host))) return invalid;
+      final path = url.path.replaceFirst(RegExp(r'/+$'), '');
+      if (path.isEmpty) return invalid;
+      if (path == '/profile.php' && !(host.endsWith('facebook.com') && RegExp(r'^\d{1,30}$').hasMatch(url.queryParameters['id'] ?? ''))) return invalid;
+      return null;
+    }
+    Map<String, dynamic> social(Map<String, String> changes) => {
+          'social': {
+            for (final entry in changes.entries)
+              if (entry.value.isNotEmpty) entry.key: entry.key == 'instagram' ? instagramLink(entry.value) : entry.value,
+          },
+        };
     await editProfileSection(
       context,
       title: d.s('profile.links'),
-      values: asMap(widget.profile['social']),
+      values: {...asMap(widget.profile['social']), 'instagram': instagramHandle(str(asMap(widget.profile['social'])['instagram']))},
       fields: [
         for (final network in hosts.keys)
           ProfileField(
             network,
-            '${network[0].toUpperCase()}${network.substring(1)}',
+            labels[network]!,
             maxLength: 300,
             keyboard: TextInputType.url,
-            validator: (value) {
-              if (value.isEmpty) return null;
-              final url = Uri.tryParse(value);
-              final host =
-                  url?.host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '') ??
-                  '';
-              return url != null &&
-                      ['http', 'https'].contains(url.scheme) &&
-                      hosts[network]!.contains(host) &&
-                      url.path.length > 1
-                  ? null
-                  : d.s('profile.socialInvalidOne', {'network': network});
-            },
+            validator: (value) => check(network, network == 'instagram' ? instagramLink(value) : value),
           ),
       ],
       saveLabel: d.s('profile.save'),
-      onSave: (changes) => _save({
-        'social': {
-          for (final entry in changes.entries)
-            if (entry.value.isNotEmpty) entry.key: entry.value,
-        },
-      }),
+      onSave: (changes) => _save(social(changes)),
+      onAutosave: (changes) => _save(social(changes), silent: true),
     );
   }
 
   Future<void> _entries(String kind) async {
     final d = ref.read(dictProvider);
-    final values = asList(studentProfilePayload(widget.profile)[kind]);
+    var values = asList(studentProfilePayload(widget.profile)[kind]);
     final fields = <ProfileField>[];
+    Map<String, dynamic> Function(List<Map<String, dynamic>>)? newEntry;
+    String Function(String code) degreeLabel = (code) => code;
     String title, addLabel;
     List<Map<String, dynamic>> universities = [];
     List<Map<String, dynamic>> languageCatalog = [];
@@ -281,47 +320,114 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
               (level, d.t('profileWizard.languages.levels.$level')),
           ],
         ),
+        // ProfileEditors.tsx:443-446: the first language starts as native, the next ones as B1.
         ProfileField(
           'certificate',
           d.t('profileWizard.languages.certificate'),
           maxLength: 80,
         ),
       ]);
+      newEntry = (rows) => {'level': rows.isEmpty ? 'native' : 'B1'};
     } else {
       final education = kind == 'education';
       title = d.s(education ? 'profile.studies' : 'profile.experience');
       addLabel = d.t('profileWizard.${education ? 'edu' : 'exp'}.add');
+      List<Map<String, dynamic>> degreeCatalog = [];
       if (education) {
-        universities = asList(
-          asMap(await api.get('/api/university/dictionary'))['dictionary'],
-        );
+        final loaded = await Future.wait([
+          api.get('/api/university/dictionary'),
+          api.get('/api/university/education-degrees').catchError((_) => <String, dynamic>{}),
+        ]);
+        universities = asList(asMap(loaded[0])['dictionary']);
+        degreeCatalog = asList(asMap(loaded[1])['degrees']);
       }
-      final degrees = asMap(d.node('profileWizard.edu.degreeOptions'));
+      // ProfileEditors.tsx:139-146: the degree catalog of the API (the dictionary's list while it is unavailable).
+      final degrees = degreeCatalog.isNotEmpty
+          ? [for (final g in degreeCatalog) (str(g['code']), str(g[d.isEn ? 'name_en' : 'name_ro'], str(g['code'])))]
+          : [for (final e in asMap(d.node('profileWizard.edu.degreeOptions')).entries) (e.key, str(e.value))];
+      degreeLabel = (code) => degrees.where((g) => g.$1 == code).firstOrNull?.$2 ?? code;
+      const other = 'other';
+      Map<String, dynamic>? universityNamed(String? name) => universities.where((u) => str(u['name']) == name).firstOrNull;
+      List<(String, String)> faculties(String? school) => [
+            for (final f in asList(universityNamed(school)?['faculties'])) (str(f['name']), str(f['name'])),
+          ];
+      if (education) {
+        // ProfileEditors.tsx:179-183: a value outside the catalogs shows as "other" with its text.
+        values = [
+          for (final row in values)
+            () {
+              final school = str(row['school']);
+              final schoolPick = school.isEmpty ? '' : (universities.isEmpty || universityNamed(school) != null ? school : other);
+              final degree = str(row['degree']);
+              final faculty = str(row['faculty']);
+              return {
+                ...row,
+                'school_pick': universities.isEmpty && school.isNotEmpty ? other : schoolPick,
+                'degree_pick': degree.isEmpty ? '' : (degrees.any((g) => g.$1 == degree) ? degree : other),
+                'faculty_pick': faculty.isEmpty || schoolPick == other ? '' : (faculties(school).any((f) => f.$1 == faculty) ? faculty : other),
+              };
+            }(),
+        ];
+        // page.tsx:599-602: a new study starts with the student's verified university (ongoing if none is).
+        final verified = truthy(widget.profile['is_verified_student'])
+            ? universities.where((u) => str(u['domain']).isNotEmpty && str(u['domain']) == str(widget.profile['university_domain'])).firstOrNull
+            : null;
+        newEntry = (rows) {
+          final name = str(verified?['name']);
+          if (name.isEmpty || rows.any((r) => str(r['school']) == name)) return const {};
+          return {'school': name, 'school_pick': name, 'is_ongoing': rows.any((r) => r['is_ongoing'] == true || r['is_ongoing'] == 'true') ? '' : 'true'};
+        };
+      }
       fields.addAll(
         education
             ? [
+                // ProfileEditors.tsx:190-279: university, degree and faculty from the catalogs, or "other" and a text.
                 ProfileField(
-                  'school',
+                  'school_pick',
                   d.t('profileWizard.edu.school'),
                   required: true,
+                  optionsFor: (_) => [
+                    for (final u in universities) (str(u['name']), str(u['name'])),
+                    (other, d.t('profileEditors.other')),
+                  ],
+                  onPicked: (v) => {'school': v == other ? '' : v, 'faculty': '', 'faculty_pick': ''},
+                ),
+                ProfileField(
+                  'school',
+                  d.t('profileEditors.universityOtherLabel'),
+                  required: true,
                   maxLength: 150,
+                  visibleWhen: (v) => v['school_pick'] == other,
+                ),
+                ProfileField(
+                  'degree_pick',
+                  d.t('profileWizard.edu.degree'),
+                  required: true,
+                  options: [...degrees, (other, d.t('profileWizard.edu.degreeOther'))],
+                  onPicked: (v) => {'degree': v == other ? '' : v},
                 ),
                 ProfileField(
                   'degree',
-                  d.t('profileWizard.edu.degree'),
+                  d.t('profileWizard.edu.degreeOtherLabel'),
                   required: true,
                   maxLength: 150,
-                  options: [
-                    for (final entry in degrees.entries)
-                      (entry.key, str(entry.value)),
-                    for (final degree in values.map((row) => str(row['degree'])).toSet())
-                      if (degree.isNotEmpty && !degrees.containsKey(degree)) (degree, degree),
-                  ],
+                  visibleWhen: (v) => v['degree_pick'] == other,
+                ),
+                ProfileField(
+                  'faculty_pick',
+                  d.t('profileWizard.edu.faculty'),
+                  required: true,
+                  optionsFor: (v) => [...faculties(v['school_pick']), (other, d.t('profileEditors.other'))],
+                  visibleWhen: (v) => v['school_pick'] != other,
+                  enabledWhen: (v) => (v['school_pick'] ?? '').isNotEmpty,
+                  onPicked: (v) => {'faculty': v == other ? '' : v},
                 ),
                 ProfileField(
                   'faculty',
-                  d.t('profileWizard.edu.faculty'),
+                  d.t('profileEditors.facultyOtherLabel'),
+                  required: true,
                   maxLength: 150,
+                  visibleWhen: (v) => v['school_pick'] == other || v['faculty_pick'] == other,
                 ),
               ]
             : [
@@ -348,9 +454,13 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
           keyboard: TextInputType.datetime,
           validator: dateError,
         ),
+        // ProfileEditors.tsx: "Studii în curs" / "Încă lucrez aici" hides the end date; otherwise the end is required.
+        ProfileField('is_ongoing', d.t(education ? 'profileWizard.edu.ongoing' : 'profileWizard.exp.ongoing'), toggle: true),
         ProfileField(
           'end',
           d.t('profileWizard.edu.end'),
+          required: true,
+          hideWhen: 'is_ongoing',
           maxLength: 10,
           keyboard: TextInputType.datetime,
           validator: dateError,
@@ -364,6 +474,8 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
       ]);
     }
     if (!mounted) return;
+    Future<void> persist(List<Map<String, dynamic>> rows, {bool silent = false}) =>
+        _persistEntries(kind, rows, languageCatalog, universities, silent: silent);
     await editProfileEntries(
       context,
       title: title,
@@ -373,16 +485,26 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
       saveLabel: d.s('profile.save'),
       removeLabel: d.t('profileEditors.remove'),
       emptyLabel: d.s('profile.empty'),
+      newEntry: newEntry,
       summary: (row) => [
-        row['language'] ?? row['degree'] ?? row['role'],
+        row['language'] ?? (row['degree'] == null ? null : degreeLabel(str(row['degree']))) ?? row['role'],
         row['level'] ?? row['school'] ?? row['company'],
       ].where((v) => str(v).isNotEmpty).join(' · '),
-      onSave: (rows) async {
+      onSave: (rows) => persist(rows),
+      onAutosave: (rows) => persist(rows, silent: true),
+    );
+  }
+
+  Future<void> _persistEntries(String kind, List<Map<String, dynamic>> rows, List<Map<String, dynamic>> languageCatalog,
+      List<Map<String, dynamic>> universities, {bool silent = false}) async {
+        final d = ref.read(dictProvider);
         final normalized = [
           for (final row in rows)
             {
               ...row,
-              if (kind != 'languages') 'is_ongoing': str(row['end']).isEmpty,
+              // Ticked, or (an entry saved before the toggle existed) without an end date.
+              if (kind != 'languages') 'is_ongoing': row['is_ongoing'] == true || row['is_ongoing'] == 'true' || str(row['end']).isEmpty,
+              if (kind != 'languages' && (row['is_ongoing'] == true || row['is_ongoing'] == 'true')) 'end': '',
             },
         ];
         for (final row in normalized) {
@@ -408,19 +530,20 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
           final university = universities
               .where((u) => str(u['name']) == str(ongoing?['school']))
               .firstOrNull;
-          if (university != null) {
+          // profile.utils.tsx deriveAffiliation: a verified student's university stays the verified one.
+          final locked = truthy(widget.profile['is_verified_student']) &&
+              university != null && str(university['domain']) != str(widget.profile['university_domain']);
+          if (university != null && str(university['domain']).isNotEmpty && !locked) {
             final faculty = asList(university['faculties'])
                 .where((f) => str(f['name']) == str(ongoing?['faculty']))
                 .firstOrNull;
             affiliation.addAll({
               'university_domain': university['domain'],
-              'faculty_id': faculty?['id'],
+              'faculty_id': faculty?['id'] ?? (str(university['domain']) == str(widget.profile['university_domain']) ? widget.profile['faculty_id'] : null),
             });
           }
         }
-        await _save({kind: normalized, ...affiliation});
-      },
-    );
+        await _save({kind: normalized, ...affiliation}, silent: silent);
   }
 
   @override
@@ -469,7 +592,7 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
             str(widget.profile['avatarUrl']),
           ),
         ).isNotEmpty)
-          TextButton(
+          PressScale(child: TextButton(
             onPressed: _working
                 ? null
                 : () => _run(
@@ -480,8 +603,71 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
                     }),
                   ),
             child: Text(d.t('profileWizard.basics.deleteAvatar')),
-          ),
+          )),
       ],
     );
+  }
+}
+
+
+/// Under the name fields (app/(student)/app/profile): the notice while the name changes, the CV link the new
+/// name would get (amber when someone already has that name), and the 30-day lock.
+class _NameNotes extends ConsumerStatefulWidget {
+  const _NameNotes({required this.saved, required this.name, required this.canRename, required this.daysLeft});
+  final String saved, name;
+  final bool canRename;
+  final int daysLeft;
+  @override
+  ConsumerState<_NameNotes> createState() => _NameNotesState();
+}
+
+class _NameNotesState extends ConsumerState<_NameNotes> {
+  Timer? _timer;
+  ({String name, String slug, bool taken})? _preview;
+
+  @override
+  void initState() { super.initState(); _schedule(); }
+
+  @override
+  void didUpdateWidget(_NameNotes old) {
+    super.didUpdateWidget(old);
+    if (old.name != widget.name) _schedule();
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    final next = widget.name;
+    if (!widget.canRename || next.isEmpty || next == widget.saved) return;
+    _timer = Timer(const Duration(milliseconds: 500), () async {
+      try {
+        final r = asMap(await api.post('/api/cv/me/slug-preview', {'name': next}));
+        if (mounted) setState(() => _preview = (name: next, slug: str(r['slug']), taken: truthy(r['taken'])));
+      } catch (_) {}
+    });
+  }
+
+  @override
+  void dispose() { _timer?.cancel(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = ref.watch(dictProvider);
+    final help = PaType.text(13, color: Pa.muted, height: 1.5);
+    final changed = widget.name != widget.saved;
+    final preview = _preview != null && _preview!.name == widget.name && changed ? _preview : null;
+    final link = preview == null ? '' : 'cvisor.ro/cv/${preview.slug}';
+    final children = <Widget>[
+      if (widget.canRename && changed) Text('${d.t('studentProfilePage.nameChangeNotice')} ${d.s('profile.nameLinkNotice')}', style: help),
+      if (preview != null) preview.taken
+          ? PaNote(d.s('profile.nameTaken', {'name': widget.name, 'link': link}), tone: PaNoteTone.amber)
+          : Text(d.s('profile.nameLink', {'link': link}), style: help),
+      if (!widget.canRename) PaNote(d.t('studentProfilePage.nameChangeLockedNotice', {
+        'days': d.t(widget.daysLeft == 1 ? 'common.dayCount' : 'common.dayCountPlural', {'count': widget.daysLeft}),
+      }), tone: PaNoteTone.amber),
+    ];
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (i, c) in children.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 8), child: c),
+    ]));
   }
 }

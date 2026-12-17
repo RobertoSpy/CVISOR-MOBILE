@@ -57,6 +57,7 @@ const Map<String, String> paIconPaths = {
   'gift': 'M3 8h18v4H3zM5 12v8h14v-8M12 8v12M12 8c-2 0-4-1-4-3s3-2 4 3c1-5 4-5 4-3s-2 3-4 3',
   'chat': 'M4 20l1.5-4A8 8 0 1 1 9 19zM9 10h6M9 13h4',
   'camera': 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z',
+  'crop': 'M6 2v16h16M2 6h16v16',
   'copy': 'M8 8h11v12H8zM5 16V4h11',
   'wallet': 'M4 7h15a1 1 0 0 1 1 1v11H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h12v2M16 13h.01',
   'route': 'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 15V9a4 4 0 0 1 4-4h2M18 9v6a4 4 0 0 1-4 4h-2',

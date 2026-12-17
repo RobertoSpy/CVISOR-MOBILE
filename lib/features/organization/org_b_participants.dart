@@ -13,8 +13,12 @@ import '../../core/ui/pa_icon.dart';
 import '../../core/ui/sheets.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/session.dart';
+import '../registry/reg_kit.dart' show RegAccess;
+import '../registry/reg_money.dart' show MeetingAttendance;
 import 'org_b_common.dart';
 import 'org_b_volunteer_sheets.dart' show OrgBStatus;
+import '../../core/ui/motion.dart';
 
 // app/(organization)/organization/opportunities/[id]/participants/page.tsx: who applied to an event
 // (new, accepted, rejected), its volunteers and project manager, inviting from the team.
@@ -49,6 +53,9 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
   String _department = 'all';
   int? _updatingId;
   Set<int> _confirmed = {};
+  // A party's guests who were scanned or marked by hand: present, but nothing on their CV (`p.guest && p.attended_guest`).
+  Set<int> _guestPresent = {};
+  int? _markingId;
   String _rosterKey = '';
   List<Map<String, dynamic>>? _orgVolunteers;
 
@@ -82,7 +89,12 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
       if (!mounted) return;
       setState(() => _opp = opp);
       // A recruitment's candidates are managed with the team.
-      if (opp['type'] == 'recrutare') context.go('/organization/students?status=pending');
+      // React router.replace: the participants page gives way, the event page stays in the history.
+      if (opp['type'] == 'recrutare') {
+        const target = '/organization/students?status=pending';
+        context.canPop() ? context.pushReplacement(target) : context.go(target);
+        return;
+      }
       _loadRoster();
     } catch (_) {}
     try {
@@ -140,6 +152,23 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
 
   void _fetchAll() { _loadVolunteers(); _loadPeople(true); }
 
+  /// participants/page.tsx markGuestPresent: a party guest who was not scanned is marked present by hand (attendance
+  /// only, no CV); the roster is read again after.
+  Future<void> _markGuestPresent(Map<String, dynamic> p) async {
+    final d = ref.read(dictProvider);
+    const c = 'orgApp.participants';
+    setState(() => _markingId = toInt(p['userId']));
+    try {
+      await api.post<dynamic>('/api/organizations/opportunities/${widget.id}/participants/${p['userId']}/guest-present', {});
+      toast(d.t('$c.toastGuestPresent'), success: true);
+      await _loadRoster(force: true);
+    } catch (e) {
+      toast(e is ApiError ? orgBMessage(e, d.t('$c.toastFailed')) : d.t('$c.toastFailed'), error: true);
+    } finally {
+      if (mounted) setState(() => _markingId = null);
+    }
+  }
+
   // Who is already on the CV: scanned or confirmed (not for meetings and recruitments), 100 at a time.
   Future<void> _loadRoster({bool force = false}) async {
     final opp = _opp;
@@ -154,7 +183,12 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
           api.get('/api/organizations/opportunities/${widget.id}/confirmation-roster', {'ids': ids.sublist(i, i + 100 > ids.length ? ids.length : i + 100).join(',')}),
       ]);
       final all = parts.expand((r) => asList(asMap(r)['participants'])).toList();
-      if (mounted) setState(() => _confirmed = all.where((p) => truthy(p['confirmed'])).map((p) => toInt(p['userId'])).toSet());
+      if (mounted) {
+        setState(() {
+          _confirmed = all.where((p) => truthy(p['confirmed'])).map((p) => toInt(p['userId'])).toSet();
+          _guestPresent = all.where((p) => truthy(p['guest']) && truthy(p['attended_guest'])).map((p) => toInt(p['userId'])).toSet();
+        });
+      }
     } catch (_) {}
   }
 
@@ -213,7 +247,7 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
     final d = ref.read(dictProvider);
     const c = 'orgApp.participants';
     final userId = toInt(p['userId']);
-    setState(() => _updatingId = userId);
+    if (mounted) setState(() => _updatingId = userId);
     try {
       var url = '/api/organizations/opportunities/${widget.id}/participants/$userId/status';
       Map<String, dynamic> body = {'status': action == 'accept' ? 'accepted' : 'rejected', 'reason': reason};
@@ -224,13 +258,13 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
       }
       await api.patch(url, body);
       final mapped = action == 'accept' ? 'accepted' : 'rejected';
-      setState(() {
+      if (mounted) { setState(() {
         _participants = [for (final x in _participants) toInt(x['userId']) == userId ? {...x, 'status': mapped} : x];
         if (_counts != null) _counts = _moveCounts(_counts!, p, mapped);
         if (mapped == 'rejected' && p['status'] != 'rejected' && _opp != null) {
           _opp = {..._opp!, 'participant_count': (toInt(_opp!['participant_count']) - 1).clamp(0, 1 << 30)};
         }
-      });
+      }); }
       toast(action == 'accept' ? d.t('$c.toastAccepted') : p['status'] == 'accepted' ? d.t('$c.toastRemoved') : d.t('$c.toastRejected'), success: true);
       _loadRoster(force: true);
       return true;
@@ -316,6 +350,20 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
     const c = 'orgApp.participants';
+    // A meeting has no sign-ups: its people are the active members, present by QR. Its attendance is shown instead
+    // (the same as in Registru → Activitate → Ședințe).
+    final meetingOrg = toInt(_opp?['user_id'] ?? ref.watch(sessionProvider).user?.id);
+    if (_opp?['type'] == 'sedinta' && meetingOrg > 0) {
+      return PaPage(children: [
+        Row(children: [
+          PaBack(href: '/organization/opportunities/${widget.id}'),
+          const SizedBox(width: 12),
+          Expanded(child: Text(str(_opp?['title'], d.t('$c.title')), style: PaType.stitle)),
+        ]),
+        MeetingAttendance(access: RegAccess({'org_id': meetingOrg, 'is_org': true}), meeting: {'opportunity_id': widget.id}),
+        const SizedBox(height: 110),
+      ]);
+    }
     String fmtDay(dynamic v) => orgBDate(v, 'd MMM', d.locale);
     final q = orgBFold(_query.text.trim());
     bool matches(Map<String, dynamic> p) => q.isEmpty || orgBFold('${p['name'] ?? ''} ${p['email'] ?? ''} ${p['headline'] ?? ''}').contains(q);
@@ -338,7 +386,15 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
 
     Widget? statusPill(Map<String, dynamic> p, {String? status}) {
       final st = status ?? p['status'];
-      if (st == 'accepted') return _confirmed.contains(toInt(p['userId'])) ? PaStatus(d.t('$c.present'), tone: PaStTone.ok) : PaStatus(d.t('$c.notScanned'), tone: PaStTone.off);
+      if (st == 'accepted') {
+        final id = toInt(p['userId']);
+        if (_confirmed.contains(id)) return PaStatus(d.t('$c.present'), tone: PaStTone.ok);
+        if (_guestPresent.contains(id)) return PaStatus(d.t('$c.presentGuest'), tone: PaStTone.ok);
+        if (_opp?['type'] == 'petrecere' && !_isVolunteerRole(p['role'])) {
+          return PaButton(d.t('$c.markPresent'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _markingId == id ? null : () => _markGuestPresent(p));
+        }
+        return PaStatus(d.t('$c.notScanned'), tone: PaStTone.off);
+      }
       if (p['interviewScheduledAt'] != null) return PaStatus(d.t('$c.interview', {'date': fmtDay(p['interviewScheduledAt'])}));
       return null;
     }
@@ -419,7 +475,10 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
       return row(who(p, sub.isEmpty ? str(p['email']) : sub, showPills ? pills : const []), acts: actions(p, removable: p['role'] != 'project_manager'));
     }
 
-    Widget list(List<Widget> rows) => OrgBList(children: rows);
+    // Rule 10: rows move to their new place when a filter or a status change reorders them.
+    Widget list(List<Map<String, dynamic>> items, Widget Function(Map<String, dynamic>) row) => OrgBList(children: [
+          AnimatedReorderList<Map<String, dynamic>>(items: items, keyOf: (p) => '${p['userId']}-${p['id'] ?? ''}', separator: orgBSep, itemBuilder: (_, p) => row(p)),
+        ]);
 
     final teamShown = teamVolunteers.where((p) => p['userId'] != pm?['userId'] && inDept(p) && matches(p)).toList();
     final externalShown = externalVolunteers.where((p) => inDept(p) && matches(p)).toList();
@@ -432,8 +491,10 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
             decoration: BoxDecoration(color: _tab == id ? null : Colors.white, gradient: _tab == id ? Pa.chipGradient : null, borderRadius: BorderRadius.circular(999),
                 border: Border.all(color: _tab == id ? Colors.transparent : Pa.b100)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('$label ', style: PaType.text(14, weight: FontWeight.w600, color: _tab == id ? Colors.white : Pa.b800, height: 1)),
-              Opacity(opacity: .7, child: Text('$n', style: PaType.num(PaType.text(14, weight: FontWeight.w600, color: _tab == id ? Colors.white : Pa.b800, height: 1)))),
+              // `.chip`: an inline-flex row with `gap: 6px` (the space after the label collapses); `font: 600 14px` resets the line height to Geist's normal.
+              Text(label, style: PaType.text(14, weight: FontWeight.w600, color: _tab == id ? Colors.white : Pa.b800, height: PaType.normalGeist)),
+              const SizedBox(width: 6),
+              Opacity(opacity: .7, child: AnimatedNumberText('$n', style: PaType.text(14, weight: FontWeight.w600, color: _tab == id ? Colors.white : Pa.b800, height: PaType.normalGeist))),
             ]),
           ),
         ));
@@ -454,7 +515,7 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
             else if (shownPeople.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Text(
                 _tab == 'new' ? d.t('$c.emptyNew') : _tab == 'accepted' ? d.t('$c.emptyAccepted') : d.t('$c.emptyRejected'), textAlign: TextAlign.center, style: PaType.sub.copyWith(fontSize: 14)))
             else ...[
-              list([for (final p in shownPeople) personRow(p)]),
+              list(shownPeople, personRow),
               if (_hasMore) PaButton(d.t('$c.more'), kind: PaBtnKind.soft, block: true, onTap: _loadingMore ? null : () => _loadPeople(false)),
             ],
           ])
@@ -500,14 +561,14 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
                 Expanded(child: Text(d.t('$c.fromTeam'), style: PaType.h3)),
                 if (!_closed) PaButton(d.t('$c.invite'), size: PaBtnSize.sm, onTap: _openInvite),
               ]),
-              if (teamShown.isNotEmpty) list([for (final p in teamShown) volunteerRow(p)]) else Text(d.t('$c.noVolunteers'), style: PaType.sub),
+              if (teamShown.isNotEmpty) list(teamShown, volunteerRow) else Text(d.t('$c.noVolunteers'), style: PaType.sub),
             ]),
             if (externalShown.isNotEmpty) orgBStack([
               Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                 Expanded(child: Text(d.t('$c.external'), style: PaType.h3)),
                 Text(d.t('$c.externalSub'), style: PaType.hint),
               ]),
-              list([for (final p in externalShown) volunteerRow(p)]),
+              list(externalShown, volunteerRow),
               Text(d.t('$c.externalHint'), style: PaType.hint),
             ]),
           ]);
@@ -529,11 +590,7 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
       PaSearchField(hint: d.t('$c.search'), controller: _query),
       if (_loadError) OrgBLoadError(message: d.t('$c.loadFailed'), onRetry: _fetchAll)
       else if (_loading) const PaSkeleton(height: 260)
-      else TweenAnimationBuilder<double>(
-        key: ValueKey(_isVol), tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 380), curve: Pa.ease,
-        builder: (_, v, ch) => Opacity(opacity: v, child: Transform.translate(offset: Offset(18 * (1 - v), 0), child: ch)),
-        child: pane,
-      ),
+      else DirectionalSwitcher(index: _isVol ? 1 : 0, child: pane),
       const SizedBox(height: 110),
     ];
 
@@ -642,7 +699,7 @@ class _PmSheetState extends ConsumerState<_PmSheet> {
       else Column(children: [
         for (final p in list) Builder(builder: (_) {
           final on = p['role'] == 'project_manager';
-          return Semantics(selected: on, child: Material(color: Colors.transparent, child: InkWell(
+          return Semantics(selected: on, child: Material(color: Colors.transparent, child: PressScale(child: InkWell(
             onTap: _busy ? null : () => _run(() => widget.makePm(p)), hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
             child: Container(
               constraints: const BoxConstraints(minHeight: 62), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -656,7 +713,7 @@ class _PmSheetState extends ConsumerState<_PmSheet> {
                 if (on) const PaIcon('check', size: 22, color: Pa.e600, strokeWidth: 2.4),
               ]),
             ),
-          )));
+          ))));
         }),
       ]),
       if (pm != null) PaButton(d.t('$c.pmRemove'), kind: PaBtnKind.soft, block: true, onTap: _busy ? null : () => _run(() => widget.removePm(pm))),
@@ -744,7 +801,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
           final already = widget.participants.any((p) => (str(p['email']).isNotEmpty && str(p['email']).toLowerCase() == email) || ids.contains(toInt(p['userId'])));
           final on = _picked.contains(email);
           final sub = [str(v['org_role'], str(v['role_title'])), str(v['department_name'])].where((x) => x.isNotEmpty).join(' · ');
-          return Semantics(selected: on, child: Material(color: Colors.transparent, child: InkWell(
+          return Semantics(selected: on, child: Material(color: Colors.transparent, child: PressScale(child: InkWell(
             onTap: already || email.isEmpty ? null : () => setState(() => on ? _picked.remove(email) : _picked.add(email)),
             hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
             child: Container(
@@ -761,12 +818,13 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
                 if (already) ...[const SizedBox(width: 12), PaStatus(d.t('$c.already'), tone: PaStTone.off)],
               ]),
             ),
-          )));
+          ))));
         }),
       ]))),
       OrgBField(
         label: d.t('$c.inviteEmail'), hint: _invalid ? d.t('$c.inviteEmailInvalid') : null, hintColor: Pa.danger,
-        child: OrgBInput(controller: _email, keyboard: TextInputType.emailAddress, hint: 'nume@student.uaic.ro', invalid: _invalid, onChanged: (_) => setState(() {})),
+        child: OrgBInput(controller: _email, keyboard: TextInputType.emailAddress, hint: 'nume@student.uaic.ro', invalid: _invalid, onChanged: (_) => setState(() {}),
+            onSubmitted: () { if (_emails.isNotEmpty && !_inviting && !_invalid) _send(); }),
       ),
       Text(d.t('$c.inviteHint'), style: PaType.hint),
       PaButton(_inviting ? d.t('$c.working') : count == 0 ? d.t('$c.invitePick') : count == 1 ? d.t('$c.inviteCtaOne') : d.t('$c.inviteCta', {'n': count}),

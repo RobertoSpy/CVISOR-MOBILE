@@ -1,6 +1,6 @@
 import '../../core/api/api.dart';
 
-/// Both organization and official-platform editors use the backend's organization contract.
+/// The organizations and the association's official page (`/api/admin/profile`) send the same organization contract.
 /// Saving one section preserves the other sections and strips GET-only fields.
 Map<String, dynamic> organizationProfilePayload(Map<String, dynamic> p, {bool official = false}) {
   String value(String camel, String snake) => str(p[camel] ?? p[snake]);
@@ -27,11 +27,8 @@ Map<String, dynamic> organizationProfilePayload(Map<String, dynamic> p, {bool of
       'question': str(f['question'] ?? f['q']),
       'answer': str(f['answer'] ?? f['a']),
     }],
-    if (official) ...{'website': str(p['website']), 'org_type': 'platform', 'is_verified': true}
-    else ...{
-      if (str(p['org_type']).isNotEmpty) 'org_type': p['org_type'],
-      'university_domain': str(p['university_domain']),
-      'faculty_id': p['faculty_id'],
-    },
+    if (str(p['org_type']).isNotEmpty) 'org_type': p['org_type'],
+    'university_domain': str(p['university_domain']),
+    'faculty_id': p['faculty_id'],
   };
 }

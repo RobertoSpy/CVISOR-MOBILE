@@ -142,6 +142,8 @@ class PublicLegalScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(header: true, child: Text(str(section['title']), style: wide ? h2.copyWith(fontSize: 24, height: 32 / 24) : h2)),
+          // React `h2.mb-3`.
+          const SizedBox(height: 12),
           SelectableText(str(section['content']), style: body),
         ],
       );

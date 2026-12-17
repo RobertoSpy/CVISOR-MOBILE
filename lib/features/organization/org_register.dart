@@ -16,6 +16,7 @@ import '../../core/ui/widgets.dart';
 import '../student/contract_docs.dart';
 import '../student/more_kit.dart' show volunteerContractsEnabled;
 import 'org_b_admin.dart' show OrgBRegisterScreen;
+import '../../core/ui/motion.dart';
 
 const _base = '/api/volunteer-contracts';
 String _day(Object? value) => str(value).split('T').first;
@@ -163,14 +164,14 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
           title: Text(title),
           content: Text(description),
           actions: [
-            TextButton(
+            PressScale(child: TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Anulează'),
-            ),
-            FilledButton(
+            )),
+            PressScale(child: FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Confirmă'),
-            ),
+            )),
           ],
         ),
       ) ??
@@ -372,7 +373,7 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      TextButton(
+                      PressScale(child: TextButton(
                         onPressed: _acting
                             ? null
                             : () => _action(() async {
@@ -384,15 +385,15 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
                                 }
                               }),
                         child: const Text('Contract PDF'),
-                      ),
+                      )),
                       if (c['status'] == 'draft') ...[
-                        TextButton(
+                        PressScale(child: TextButton(
                           onPressed: _acting
                               ? null
                               : () => _form('draft', contract: c),
                           child: const Text('Editează'),
-                        ),
-                        TextButton(
+                        )),
+                        PressScale(child: TextButton(
                           onPressed: _acting || !truthy(_legal['complete'])
                               ? null
                               : () => _action(() async {
@@ -408,8 +409,8 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
                                   }
                                 }),
                           child: const Text('Semnează și trimite'),
-                        ),
-                        TextButton(
+                        )),
+                        PressScale(child: TextButton(
                           onPressed: _acting
                               ? null
                               : () => _action(() async {
@@ -422,29 +423,29 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
                                   }
                                 }),
                           child: const Text('Șterge'),
-                        ),
+                        )),
                       ],
                       if (['active', 'terminated'].contains(c['status']) &&
                           (c['volunteer_signed_at'] != null ||
                               c['source'] == 'paper'))
-                        TextButton(
+                        PressScale(child: TextButton(
                           onPressed: _acting
                               ? null
                               : () => _form('certificate', contract: c),
                           child: const Text('Certificat de voluntariat'),
-                        ),
+                        )),
                       if ([
                         'active',
                         'awaiting_volunteer',
                       ].contains(c['status']))
-                        TextButton(
+                        PressScale(child: TextButton(
                           onPressed: _acting
                               ? null
                               : () => _form('terminate', contract: c),
                           child: const Text('Încetează'),
-                        ),
+                        )),
                       for (final cert in asList(c['certificate_list']))
-                        TextButton(
+                        PressScale(child: TextButton(
                           onPressed: _acting
                               ? null
                               : () => _action(() async {
@@ -461,7 +462,7 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
                                   }
                                 }),
                           child: Text('Certificat nr. ${cert['number']}'),
-                        ),
+                        )),
                     ],
                   ),
                 ],
@@ -703,13 +704,13 @@ class _ContractFormState extends State<_ContractForm> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (!required && _c(name).text.isNotEmpty)
-              TextButton(
+              PressScale(child: TextButton(
                 onPressed: _busy
                     ? null
                     : () => setState(() => _c(name).clear()),
                 child: const Text('Șterge data'),
-              ),
-            IconButton(
+              )),
+            PressScale(child: IconButton(
               icon: const Icon(Icons.calendar_month),
               onPressed: _busy
                   ? null
@@ -729,7 +730,7 @@ class _ContractFormState extends State<_ContractForm> {
                         );
                       }
                     },
-            ),
+            )),
           ],
         ),
       ),
@@ -885,7 +886,7 @@ class _ContractFormState extends State<_ContractForm> {
               ),
             if (_mode == 'bulk') ...[
               Text('${_selected.length} selectați (maximum 200)'),
-              TextButton(
+              PressScale(child: TextButton(
                 onPressed: _busy
                     ? null
                     : () => setState(() {
@@ -900,9 +901,9 @@ class _ContractFormState extends State<_ContractForm> {
                         }
                       }),
                 child: const Text('Selectează / deselectează tot'),
-              ),
+              )),
               for (final v in widget.volunteers)
-                CheckboxListTile(
+                PressScale(child: CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(_name(v)),
                   value: _selected.contains(toInt(v['student_id'])),
@@ -916,8 +917,8 @@ class _ContractFormState extends State<_ContractForm> {
                             _selected.remove(id);
                           }
                         }),
-                ),
-              SwitchListTile(
+                )),
+              PressScale(child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Semnează și trimite imediat'),
                 subtitle: const Text(
@@ -927,7 +928,7 @@ class _ContractFormState extends State<_ContractForm> {
                 onChanged: _busy || !truthy(widget.legal['complete'])
                     ? null
                     : (v) => setState(() => _send = v),
-              ),
+              )),
             ],
             if (_mode == 'paper') ...[
               const Text(
@@ -936,6 +937,7 @@ class _ContractFormState extends State<_ContractForm> {
               TextFormField(
                 controller: _c('register_number'),
                 keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                   labelText: 'Număr în registru',
                 ),
@@ -989,6 +991,7 @@ class _ContractFormState extends State<_ContractForm> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                   labelText: 'Ore de voluntariat',
                 ),
@@ -1008,6 +1011,8 @@ class _ContractFormState extends State<_ContractForm> {
                   enabled: !_busy,
                   maxLines: field.lines,
                   maxLength: field.max,
+                  textInputAction: field.lines > 1 ? null : field == _fields.last ? TextInputAction.done : TextInputAction.next,
+                  onFieldSubmitted: field.lines == 1 && field == _fields.last ? (_) { if (!_busy) _save(); } : null,
                   decoration: InputDecoration(labelText: field.label),
                   validator: (v) => (v ?? '').trim().length < field.min
                       ? 'Minimum ${field.min} caractere'

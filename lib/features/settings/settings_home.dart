@@ -1,10 +1,8 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/api/api.dart';
 import '../../core/i18n.dart';
-import '../../core/pwa_state_stub.dart' if (dart.library.js_interop) '../../core/pwa_state_web.dart';
 import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
@@ -12,9 +10,10 @@ import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/ui/motion.dart';
 
 // app/(settings)/settings/page.tsx → StudentSettings with the options of each role.
-// The app-install group row is left out (no PWA entries in the phone app).
+// CVISOR on the phone is the installed native app: no "install the app" rows and no browser push switch here.
 
 final sessionsKey = key('/api/auth/sessions');
 final _meKey = key('/api/users/me');
@@ -28,7 +27,6 @@ class SettingsHomeScreen extends ConsumerStatefulWidget {
 class _SettingsHomeState extends ConsumerState<SettingsHomeScreen> {
   bool? _hall;
   bool _savingHall = false;
-  bool _iosHint = false;
   String? _busy; // 'logout' | 'delete'
 
   Future<void> _toggleHall(bool allow, Dict d) async {
@@ -47,8 +45,11 @@ class _SettingsHomeState extends ConsumerState<SettingsHomeScreen> {
 
   Future<void> _logout() async {
     setState(() => _busy = 'logout');
+    // StudentSettings.tsx:110-113: a clean /login. The router is captured first: clearing the session
+    // unmounts this screen (the guard sends it to /login?redirect=/settings) before go() would run.
+    final router = GoRouter.of(context);
     await ref.read(sessionProvider.notifier).logout();
-    if (mounted) context.go('/login');
+    router.go('/login');
   }
 
   Future<void> _confirmDelete(Dict d, String body) async {
@@ -62,13 +63,14 @@ class _SettingsHomeState extends ConsumerState<SettingsHomeScreen> {
           const SizedBox(width: 10),
           Expanded(child: PaButton(deleting ? d.s('settings.deleting') : d.s('settings.deleteConfirm'), kind: PaBtnKind.red, block: true,
               onTap: deleting ? null : () async {
-                setState(() => _busy = 'delete');
+                if (mounted) setState(() => _busy = 'delete');
                 setSheet(() {});
+                final router = GoRouter.of(context);
                 try {
                   await api.delete('/api/students/account');
                   await ref.read(sessionProvider.notifier).logout();
                   if (ctx.mounted) Navigator.of(ctx).pop();
-                  if (mounted) context.go('/');
+                  router.go('/');
                 } catch (e) {
                   toast(e is ApiError && e.message.isNotEmpty ? e.message : d.s('settings.deleteFailed'), error: true);
                   if (mounted) setState(() => _busy = null);
@@ -90,12 +92,6 @@ class _SettingsHomeState extends ConsumerState<SettingsHomeScreen> {
     final notificationsHref = switch (role) { Role.organization => '/organization/notifications', Role.faculty => '/faculty/notifications', Role.admin => null, _ => '/app/notifications' };
     final allowDelete = role != Role.admin;
     final hallOfFame = student;
-    final pushSub = switch (role) {
-      Role.organization => d.t('orgApp.settings.pushSub'),
-      Role.faculty => d.t('facultyApp.settings.pushSub'),
-      Role.admin => 'Rapoarte noi și alerte de pe platformă',
-      _ => d.s('settings.pushSub'),
-    };
     final deleteBody = switch (role) {
       Role.organization => d.t('orgApp.settings.deleteBody'),
       Role.faculty => d.t('facultyApp.settings.deleteBody'),
@@ -107,8 +103,6 @@ class _SettingsHomeState extends ConsumerState<SettingsHomeScreen> {
     final sessions = asMap(ref.watch(swr(sessionsKey)).value)['sessions'];
     final email = session.user?.email.isNotEmpty == true ? session.user!.email : str(me['email']);
 
-    final permission = notificationPermission();
-    final installed = pwaInstalled();
     Widget group(String title, List<Widget> rows) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PaMono(title), const SizedBox(height: 8), PaList(snap: true, children: rows),
         ]);
@@ -126,30 +120,19 @@ class _SettingsHomeState extends ConsumerState<SettingsHomeScreen> {
             sub: sessions is List ? d.s('settings.sessionsCount', {'n': sessions.length}) : d.s('settings.sessionsSub'),
             onTap: () => context.push('/settings/sessions')),
       ]),
-      group(d.s('settings.notifications'), [
-        // No push channel in the phone app yet: the switch stays off and disabled. In a browser the row
-        // says why, as the web page does (blocked by the browser, or not supported there).
-        PaRow(subBlock: true, leading: const PaIco('bell'), title: d.s('settings.push'),
-            sub: permission == 'denied' ? d.s('settings.pushBlocked') : permission == 'unsupported' ? d.s('settings.pushUnsupported') : pushSub,
-            trailing: PaSwitch(value: false, onChanged: null, label: d.s('settings.push'))),
-        if (notificationsHref != null)
+      // The web's Push row is not on the phone (an exception), so for the admin (no history page) the group would be empty.
+      if (notificationsHref != null)
+        group(d.s('settings.notifications'), [
           PaRow(subBlock: true, leading: const PaIco('clock'), title: d.s('settings.history'), onTap: () => context.push(notificationsHref)),
-      ]),
+        ]),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PaMono(d.s('settings.language')),
         const SizedBox(height: 8),
         PaSegmented(items: const ['Română', 'English'], index: d.isEn ? 1 : 0,
             onChanged: (i) => ref.read(dictProvider.notifier).setLocale(i == 1 ? 'en' : 'ro')),
       ]),
-      if (hallOfFame || kIsWeb)
+      if (hallOfFame)
         group(d.s('settings.app'), [
-          // A browser tab can be installed as an app (usePwaInstall); the native app already is one.
-          if (kIsWeb)
-            installed
-                ? PaRow(subBlock: true, leading: const PaIco('checkCircle'), title: d.s('settings.installed'))
-                : PaRow(subBlock: true, leading: const PaIco('download'), title: d.s('settings.install'), sub: _iosHint ? d.s('settings.installIos') : d.s('settings.installSub'),
-                    onTap: () => setState(() => _iosHint = true)),
-          if (hallOfFame)
           PaRow(subBlock: true, leading: const PaIco('trophy'), title: d.s('settings.hallOfFame'), sub: d.s('settings.hallOfFameSub'),
               trailing: PaSwitch(value: hall ?? false, label: d.s('settings.hallOfFame'),
                   onChanged: _savingHall || hall == null ? null : (v) => _toggleHall(v, d))),
@@ -178,7 +161,7 @@ class _DangerRow extends StatelessWidget {
   final String title;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Material(color: Colors.transparent, child: InkWell(
+  Widget build(BuildContext context) => Material(color: Colors.transparent, child: PressScale(child: InkWell(
         onTap: onTap, hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
         child: Container(
           constraints: const BoxConstraints(minHeight: 60),
@@ -192,5 +175,5 @@ class _DangerRow extends StatelessWidget {
             const PaIcon('chevron', size: 20, color: Pa.b300),
           ]),
         ),
-      ));
+      )));
 }

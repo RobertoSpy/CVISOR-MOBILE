@@ -35,10 +35,12 @@ void main() {
     expect(payload['faculty_id'], 'f1');
     expect(payload.containsKey('user_id'), false);
     expect(payload.containsKey('affiliation_status'), false);
-    final official = organizationProfilePayload({...payload, 'website': 'https://cvisor.ro'}, official: true);
-    expect(official['org_type'], 'platform');
-    expect(official['is_verified'], true);
-    expect(official.containsKey('faculty_id'), false);
+    // The association's official page sends what an organization's own form sends (PUT /api/admin/profile, orgProfileSchema).
+    final official = organizationProfilePayload({...payload, 'org_type': 'ngo'}, official: true);
+    expect(official, organizationProfilePayload({...payload, 'org_type': 'ngo'}));
+    expect(official['org_type'], 'ngo');
+    expect(official['faculty_id'], 'f1');
+    expect(official.containsKey('is_verified'), false);
   });
   test('editing a profile preserves stored sections and excludes strict API metadata', () {
     final payload = studentProfilePayload({

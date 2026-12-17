@@ -1,3 +1,4 @@
+import 'organization/registry_availability.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api/api.dart';
@@ -7,6 +8,7 @@ import '../core/theme/tokens.dart';
 import '../core/theme/type.dart';
 import '../core/ui/shell.dart';
 import 'admin/admin_shell.dart';
+import 'partner/partner_shell.dart';
 
 /// useCurrentProfile: the summary of the signed-in account (name, avatar, completion).
 class CurrentProfile {
@@ -45,12 +47,12 @@ class RoleShell extends ConsumerWidget {
         : path.startsWith('/organization') ? Role.organization
         : path.startsWith('/faculty') ? Role.faculty
         : path.startsWith('/admin') ? Role.admin
+        : path.startsWith('/partener') ? Role.partner
         : role;
     final clean = path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
 
     switch (area) {
       case Role.student:
-        const tabRoutes = {'/app', '/app/opportunities', '/app/applications', '/app/cv', '/app/profile'};
         final locked = p.completion < studentCompletionThreshold;
         final routeLocked = locked && ['/app/organizations', '/app/applications', '/app/cv'].any(clean.startsWith);
         final c = 'shell';
@@ -59,7 +61,6 @@ class RoleShell extends ConsumerWidget {
           config: ShellConfig(
             homeHref: '/app',
             aiBubble: d.s('home.aiBubble'), aiAgent: d.s('home.aiAgent'),
-            isTabScreen: tabRoutes.contains,
             tabs: [
               ShellTab('/app', d.s('$c.home'), 'home'),
               ShellTab('/app/opportunities', d.s('$c.events'), 'compass'),
@@ -85,20 +86,21 @@ class RoleShell extends ConsumerWidget {
           child: child,
         );
       case Role.organization:
-        const tabRoutes = {'/organization', '/organization/opportunities', '/organization/students', '/organization/profile'};
+        final teamHref = ref.watch(organizationRegistryAvailable) ? '/organization/registru-voluntari' : '/organization/students';
         final teamLocked = p.completion < organizationCompletionThreshold;
         final participants = clean.contains('/organization/opportunities/') && clean.endsWith('/participants');
-        final isLocked = (clean.startsWith('/organization/explore') || clean.startsWith('/organization/students') || participants) && teamLocked;
+        final isLocked = (clean.startsWith('/organization/explore') || clean.startsWith('/organization/students') || clean.startsWith('/organization/invitations') || participants) && teamLocked;
+        // OrgAppShell.tsx: under the threshold only the Team TAB is locked; the register page itself stays open
+        // (legal data, activity report, "Ore de confirmat" notifications link there).
         return PaShell(
           path: clean,
           config: ShellConfig(
             homeHref: '/organization',
             aiBubble: d.t('orgApp.home.aiBubble'), aiAgent: d.t('orgApp.home.aiAgent'),
-            isTabScreen: tabRoutes.contains,
             tabs: [
               ShellTab('/organization', d.t('orgApp.shell.home'), 'home'),
               ShellTab('/organization/opportunities', d.t('orgApp.shell.events'), 'compass'),
-              ShellTab('/organization/students', d.t('orgApp.shell.team'), 'team', locked: teamLocked),
+              ShellTab(teamHref, d.t('orgApp.shell.team'), 'team', locked: teamLocked),
               ShellTab('/organization/profile', d.t('orgApp.shell.organization'), 'flag'),
             ],
             action: ShellTab('/organization/opportunities?new=1', d.t('orgApp.shell.publish'), 'plus'),
@@ -119,13 +121,11 @@ class RoleShell extends ConsumerWidget {
           child: child,
         );
       case Role.faculty:
-        const tabRoutes = {'/faculty', '/faculty/posts', '/faculty/leaderboard', '/faculty/profile'};
         return PaShell(
           path: clean,
           config: ShellConfig(
             homeHref: '/faculty',
             aiBubble: d.t('facultyApp.shell.aiBubble'), aiAgent: d.t('orgApp.home.aiAgent'),
-            isTabScreen: (x) => tabRoutes.contains(x) || RegExp(r'^/faculty/posts/\d+$').hasMatch(x),
             tabs: [
               ShellTab('/faculty', d.t('facultyApp.shell.home'), 'home'),
               ShellTab('/faculty/posts', d.t('facultyApp.shell.events'), 'compass'),
@@ -141,6 +141,8 @@ class RoleShell extends ConsumerWidget {
         );
       case Role.admin:
         return AdminShell(path: clean, child: child);
+      case Role.partner:
+        return PartnerShell(path: clean, child: child);
       case null:
         return Scaffold(backgroundColor: Pa.ground, body: child);
     }

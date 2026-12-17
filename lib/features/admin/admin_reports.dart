@@ -9,6 +9,7 @@ import 'admin_home.dart' show refreshSignals;
 import 'admin_sheets.dart';
 import 'ak_kit.dart';
 import 'personal_account_status.dart';
+import '../../core/ui/motion.dart';
 
 // app/(admin)/admin/reports: reports from users and the warnings sent, open and solved.
 
@@ -24,6 +25,9 @@ class AdminReportsScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
+  @override
+  void dispose() { _undo.dispose(); super.dispose(); }
   List<Map<String, dynamic>>? _reports;
   String _error = '', _tab = 'open';
 
@@ -51,16 +55,16 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
     }
   }
 
-  Future<void> _remove(Map<String, dynamic> r) async {
-    try {
-      await api.delete('/api/admin/reports/${r['id']}', {'entryType': r['entry_type']});
-      if (mounted) setState(() => _reports = (_reports ?? []).where((x) => _key(x) != _key(r)).toList());
-      toast('Intrarea a fost ștearsă din istoric.', success: true);
-      refreshSignals(ref);
-    } catch (e) {
-      toast(errMsg(e, 'Nu am putut șterge intrarea.'), error: true);
-    }
-  }
+
+  void _remove(Map<String, dynamic> r) => _undo.remove(context, _key(r),
+      message: 'Intrarea a fost ștearsă din istoric.',
+      onError: (e) => toast(errMsg(e, 'Nu am putut șterge intrarea.'), error: true),
+      commit: () async {
+        await api.delete('/api/admin/reports/${r['id']}', {'entryType': r['entry_type']});
+        if (!mounted) return;
+        setState(() => _reports = (_reports ?? []).where((x) => _key(x) != _key(r)).toList());
+        refreshSignals(ref);
+      });
 
   void _view(Map<String, dynamic> r) {
     if (r['target_type'] == 'opportunity') {
@@ -116,11 +120,11 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
     return AkPage(onRefresh: _load, children: [
       const AkHead(title: 'Rapoarte'),
       AkSeg<String>(value: _tab, options: [('open', 'Deschise · ${open.length}'), ('solved', 'Rezolvate')], onChanged: (v) => setState(() => _tab = v)),
+      DirectionalSwitcher(index: _tab == 'open' ? 0 : 1, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_error.isNotEmpty) AkLoadFailed(message: _error, onRetry: _load)
       else if (_reports == null) const AkSkeletons(count: 3, height: 150)
-      else if (list.isEmpty) AkEmpty(_tab == 'open' ? 'Niciun raport deschis. Totul e în regulă.' : 'Niciun raport rezolvat încă.')
-      else Gap(gap: 12, children: [
-        for (final r in list) () {
+      else if (_undo.visible(list, _key).isEmpty && list.isEmpty) AkEmpty(_tab == 'open' ? 'Niciun raport deschis. Totul e în regulă.' : 'Niciun raport rezolvat încă.')
+      else AnimatedReorderList<Map<String, dynamic>>(items: _undo.visible(list, _key), keyOf: _key, spacing: 12, itemBuilder: (context, r) {
           final warning = r['entry_type'] == 'warning';
           final ownerId = r['target_owner_id'];
           final ownerName = r['target_type'] == 'opportunity' && str(r['target_owner_name']).isNotEmpty ? str(r['target_owner_name']) : str(r['targetName']);
@@ -131,7 +135,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
               const Spacer(),
               Text(timeAgo(r['created_at']), style: akHint),
             ]),
-            GestureDetector(
+            PressScale(child: GestureDetector(
               behavior: HitTestBehavior.opaque, onTap: () => _detail(r),
               child: Gap(gap: 4, children: [
                 Text(str(r['targetName']), style: akDisp(22, height: 1.05)),
@@ -140,7 +144,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                 ])),
                 Text(warning ? 'Trimis de ${r['reporter_name']}' : 'Raportat de ${r['reporter_name']}', style: akSub),
               ]),
-            ),
+            )),
             Padding(padding: const EdgeInsets.only(top: 4), child: r['status'] != 'resolved'
                 ? Wrap(spacing: 8, runSpacing: 8, children: [
                     AkButton('Vezi', small: true, kind: AkBtnKind.soft, icon: 'EyeLine', onTap: () => _view(r)),
@@ -150,8 +154,8 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                   ])
                 : Row(children: [AkButton('Detalii', small: true, kind: AkBtnKind.soft, onTap: () => _detail(r))])),
           ]));
-        }(),
-      ]),
+      }),
+      ])),
     ]);
   }
 }
@@ -162,5 +166,5 @@ class PaPressableLink extends StatelessWidget {
   final String text;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => GestureDetector(onTap: onTap, child: Text(text, style: PaType.text(13, color: Pa.b700)));
+  Widget build(BuildContext context) => PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: Text(text, style: PaType.text(13, color: Pa.b700))));
 }

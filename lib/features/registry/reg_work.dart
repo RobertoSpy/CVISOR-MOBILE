@@ -12,13 +12,10 @@ import 'reg_kit.dart';
 
 const _hourFields = 'Timpul se notează în ore și minute.';
 
-Future<List<(String, String)>> _departments(int orgId, RegAccess access) async {
-  // The organization's departments, from its people (a member sees the same list as the filters of the page).
-  final people = asList(asMap(await regApi.get(regPath(orgId, 'people')))['people']);
-  final seen = <String, String>{};
-  for (final p in people) { if (p['department_id'] != null) seen['${p['department_id']}'] = str(p['department_name']); }
-  if (access.raw['department_id'] != null) seen['${access.raw['department_id']}'] = str(access.raw['department_name']);
-  return [for (final e in seen.entries) (e.key, e.value)];
+Future<List<(String, String)>> _departments(int orgId) async {
+  // useDepartments.ts: the organization's own departments. A plain member may not read the people list.
+  final data = asMap(await regApi.get('/api/departments/public/$orgId'));
+  return [for (final d in asList(data['departments'])) ('${d['id']}', str(d['name']))];
 }
 
 /// A list the member may not read (the people) is simply not offered.
@@ -44,13 +41,13 @@ class HoursList extends StatelessWidget {
           final rows = asList(data['hours']);
           final totals = asMap(data['totals']);
           return RegCol([
-            if (scope != 'queue') PaKpis(items: [(fmtMinutes(totals['approved_minutes']), 'confirmate'), (fmtMinutes(totals['pending_minutes']), 'în așteptare')]),
+            if (scope == 'mine') RegHead('Ore', actions: [RegAction('Declară ore', () async { if (await editHours(context, access)) await reload(); }, kind: PaBtnKind.blue)]),
+            if (scope != 'queue') PaKpis(items: [(fmtMinutes(totals['approved_minutes']), 'Ore confirmate'), (fmtMinutes(totals['pending_minutes']), 'În așteptare')]),
             if (scope == 'queue' && access.everywhere('hours_approve'))
               RegAction('Preia prezențele', () async { await regApi.post<dynamic>(regPath(access.orgId, 'hours/sync-presence'), {}); await reload(); }, icon: 'clock'),
-            if (scope == 'mine') RegAction('Cere ore', () async { if (await editHours(context, access)) await reload(); }, kind: PaBtnKind.blue, icon: 'plus'),
             if (rows.isEmpty) PaEmpty(icon: 'clock', title: scope == 'queue' ? 'Nicio cerere de aprobat' : 'Nicio activitate încă',
                 text: scope == 'mine' ? 'Trimite o cerere de ore pentru munca făcută. Contează după ce o confirmă organizația.' : null),
-            for (final h in rows) HoursCard(hours: h, access: access, onChanged: reload, showPerson: scope != 'mine'),
+            if (rows.isNotEmpty) RegCards([for (final h in rows) HoursCard(hours: h, access: access, onChanged: reload, showPerson: scope != 'mine')]),
           ]);
         },
       );
@@ -66,21 +63,33 @@ class HoursCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = hours, status = str(h['status']);
     final declared = h['declared_minutes'], approved = h['approved_minutes'];
-    final time = status == 'approved'
-        ? (declared != null && toInt(declared) != toInt(approved) ? 'Declarat ${fmtMinutes(declared)} · confirmat ${fmtMinutes(approved)}' : 'Confirmat ${fmtMinutes(approved)}')
-        : 'Declarat ${fmtMinutes(declared)}';
+    final time = [
+      if (declared != null && toInt(declared) > 0) 'Declarat ${fmtMinutes(declared)}',
+      if (status == 'approved' && approved != null) 'Aprobat ${fmtMinutes(approved)}',
+    ].join(' · ');
+    final from = clockOf(h['starts_at']), to = clockOf(h['ends_at']);
+    final interval = from.isEmpty || to.isEmpty ? '' : ', $from–$to';
     return RegCard(
-      title: str(h['title']), status: (hoursStatusLabels[status] ?? status, toneOf(status)),
+      // HoursPanels.tsx: the approver sees the person with the status, then the activity's title.
+      title: str(h['title']), heading: showPerson && str(h['person_name']).isNotEmpty ? str(h['person_name']) : null,
+      status: (hoursStatusLabels[status] ?? status, toneOf(status)),
       reason: str(h['decision_reason']),
       lines: [
-        if (showPerson) str(h['person_name']),
-        '$time · ${fmtDay(h['worked_on'])}',
-        [hoursSourceLabels[h['source']] ?? '', str(h['department_name']), str(h['project'])].where((e) => e.isNotEmpty).join(' · '),
+        // HoursPanels.tsx HoursMeta: "Departamentul {name}", "Proiect: {name}".
+        ['${fmtDay(h['worked_on'])}$interval', if (str(h['department_name']).isNotEmpty) 'Departamentul ${h['department_name']}',
+          if (str(h['project']).isNotEmpty) 'Proiect: ${h['project']}', hoursSourceLabels[h['source']] ?? ''].where((e) => e.isNotEmpty).join(' · '),
+        if (time.isNotEmpty) time,
+        if (str(h['description']).isNotEmpty) str(h['description']),
+        if (str(h['result']).isNotEmpty) 'Rezultat: ${h['result']}',
         if (h['counted_in_id'] != null) 'Timpul este numărat în altă înregistrare.',
       ],
       onTap: () => showHours(context, access, toInt(h['id']), onChanged),
       actions: [
-        if (truthy(h['can_decide']) && (status == 'pending' || status == 'needs_info')) PaButton('Decide', size: PaBtnSize.sm, onTap: () => showHours(context, access, toInt(h['id']), onChanged)),
+        if (!showPerson && (status == 'pending' || status == 'needs_info')) ...[
+          RegAction(status == 'needs_info' ? 'Completează și retrimite' : 'Editează', () async { if (await editHours(context, access, h)) await onChanged(); }),
+          RegAction('Fișier dovadă', () async { if (await pickAndUpload(regPath(access.orgId, 'hours/${h['id']}/file'))) await onChanged(); }),
+        ],
+        if (showPerson && truthy(h['can_decide']) && (status == 'pending' || status == 'needs_info')) PaButton('Decide', size: PaBtnSize.sm, onTap: () => showHours(context, access, toInt(h['id']), onChanged)),
       ],
     );
   }
@@ -88,11 +97,11 @@ class HoursCard extends StatelessWidget {
 
 /// A new request, or the same one sent again (after "cere completări").
 Future<bool> editHours(BuildContext context, RegAccess access, [Map<String, dynamic>? h]) async {
-  final departments = await _optional(() => _departments(access.orgId, access));
+  final departments = await _optional(() => _departments(access.orgId));
   if (!context.mounted) return false;
   final clientKey = newClientKey();
   final own = access.raw['department_id'];
-  return regForm(context, title: h == null ? 'Cere ore' : 'Completează cererea', submit: 'Trimite spre aprobare', note: _hourFields, fields: [
+  return regForm(context, title: h == null ? 'Cere ore' : 'Completează cererea', submit: 'Trimite spre aprobare', note: _hourFields, done: null, fields: [
     RegField('title', 'Activitatea', required: true, initial: h?['title']),
     RegField('worked_on', 'Data', type: RegType.date, required: true, initial: h?['worked_on'] ?? todayIso()),
     RegField('declared_minutes', 'Durata', type: RegType.minutes, required: true, initial: h?['declared_minutes']),
@@ -133,7 +142,7 @@ class HoursDetail extends StatelessWidget {
 
   Future<void> _decide(BuildContext context, Map<String, dynamic> h, List<Map<String, dynamic>> same, String decision, Future<void> Function() reload) async {
     final approve = decision == 'approve';
-    final done = await regForm(context, title: approve ? 'Aprobă orele' : decision == 'needs_info' ? 'Cere completări' : 'Respinge', submit: approve ? 'Aprobă' : 'Trimite', danger: decision == 'reject',
+    final done = await regForm(context, title: approve ? 'Aprobă orele' : decision == 'needs_info' ? 'Cere completări' : 'Respinge', done: null, submit: approve ? 'Aprobă' : 'Trimite', danger: decision == 'reject',
         note: approve ? 'Dacă schimbi durata, scrie motivul. Voluntarul îl vede.' : null, fields: [
       if (approve) RegField('approved_minutes', 'Durata confirmată', type: RegType.minutes, required: true, initial: h['declared_minutes'], visible: (v) => v['counted_in_id'] == null),
       if (approve && same.isNotEmpty) RegField('counted_in_id', 'Timpul este deja numărat în', type: RegType.select,
@@ -144,7 +153,9 @@ class HoursDetail extends StatelessWidget {
       final counted = v['counted_in_id'] == null ? null : toInt(v['counted_in_id']);
       final minutes = counted == null ? v['approved_minutes'] : null;
       if (approve && counted == null && toInt(minutes) != toInt(h['declared_minutes']) && v['reason'] == null) throw 'Scrie motivul pentru durata schimbată.';
-      await regApi.post<dynamic>('$_path/decision', {'decision': decision, 'approved_minutes': ?minutes, 'reason': ?v['reason'], 'counted_in_id': ?counted});
+      // HoursPanels.tsx: time already counted elsewhere is approved at 0, with „Numărat deja aici” when no reason is written.
+      await regApi.post<dynamic>('$_path/decision', {'decision': decision, 'approved_minutes': ?(approve && counted != null ? 0 : minutes),
+        'reason': ?(v['reason'] ?? (approve && counted != null ? 'Numărat deja aici' : null)), 'counted_in_id': ?counted});
     });
     if (done) { toast('Decizia a fost salvată.', success: true); await reload(); await onChanged(); }
   }
@@ -200,46 +211,95 @@ class HoursDetail extends StatelessWidget {
 
 // ── Tasks ───────────────────────────────────────────────────────────────────
 
-class TaskList extends StatelessWidget {
-  const TaskList({super.key, required this.access, required this.scope, this.status});
+class TaskList extends StatefulWidget {
+  const TaskList({super.key, required this.access, required this.scope, this.status, this.segment});
   final RegAccess access;
+  /// TasksPanel.tsx: "Ale mele / Ale echipei", between the heading and the status filter.
+  final Widget? segment;
 
   /// mine | team
   final String scope;
   final String? status;
   @override
-  Widget build(BuildContext context) => RegLoad<List<Map<String, dynamic>>>(
-        key: ValueKey('tasks-${access.orgId}-$scope-$status'),
+  State<TaskList> createState() => _TaskListState();
+}
+
+class _TaskListState extends State<TaskList> {
+  late String _status = widget.status ?? '';
+  RegAccess get access => widget.access;
+  String get scope => widget.scope;
+  String? get status => _status.isEmpty ? null : _status;
+
+  @override
+  // kit.tsx Section: `stack lg`, 14px between the head, the switch, the filter and the list.
+  Widget build(BuildContext context) => RegCol(gap: 14, [
+        RegHead('Taskuri', actions: [RegAction(scope == 'team' ? 'Task nou' : 'Propune un task', () async { if (await newTask(context, access, team: scope == 'team') && mounted) setState(() => _revision++); }, kind: PaBtnKind.blue)]),
+        ?widget.segment,
+        RegFilter('Stare', value: _status, options: [('', 'Toate'), ...optionsOf(taskStatusLabels)], onChanged: (v) => setState(() => _status = v)),
+        _list(context),
+      ]);
+
+  int _revision = 0;
+
+  Widget _list(BuildContext context) => RegLoad<List<Map<String, dynamic>>>(
+        key: ValueKey('tasks-${access.orgId}-$scope-$status-$_revision'),
         load: () async => asList(asMap(await regApi.get(regPath(access.orgId, 'tasks'), {'scope': scope, 'status': status}))['tasks']),
         builder: (context, tasks, reload) => RegCol([
-          RegAction(scope == 'team' ? 'Task nou' : 'Propune un task', () async { if (await newTask(context, access, team: scope == 'team')) await reload(); }, kind: PaBtnKind.blue, icon: 'plus'),
-          if (tasks.isEmpty) const PaEmpty(icon: 'check', title: 'Niciun task'),
-          for (final t in tasks) RegCard(
+          if (tasks.isEmpty) RegEmpty('check', 'Niciun task încă', text: scope == 'team'
+              ? 'Creezi un task cu termen și îl atribui unui voluntar; când îl validezi, orele intră în jurnal.'
+              : 'Când coordonatorul îți dă un task, apare aici. Poți și propune tu unul: îl lucrezi, îl predai, iar orele validate intră în jurnalul tău.'),
+          if (tasks.isNotEmpty) RegCards([for (final t in tasks) RegCard(
             title: str(t['title']), status: (taskStatusLabels[t['status']] ?? str(t['status']), toneOf(str(t['status']))),
             reason: ['in_progress', 'rejected'].contains(t['status']) ? str(t['decision_reason']) : null,
             lines: [
-              if (scope == 'team' && str(t['assignee_name']).isNotEmpty) str(t['assignee_name']),
-              [str(t['department_name']), if (t['due_on'] != null) 'termen ${fmtDay(t['due_on'])}', if (t['estimated_minutes'] != null) 'estimat ${fmtMinutes(t['estimated_minutes'])}'].where((e) => e.isNotEmpty).join(' · '),
+              [str(t['assignee_name']), str(t['department_name']), if (t['due_on'] != null) 'Termen limită: ${fmtDay(t['due_on'])}'].where((e) => e.isNotEmpty).join(' · '),
             ],
             onTap: () => showPaSheet<void>(context, title: 'Task', builder: (_) => TaskDetail(access: access, id: toInt(t['id']), mine: scope == 'mine', onChanged: reload)),
-          ),
+          )]),
         ]),
       );
 }
 
+/// TasksPanel.tsx: a manager's task may belong to an event (`tasks/events`); then it may also go to someone accepted on
+/// that event's team who is not a member. One "Atribuit lui" per event (as the site's `when`), so changing the event
+/// starts the choice over. A coordinator who does not manage the whole organization files it under their department.
 Future<bool> newTask(BuildContext context, RegAccess access, {required bool team}) async {
   final people = team ? await _optional(() async => asList(asMap(await regApi.get(regPath(access.orgId, 'people')))['people'])) : const <Map<String, dynamic>>[];
-  final departments = team ? await _optional(() => _departments(access.orgId, access)) : const <(String, String)>[];
+  final departments = team ? await _optional(() => _departments(access.orgId)) : const <(String, String)>[];
+  final events = team ? await _optional(() async => asList(asMap(await regApi.get(regPath(access.orgId, 'tasks/events')))['events'])) : const <Map<String, dynamic>>[];
   if (!context.mounted) return false;
+  final wholeOrg = access.everywhere('tasks_manage');
+  final members = [for (final p in people) if (p['student_id'] != null) ('${p['student_id']}', str(p['full_name']))];
+  final known = {for (final m in members) m.$1};
+  List<(String, String)> assignees(String eventId) => [
+        ...members, // the select's own "—" is "Neatribuit încă"
+        for (final s in asList(events.where((e) => '${e['id']}' == eventId).firstOrNull?['staff']))
+          if (!known.contains('${s['student_id']}')) ('${s['student_id']}', '${str(s['name'])} · din echipa evenimentului'),
+      ];
   return regForm(context, title: team ? 'Task nou' : 'Propune un task', submit: team ? 'Atribuie' : 'Trimite propunerea', fields: [
-    const RegField('title', 'Titlul', required: true),
+    const RegField('title', 'Titlul', required: true, max: 200),
     const RegField('description', 'Descrierea', type: RegType.multiline),
-    if (team) RegField('assignee_id', 'Cui', type: RegType.select, options: [for (final p in people) if (p['student_id'] != null) ('${p['student_id']}', str(p['full_name']))]),
-    if (team) RegField('department_id', 'Departament', type: RegType.select, options: departments, initial: access.raw['department_id']),
-    const RegField('due_on', 'Termen', type: RegType.date),
+    if (team) RegField('opportunity_id', 'Evenimentul', type: RegType.select,
+        options: [for (final e in events) ('${e['id']}', '${str(e['title'])} · ${fmtDay(e['day'])}')]),
+    if (team) for (final id in ['', for (final e in events) '${e['id']}'])
+      RegField('assignee_id@$id', 'Cui', type: RegType.select, options: assignees(id), visible: (v) => str(v['opportunity_id']) == id),
+    if (team && wholeOrg) RegField('department_id', 'Departament', type: RegType.select, options: departments, initial: access.raw['department_id']),
+    const RegField('due_on', 'Termen', type: RegType.date, hint: 'Ziua până la care trebuie gata. Cu o zi înainte, cine are taskul primește o notificare.'),
     const RegField('estimated_minutes', 'Durata estimată', type: RegType.minutes),
   ], onSubmit: (v) async {
-    for (final k in ['assignee_id', 'department_id']) { if (v[k] != null) v[k] = toInt(v[k]); }
+    final event = str(v['opportunity_id']);
+    final assignee = v['assignee_id@$event'];
+    v.removeWhere((k, _) => k.startsWith('assignee_id@'));
+    v['assignee_id'] = assignee == null ? null : toInt(assignee);
+    v['opportunity_id'] = event.isEmpty ? null : toInt(event);
+    if (team && !wholeOrg) {
+      final mine = asList(asMap(asMap(access.raw['permissions'])['tasks_manage'])['departments']);
+      v['department_id'] = mine.isNotEmpty ? toInt(mine.first) : null;
+    } else if (!team) {
+      v['department_id'] = access.raw['department_id'] == null ? null : toInt(access.raw['department_id']);
+    } else if (v['department_id'] != null) {
+      v['department_id'] = toInt(v['department_id']);
+    }
     if (toInt(v['estimated_minutes'], 1) == 0) v['estimated_minutes'] = null;
     await regApi.post<dynamic>(regPath(access.orgId, 'tasks'), v..removeWhere((_, x) => x == null));
   });
@@ -275,6 +335,27 @@ class _TaskDetailState extends State<TaskDetail> {
           'starts_at': ?instantOf(str(v['worked_on']), str(v['from'])), 'ends_at': ?instantOf(str(v['worked_on']), str(v['to']))});
       });
 
+  /// TasksPanel.tsx edit: title, description, the deadline and the estimate; the person only while it is still assigned.
+  Future<bool> _edit(Map<String, dynamic> t) async {
+    final reassign = t['status'] == 'assigned';
+    final people = reassign ? await _optional(() async => asList(asMap(await regApi.get(regPath(widget.access.orgId, 'people')))['people'])) : const <Map<String, dynamic>>[];
+    if (!mounted) return false;
+    final members = [for (final p in people) if (p['student_id'] != null) ('${p['student_id']}', str(p['full_name']))];
+    if (t['assignee_id'] != null && !members.any((m) => m.$1 == '${t['assignee_id']}')) members.insert(0, ('${t['assignee_id']}', str(t['assignee_name'])));
+    return regForm(context, title: 'Modifică', done: null, fields: [
+      RegField('title', 'Titlul', required: true, max: 200, initial: t['title']),
+      RegField('description', 'Descrierea', type: RegType.multiline, initial: t['description']),
+      if (reassign) RegField('assignee_id', 'Cui', type: RegType.select, options: members, initial: t['assignee_id'] == null ? null : '${t['assignee_id']}'),
+      RegField('due_on', 'Termen', type: RegType.date, initial: t['due_on'], hint: 'Ziua până la care trebuie gata. Cu o zi înainte, cine are taskul primește o notificare.'),
+      RegField('estimated_minutes', 'Durata estimată', type: RegType.minutes, initial: t['estimated_minutes']),
+    ], onSubmit: (v) async {
+      await regApi.patch<dynamic>(_path, {'title': v['title'], 'description': v['description'], 'due_on': v['due_on'],
+        'estimated_minutes': toInt(v['estimated_minutes'], 0) == 0 ? null : v['estimated_minutes'],
+        if (reassign) 'assignee_id': v['assignee_id'] == null ? null : toInt(v['assignee_id'])});
+      toast('Salvat.', success: true);
+    });
+  }
+
   Future<bool> _validate(Map<String, dynamic> t) async {
     // The volunteer's other approved rows: the same shift must not be counted twice.
     final hours = await _optional(() async => asList(asMap(await regApi.get(regPath(widget.access.orgId, 'hours'), {'scope': 'all', 'status': 'approved'}))['hours']));
@@ -285,7 +366,13 @@ class _TaskDetailState extends State<TaskDetail> {
       RegField('approved_minutes', 'Timpul confirmat', type: RegType.minutes, required: true, initial: declared, visible: (v) => v['counted_in_id'] == null),
       RegField('counted_in_id', 'Timpul este deja numărat în', type: RegType.select, options: [for (final h in hours) if (str(h['person_name']) == person && h['counted_in_id'] == null) ('${h['id']}', '${h['title']} · ${fmtDay(h['worked_on'])}')]),
       const RegField('reason', 'Motivul', type: RegType.multiline),
-    ], onSubmit: (v) async => _act({'action': 'validate', 'approved_minutes': ?v['approved_minutes'], 'reason': ?v['reason'], if (v['counted_in_id'] != null) 'counted_in_id': toInt(v['counted_in_id'])}));
+    ], onSubmit: (v) async {
+      // TasksPanel.tsx: another duration than the declared one needs a reason (the volunteer sees it; the API requires it).
+      if (t['declared_minutes'] != null && v['approved_minutes'] != null && toInt(v['approved_minutes']) != toInt(t['declared_minutes']) && str(v['reason']).trim().isEmpty) {
+        throw 'Scrie motivul: durata confirmată diferă de cea declarată.';
+      }
+      await _act({'action': 'validate', 'approved_minutes': ?v['approved_minutes'], 'reason': ?v['reason'], if (v['counted_in_id'] != null) 'counted_in_id': toInt(v['counted_in_id'])});
+    });
   }
 
   @override
@@ -319,8 +406,12 @@ class _TaskDetailState extends State<TaskDetail> {
               if (widget.mine && ['assigned', 'in_progress', 'submitted'].contains(status)) RegAction('Încarcă fișierul', () async { if (await pickAndUpload('$_path/file')) await refresh(); }, icon: 'plus'),
               if (manage && status == 'submitted') ...[
                 RegAction('Validează', () => run(() => _validate(t)), kind: PaBtnKind.em), RegAction('De refăcut', () => reasoned('return', 'Trimite la refăcut')),
+                RegAction('Respinge', () => reasoned('reject', 'Respinge'), kind: PaBtnKind.red),
               ],
-              if (['proposed', 'assigned', 'in_progress'].contains(status) && (manage || widget.mine && status == 'proposed')) RegAction('Anulează', () => direct('cancel'), kind: PaBtnKind.red),
+              // TasksPanel.tsx: a manager cancels an assigned or started task, with an optional reason.
+              if (manage && ['assigned', 'in_progress'].contains(status)) RegAction('Anulează taskul', () => run(() => regForm(context, title: 'Anulează taskul', submit: 'Anulează taskul', danger: true,
+                  fields: const [RegField('reason', 'Motivul', type: RegType.multiline)], onSubmit: (v) => _act({'action': 'cancel', 'reason': ?v['reason']}))), kind: PaBtnKind.red),
+              if (manage && ['proposed', 'assigned', 'in_progress', 'submitted'].contains(status)) RegAction('Modifică', () => run(() => _edit(t)), icon: 'edit'),
             ]),
             if (widget.mine && status == 'validated') Row(children: [
               Expanded(child: Text('Arată rezultatul în CV (cel mult 3)', style: PaType.text(14))),
@@ -346,8 +437,10 @@ class _TaskDetailState extends State<TaskDetail> {
 // ── People and one person's ledger ──────────────────────────────────────────
 
 class PeopleList extends StatefulWidget {
-  const PeopleList({super.key, required this.access});
+  const PeopleList({super.key, required this.access, this.onOpen});
   final RegAccess access;
+  /// Opens a person's file; without it their hours open in a sheet.
+  final ValueChanged<int>? onOpen;
   @override
   State<PeopleList> createState() => _PeopleListState();
 }
@@ -364,7 +457,8 @@ class _PeopleListState extends State<PeopleList> {
             if (shown.isEmpty) const PaEmpty(icon: 'team', title: 'Niciun voluntar')
             else PaList(children: [for (final p in shown) PaRow(title: str(p['full_name']),
                 sub: [str(p['role']), str(p['department_name']), '${fmtMinutes(p['approved_minutes'])} confirmate', if (p['contract'] != null) 'contract ${asMap(p['contract'])['register_number'] ?? 'ciornă'}'].where((e) => e.isNotEmpty).join(' · '),
-                onTap: () => showPaSheet<void>(context, title: str(p['full_name']), builder: (_) => LedgerView(access: widget.access, personId: toInt(p['person_id']))))]),
+                titleMaxLines: 2, onTap: () => widget.onOpen != null ? widget.onOpen!(toInt(p['person_id']))
+                    : showPaSheet<void>(context, title: str(p['full_name']), builder: (_) => LedgerView(access: widget.access, personId: toInt(p['person_id']))))]),
           ]);
         },
       );

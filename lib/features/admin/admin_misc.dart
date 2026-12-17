@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/api/api.dart';
 import '../../core/session.dart';
-import '../../core/theme/tokens.dart';
-import '../../core/theme/type.dart';
-import '../../core/ui/cover.dart';
-import '../../core/ui/widgets.dart';
+import '../../core/ui/overlays.dart' show toast;
 import 'admin_home.dart' show refreshSignals;
 import 'admin_sheets.dart';
 import 'ak_kit.dart';
@@ -14,14 +12,7 @@ import 'ak_kit.dart';
 
 // ── /admin/create ─────────────────────────────────────────────────────────────
 
-const _types = [
-  ('autodezvoltare', 'Autodezvoltare', 'Workshop, conferință sau program', 'LightbulbFlashLine', [Pa.b700, Pa.b500]),
-  ('petrecere', 'Petrecere', 'Cu înscriere sau bilete', 'Music2Line', [Pa.a500, Ak.am400]),
-  ('recrutare', 'Recrutare', 'Voluntari pentru echipa CVISOR', 'UserAddLine', [Pa.e700, Pa.e500]),
-  ('anunt', 'Anunț', 'Informare pentru toată platforma', 'MegaphoneLine', [Pa.b600, Pa.e500]),
-];
-
-/// What the admin publishes as CVISOR (four kinds) or which account it opens.
+/// Which account the admin opens, and a note that CVISOR events are published from the association's account.
 class AdminCreateScreen extends ConsumerStatefulWidget {
   const AdminCreateScreen({super.key});
   @override
@@ -29,51 +20,51 @@ class AdminCreateScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminCreateScreenState extends ConsumerState<AdminCreateScreen> {
-  @override
-  void initState() { super.initState(); Future.microtask(() => refreshSignals(ref)); }
+  bool _pageLoaded = false;
+  Map<String, dynamic>? _page;
 
   @override
-  Widget build(BuildContext context) => AkPage(children: [
-        const AkHead(title: 'Creează', lead: 'Ce publici din partea CVISOR sau ce cont deschizi'),
-        AkSec(
-          head: Row(children: [
-            Flexible(child: Text('Publică din partea CVISOR', style: akDisp(22))),
-            const SizedBox(width: 8),
-            Semantics(label: 'Cont oficial', child: const AkIcon('VerifiedBadgeFill', size: 20, color: Pa.b600)),
+  void initState() {
+    super.initState();
+    Future.microtask(() => refreshSignals(ref));
+    api.get('/api/admin/official-page').then((r) {
+      if (!mounted) return;
+      final org = asMap(r)['org'];
+      setState(() {
+        _pageLoaded = true;
+        _page = org is Map ? asMap(org) : null;
+      });
+    }).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orgName = _page != null ? (str(_page!['name']).isNotEmpty ? str(_page!['name']) : 'aleasă') : '';
+    return AkPage(children: [
+      const AkHead(title: 'Creează', lead: 'Ce cont deschizi'),
+      AkCard(
+        padding: const EdgeInsets.all(14),
+        child: Gap(gap: 6, children: [
+          Text('Evenimentele CVISOR se postează din contul asociației', style: akLbl),
+          Text(
+            'Adminii nu publică. Asociația CVISOR${_page != null ? ' ($orgName)' : ''} postează din contul ei, ca orice organizație: autodezvoltare, petreceri, anunțuri, recrutări și ședințe, cu credite, participanți și rapoarte.${_pageLoaded && _page == null ? ' Alege-o din Utilizatori → fișa asociației → „Pagina oficială CVISOR”.' : ''}',
+            style: akSub,
+          ),
+        ]),
+      ),
+      AkSec(
+        head: Text('Cont nou', style: akDisp(22)),
+        children: [
+          AkList(children: [
+            AkRow(onTap: () => showCreateOrganizationSheet(context), leading: const AkIco('Building2Line', tone: AkTone.em), title: 'Organizație',
+                sub: 'Asociație, ONG, companie sau instituție publică', chevron: true),
+            AkRow(onTap: () => showCreateFacultySheet(context), leading: const AkIco('GraduationCapLine'), title: 'Facultate',
+                sub: 'Decanat sau toată universitatea', chevron: true),
           ]),
-          children: [
-            AkGrid(children: [
-              for (final t in _types) PaPressable(
-                onTap: () => context.push('/admin/publish?type=${t.$1}'), semanticLabel: t.$2, scale: .99,
-                child: AkCard(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Container(width: 44, height: 44,
-                        decoration: BoxDecoration(gradient: cssLinearGradient(140, const Size(44, 44), t.$5), borderRadius: BorderRadius.circular(14)),
-                        child: Center(child: AkIcon(t.$4, size: 20, color: Colors.white))),
-                    const SizedBox(height: 10),
-                    Text(t.$2, style: PaType.text(16, weight: FontWeight.w600, color: Pa.ink, height: 1.5)), // .lbl 16/24
-                    // span.sub inline after the block label: its lines take the card's 24px line box
-                    Text(t.$3, style: akSub.copyWith(height: 24 / 13, leadingDistribution: TextLeadingDistribution.even)),
-                  ]),
-                ),
-              ),
-            ]),
-            Text('Apare la studenți cu bifa de cont oficial. Ședințele interne nu există pentru contul CVISOR.', style: akHint),
-          ],
-        ),
-        AkSec(
-          head: Text('Cont nou', style: akDisp(22)),
-          children: [
-            AkList(children: [
-              AkRow(onTap: () => showCreateOrganizationSheet(context), leading: const AkIco('Building2Line', tone: AkTone.em), title: 'Organizație',
-                  sub: 'Asociație, ONG, companie sau instituție publică', chevron: true),
-              AkRow(onTap: () => showCreateFacultySheet(context), leading: const AkIco('GraduationCapLine'), title: 'Facultate',
-                  sub: 'Decanat sau toată universitatea', chevron: true),
-            ]),
-          ],
-        ),
-      ]);
+        ],
+      ),
+    ]);
+  }
 }
 
 // ── /admin/platform ───────────────────────────────────────────────────────────
@@ -88,6 +79,63 @@ const _links = [
 ];
 
 /// The rest of the admin's tools, and signing out.
+final _programKey = key('/api/admin/referral-program');
+
+/// The invitations switch (features/admin/ReferralProgramCard.tsx): students never see these days.
+class _ReferralProgramCard extends ConsumerStatefulWidget {
+  const _ReferralProgramCard();
+  @override
+  ConsumerState<_ReferralProgramCard> createState() => _ReferralProgramCardState();
+}
+
+class _ReferralProgramCardState extends ConsumerState<_ReferralProgramCard> {
+  String? _from, _until;
+  bool _busy = false;
+
+  Future<void> _save(String? from, String? until) async {
+    setState(() => _busy = true);
+    try {
+      await api.put('/api/admin/referral-program', {'from': from, 'until': until});
+      if (mounted) revalidate(ref, _programKey);
+      toast(from != null ? 'Perioada de invitații a fost salvată.' : 'Invitațiile sunt oprite.', success: true);
+    } catch (_) {
+      toast('Nu am putut salva. Încearcă din nou.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = ref.watch(swr(_programKey)).value;
+    if (value == null) return const SizedBox.shrink();
+    final data = asMap(value);
+    final from = str(data['from']), until = str(data['until']);
+    final on = data['open'] == true;
+    String day(String v) => roDate(v, 'd MMMM yyyy');
+    final state = from.isEmpty ? 'Oprite' : on ? 'Pornite până pe ${day(until)}' : 'Programate: ${day(from)} – ${day(until)}';
+    final start = _from ?? from, end = _until ?? until;
+    final valid = start.isNotEmpty && end.isNotEmpty && end.compareTo(start) >= 0;
+    return AkCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Invitații (puncte pentru prieteni aduși)', style: akLbl),
+      const SizedBox(height: 8),
+      Align(alignment: Alignment.centerLeft, child: AkTag(state, kind: on ? AkTagKind.ok : AkTagKind.am)),
+      const SizedBox(height: 8),
+      Text('Studenții nu văd datele. Cât timp sunt oprite, văd doar „Stai pe fază”.', style: akSub),
+      const SizedBox(height: 12),
+      AkField(label: 'De la', child: AkDateField(value: start, title: 'De la', onChanged: (v) => setState(() => _from = v))),
+      const SizedBox(height: 10),
+      AkField(label: 'Până la', child: AkDateField(value: end, title: 'Până la', min: start.isEmpty ? null : start, onChanged: (v) => setState(() => _until = v))),
+      const SizedBox(height: 12),
+      AkButton(from.isEmpty ? 'Pornește' : 'Salvează perioada', enabled: !_busy && valid, onTap: () => _save(start, end)),
+      if (from.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        AkButton('Oprește', kind: AkBtnKind.soft, enabled: !_busy, onTap: () { setState(() => _from = _until = null); _save(null, null); }),
+      ],
+    ]));
+  }
+}
+
 class AdminPlatformScreen extends ConsumerStatefulWidget {
   const AdminPlatformScreen({super.key});
   @override
@@ -117,6 +165,7 @@ class _AdminPlatformScreenState extends ConsumerState<AdminPlatformScreen> {
         AkList(children: [
           for (final l in _links) AkRow(onTap: () => context.push(l.$1), leading: AkIco(l.$4, tone: l.$5), title: l.$2, sub: l.$3, chevron: true),
         ]),
+        const _ReferralProgramCard(),
         if (_error.isNotEmpty) Semantics(liveRegion: true, child: AkAlert(_error)),
         AkButton(_busy ? 'Se iese…' : 'Ieși din cont', kind: AkBtnKind.ghost, block: true, icon: 'LogoutBoxRLine', enabled: !_busy, onTap: _logout),
       ]);

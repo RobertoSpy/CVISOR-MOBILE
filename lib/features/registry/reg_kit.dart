@@ -11,10 +11,12 @@ import '../../core/exports/preview.dart';
 import '../../core/files.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
+import '../../core/ui/pa_icon.dart';
 import '../../core/ui/custom_select.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart';
 import '../student/form_kit.dart' show UiDatePicker;
+import '../../core/ui/motion.dart';
 
 // The volunteer registry: what its screens share (labels, formats, loading, form sheets, files).
 
@@ -27,11 +29,12 @@ String regError(Object e, [String fallback = 'Operațiunea nu a reușit.']) =>
     e is ApiError && e.message.isNotEmpty && e.message != 'Something went wrong' ? e.message : fallback;
 
 // ── Formats ─────────────────────────────────────────────────────────────────
+/// format.ts duration: the hours, to two decimals at most, with a decimal comma ("2,5 h", "0,33 h", "6 h").
 String fmtMinutes(Object? value) {
-  final m = toInt(value);
-  final h = m ~/ 60, rest = m % 60;
-  if (h == 0) return '$rest min';
-  return rest == 0 ? '$h h' : '$h h $rest min';
+  final m = toInt(value) < 0 ? 0 : toInt(value);
+  final hours = (m / 60 * 100).round() / 100;
+  final text = hours == hours.roundToDouble() ? '${hours.round()}' : '$hours'.replaceAll('.', ',');
+  return '$text h';
 }
 
 String fmtBani(Object? value) {
@@ -71,41 +74,42 @@ String previousSemester(String s) {
   return p[1] == '2' ? '$y-1' : '${y - 1}-2';
 }
 
+/// As the site's picker writes it: „2026–2027, 1”.
 String semesterLabel(String s) {
   final p = s.split('-');
   final y = int.tryParse(p[0]) ?? 0;
-  return 'Semestrul ${p.length > 1 && p[1] == '2' ? 'II' : 'I'}, $y–${y + 1}';
+  return '$y–${y + 1}, ${p.length > 1 ? p[1] : '1'}';
 }
 
 // ── Labels of the enums ─────────────────────────────────────────────────────
 const taskStatusLabels = {'proposed': 'Propus', 'assigned': 'Atribuit', 'in_progress': 'În lucru', 'submitted': 'Predat', 'validated': 'Validat', 'rejected': 'Respins', 'cancelled': 'Anulat'};
 const hoursStatusLabels = {'pending': 'În așteptare', 'needs_info': 'Cere completări', 'approved': 'Aprobat', 'rejected': 'Respins', 'superseded': 'Înlocuit'};
-const hoursSourceLabels = {'event': 'Eveniment', 'meeting': 'Ședință', 'task': 'Task', 'request': 'Cerere de ore', 'import': 'Import', 'correction': 'Corecție'};
-const contractStatusLabels = {'draft': 'Ciornă', 'awaiting_volunteer': 'Așteaptă semnătura voluntarului', 'awaiting_org': 'Așteaptă verificarea organizației', 'active': 'În vigoare', 'suspended': 'Suspendat', 'terminated': 'Încetat'};
-const documentKindLabels = {'contract': 'Contract de voluntariat', 'volunteer_sheet': 'Fișă de voluntariat', 'protection_sheet': 'Fișă de protecție', 'certificate': 'Certificat de voluntariat', 'activity_report': 'Raport de activitate', 'attestation': 'Adeverință', 'amendment': 'Act adițional'};
-const documentStatusLabels = {'pending': 'Se generează', 'ready': 'Emis', 'failed': 'Eșuat', 'superseded': 'Înlocuit', 'revoked': 'Revocat'};
+const hoursSourceLabels = {'event': 'Eveniment', 'meeting': 'Ședință', 'task': 'Task', 'request': 'Declarate de voluntar', 'import': 'Import', 'correction': 'Corecție'};
+const contractStatusLabels = {'draft': 'Ciornă', 'awaiting_volunteer': 'Așteaptă voluntarul', 'awaiting_org': 'Așteaptă verificarea organizației', 'active': 'În vigoare', 'suspended': 'Suspendat', 'terminated': 'Încetat'};
+const documentKindLabels = {'contract': 'Contract', 'volunteer_sheet': 'Fișă de voluntariat', 'protection_sheet': 'Fișă de protecție', 'certificate': 'Certificat', 'activity_report': 'Raport de activitate', 'attestation': 'Adeverință', 'amendment': 'Act adițional', 'org_report': 'Raport de activitate al organizației'};
+const documentStatusLabels = {'pending': 'Se generează', 'awaiting_signature': 'Așteaptă semnătura', 'ready': 'Emis', 'failed': 'Generare eșuată', 'superseded': 'Înlocuit', 'revoked': 'Revocat'};
 const templateStatusLabels = {'draft': 'Ciornă', 'published': 'Publicat', 'retired': 'Retras'};
 const amendmentTypeLabels = {'extension': 'Prelungire', 'suspension': 'Suspendare', 'role_change': 'Schimbare de rol', 'coordinator_change': 'Schimbare de coordonator', 'other': 'Altă modificare'};
-const amendmentStatusLabels = {'draft': 'Ciornă', 'awaiting_volunteer': 'Așteaptă semnătura voluntarului', 'awaiting_org': 'Așteaptă organizația', 'active': 'În vigoare', 'cancelled': 'Anulat'};
+const amendmentStatusLabels = {'draft': 'Ciornă', 'awaiting_volunteer': 'Așteaptă voluntarul', 'awaiting_org': 'Așteaptă organizația', 'active': 'În vigoare', 'cancelled': 'Anulat'};
 const requestStatusLabels = {'requested': 'Cerută', 'issued': 'Emisă', 'rejected': 'Respinsă'};
-const attestationTypeLabels = {'member': 'Membru', 'volunteer': 'Voluntar'};
+const attestationTypeLabels = {'member': 'De membru', 'volunteer': 'De voluntar'};
 const permissionLabels = {
   'registry_view': 'Vede registrul', 'contracts_manage': 'Contracte', 'documents_issue': 'Emite documente', 'templates_manage': 'Modele și antet',
   'signature_apply': 'Semnătura organizației', 'tasks_manage': 'Taskuri', 'hours_approve': 'Aprobă ore', 'dues_manage': 'Cotizații',
-  'scoring_manage': 'Punctaj', 'import_manage': 'Import Excel',
+  'scoring_manage': 'Punctaj', 'import_manage': 'Import și export',
 };
-const signMethodLabels = {'in_app': 'În aplicație', 'external_upload': 'Semnat în afara aplicației (ROeID sau scanat)', 'paper': 'Predau hârtia semnată'};
+const signMethodLabels = {'in_app': 'În aplicație', 'external_upload': 'Semnat în afara aplicației (ROeID sau scanat)', 'paper': 'Pe hârtie'};
 const duesStatusLabels = {'up_to_date': 'La zi', 'due_soon': 'Scadentă curând', 'announced': 'Plată anunțată', 'overdue': 'Restantă'};
-const duesPeriodLabels = {'monthly': 'Lunară', 'semester': 'Semestrială', 'annual': 'Anuală'};
-const duesMethodLabels = {'bank': 'Transfer bancar', 'cash': 'Cash', 'link': 'Link de plată'};
+const duesPeriodLabels = {'monthly': 'Lunar', 'semester': 'Semestrial', 'annual': 'Anual', 'none': 'Fără perioadă (contribuție liberă)'};
+const duesMethodLabels = {'bank': 'Transfer bancar', 'cash': 'Numerar', 'link': 'Link de plată'};
 const endTypeLabels = {'expired': 'Expirarea perioadei', 'agreement': 'Acordul părților', 'denunciation': 'Denunțare unilaterală (preaviz 15 zile)', 'org_ceased': 'Încetarea activității organizației', 'impossibility': 'Imposibilitate de executare'};
-const whyExcludedLabels = {'pending': 'în așteptare', 'needs_info': 'cere completări', 'rejected': 'respins', 'counted_elsewhere': 'numărat în altă înregistrare', 'outside_period': 'în afara perioadei', 'other_contract': 'ore alocate altui contract'};
-const importEntityLabels = {'department': 'Departamente', 'person_contract': 'Persoane și contracte', 'amendment': 'Acte adiționale', 'dues_payment': 'Cotizații', 'meeting_attendance': 'Pontaj ședințe', 'activity_hours': 'Jurnal de activități', 'score_rule': 'Barem', 'score_entry': 'Puncte', 'penalty': 'Penalizări'};
-const importOutcomeLabels = {'new': 'Nou', 'identical': 'Identic', 'modified': 'Modificat', 'needs_match': 'Necesită asociere', 'error': 'Eroare', 'skipped': 'Omis'};
+const whyExcludedLabels = {'pending': 'în așteptare', 'needs_info': 'cere completări', 'rejected': 'respins', 'counted_elsewhere': 'numărat în altă înregistrare', 'outside_period': 'în afara perioadei', 'other_contract': 'înregistrat pentru alt contract'};
+const importEntityLabels = {'department': 'Departamente', 'person_contract': 'Persoane și contracte', 'amendment': 'Acte adiționale', 'dues_payment': 'Plăți cotizații', 'meeting_attendance': 'Pontaj ședințe', 'activity_hours': 'Jurnal activități', 'score_rule': 'Barem', 'score_entry': 'Puncte', 'penalty': 'Penalizări'};
+const importOutcomeLabels = {'new': 'Nou', 'identical': 'Identic', 'modified': 'Modificat', 'needs_match': 'Necesită asociere', 'error': 'Eroare', 'skipped': 'Sărit'};
 
 PaStTone toneOf(String status) => switch (status) {
   'approved' || 'validated' || 'active' || 'ready' || 'issued' || 'published' || 'up_to_date' || 'confirmed' || 'committed' => PaStTone.ok,
-  'pending' || 'submitted' || 'awaiting_volunteer' || 'awaiting_org' || 'requested' || 'needs_info' || 'due_soon' || 'announced' || 'suspended' || 'proposed' => PaStTone.warn,
+  'pending' || 'submitted' || 'awaiting_volunteer' || 'awaiting_org' || 'awaiting_signature' || 'requested' || 'needs_info' || 'due_soon' || 'announced' || 'suspended' || 'proposed' => PaStTone.warn,
   'rejected' || 'failed' || 'revoked' || 'overdue' => PaStTone.bad,
   'assigned' || 'in_progress' || 'draft' || 'preview' => PaStTone.info,
   _ => PaStTone.off,
@@ -128,6 +132,8 @@ class RegAccess {
   /// Holds the permission somewhere (the server checks the exact place).
   bool has(String p) => isOrg || _grant(p).isNotEmpty;
   bool everywhere(String p) => isOrg || truthy(_grant(p)['everywhere']);
+  bool unrestricted(String p) => everywhere(p) && (_grant(p)['deniedDepartments'] as List?)?.isNotEmpty != true
+      && (_grant(p)['deniedOpportunities'] as List?)?.isNotEmpty != true;
   bool get managesAnything => isOrg || asMap(raw['permissions']).isNotEmpty;
 }
 
@@ -135,7 +141,9 @@ class RegAccess {
 
 /// Loads with [load] and draws [builder]; keeps the last data while it is read again.
 class RegLoad<T> extends StatefulWidget {
-  const RegLoad({super.key, required this.load, required this.builder});
+  const RegLoad({super.key, required this.load, required this.builder, this.waiting});
+  /// Frames the skeleton and the error, for a page that has nothing else to show until the data is read.
+  final Widget Function(Widget child)? waiting;
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data, Future<void> Function() reload) builder;
   @override
@@ -161,8 +169,9 @@ class _RegLoadState<T> extends State<RegLoad<T>> {
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null) return PaError(message: regError(_error!, 'Nu am putut încărca datele.'), onRetry: () { setState(() { _error = null; _has = false; _data = null; }); _load(); });
-    if (!_has) return const Column(children: [PaSkeleton(height: 84), SizedBox(height: 12), PaSkeleton(height: 84)]);
+    final frame = widget.waiting ?? (Widget child) => child;
+    if (_error != null) return frame(PaError(message: regError(_error!, 'Nu am putut încărca datele.'), onRetry: () { setState(() { _error = null; _has = false; _data = null; }); _load(); }));
+    if (!_has) return frame(const Column(children: [PaSkeleton(height: 84), SizedBox(height: 12), PaSkeleton(height: 84)]));
     return widget.builder(context, _data as T, _load);
   }
 }
@@ -180,7 +189,9 @@ class RegCol extends StatelessWidget {
 
 /// A button that stays busy until its work ends and shows its error: a double tap does nothing.
 class RegAction extends StatefulWidget {
-  const RegAction(this.label, this.run, {super.key, this.kind = PaBtnKind.soft, this.size = PaBtnSize.sm, this.icon, this.block = false});
+  const RegAction(this.label, this.run, {super.key, this.kind = PaBtnKind.soft, this.size = PaBtnSize.sm, this.icon, this.trailingIcon, this.block = false, this.iconSize = 18, this.iconGap = 8});
+  final double iconSize, iconGap;
+  final String? trailingIcon;
   final String label;
   final Future<void> Function()? run;
   final PaBtnKind kind;
@@ -200,7 +211,7 @@ class _RegActionState extends State<RegAction> {
   }
 
   @override
-  Widget build(BuildContext context) => PaButton(widget.label, kind: widget.kind, size: widget.size, icon: widget.icon, block: widget.block, busy: _busy, onTap: widget.run == null ? null : _go);
+  Widget build(BuildContext context) => PaButton(widget.label, kind: widget.kind, size: widget.size, icon: widget.icon, trailingIcon: widget.trailingIcon, iconSize: widget.iconSize, iconGap: widget.iconGap, block: widget.block, busy: _busy, onTap: widget.run == null ? null : _go);
 }
 
 class RegActions extends StatelessWidget {
@@ -211,9 +222,62 @@ class RegActions extends StatelessWidget {
 }
 
 /// A card: title, status, lines, actions.
+/// RegistryHub.tsx `.pane.reg-lines`: inside the register's pane a list of cards reads as lines (hub.css).
+class RegLines extends InheritedWidget {
+  const RegLines({super.key, required super.child});
+  static bool on(BuildContext context) => context.dependOnInheritedWidgetOfExactType<RegLines>() != null;
+  @override
+  bool updateShouldNotify(RegLines oldWidget) => false;
+}
+
+/// `.cardgrid` of cards: 12px apart; in [RegLines], one white block (radius 22, the card shadow) with a hairline between items.
+class RegCards extends StatelessWidget {
+  const RegCards(this.children, {super.key});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    if (!RegLines.on(context)) return RegCol(children);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: Pa.shadow),
+      child: _InLines(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        for (final (i, c) in children.indexed) ...[if (i > 0) const Divider(height: 1, thickness: 1, color: Pa.line), c],
+      ])),
+    );
+  }
+}
+
+/// The cards of a [RegCards] block in [RegLines]: drawn as lines, not as cards of their own.
+class _InLines extends InheritedWidget {
+  const _InLines({required super.child});
+  static bool on(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_InLines>() != null;
+  @override
+  bool updateShouldNotify(_InLines oldWidget) => false;
+}
+
+/// `.card.pad.stack`: a card with its rows 8px apart; in a [RegCards] block of the register, a line (hub.css
+/// `.reg-lines .cardgrid > .card`: no card of its own, 12px 16px, at least 60 tall, rows 6px apart).
+class RegBox extends StatelessWidget {
+  const RegBox({super.key, required this.children, this.onTap});
+  final List<Widget> children;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final lines = _InLines.on(context);
+    final body = RegCol(gap: lines ? 6 : 8, children);
+    if (!lines) return PaCard(pad: true, onTap: onTap, textColor: Pa.ink, child: body);
+    final line = ConstrainedBox(constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Align(alignment: Alignment.centerLeft, child: body)));
+    return onTap == null ? line : PaPressable(onTap: onTap, scale: 0.99, child: line);
+  }
+}
+
 class RegCard extends StatelessWidget {
-  const RegCard({super.key, required this.title, this.status, this.lines = const [], this.actions = const [], this.child, this.onTap, this.reason});
+  const RegCard({super.key, required this.title, this.heading, this.status, this.lines = const [], this.actions = const [], this.child, this.onTap, this.reason});
   final String title;
+  /// When set, the `.between` row carries this (the person) with the status, and [title] comes under it.
+  final String? heading;
   final (String, PaStTone)? status;
   final List<String> lines;
   final List<Widget> actions;
@@ -221,36 +285,156 @@ class RegCard extends StatelessWidget {
   final VoidCallback? onTap;
   final String? reason;
   @override
-  Widget build(BuildContext context) => PaCard(pad: true, onTap: onTap, textColor: Pa.ink, child: RegCol(gap: 8, [
-        Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(title, style: PaType.title.copyWith(color: Pa.ink)),
-          if (status != null) PaStatus(status!.$1, tone: status!.$2),
+  Widget build(BuildContext context) => RegBox(onTap: onTap, children: _parts());
+
+  List<Widget> _parts() => [
+        // `.between`: the title grows, the status keeps its width on the right, 10px apart, centred.
+        Row(children: [
+          Expanded(child: Text(heading ?? title, style: PaType.title.copyWith(color: Pa.ink))),
+          if (status != null) ...[const SizedBox(width: 10), PaStatus(status!.$1, tone: status!.$2)],
         ]),
+        if (heading != null) Text(title, style: PaType.title.copyWith(color: Pa.ink)),
         for (final l in lines) if (l.trim().isNotEmpty) Text(l, style: PaType.sub),
         if (reason != null && reason!.isNotEmpty) PaNote('Motiv: $reason', tone: PaNoteTone.amber),
         ?child,
         if (actions.isNotEmpty) RegActions(actions),
+      ];
+}
+
+/// A section's title with its main action beside it; on a narrow phone the action goes under the title.
+class RegHead extends StatelessWidget {
+  const RegHead(this.title, {super.key, this.actions = const []});
+  final String title;
+  final List<Widget> actions;
+  @override
+  Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Wrap(
+        alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
+        children: [Text(title, style: PaType.h3), if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions)],
+      ));
+}
+
+/// `.reg-filter`: the filter's name beside its choices.
+class RegFilter extends StatelessWidget {
+  const RegFilter(this.label, {super.key, required this.value, required this.options, required this.onChanged, this.field = false, this.controlWidth});
+  final double? controlWidth;
+  final bool field;
+  final String label, value;
+  final List<(String, String)> options;
+  final ValueChanged<String> onChanged;
+  @override
+  // hub.css .reg-filter: the label beside a 200px field control (.ctl: 48 tall, radius 14); stacked only when they don't fit.
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final w = controlWidth ?? 200;
+        final style = PaType.text(14, weight: FontWeight.w600, color: Pa.muted, height: 1.5);
+        final tp = TextPainter(text: TextSpan(text: label, style: style), textDirection: TextDirection.ltr)..layout();
+        final select = CustomSelect(value: value, placeholder: 'Toate', field: true, options: options, onChanged: onChanged);
+        if (box.maxWidth < tp.width + 10 + w) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(label, style: style), const SizedBox(height: 6), select]);
+        }
+        return Row(children: [Text(label, style: style), const SizedBox(width: 10), SizedBox(width: w, child: select)]);
+      });
+}
+
+/// ShowMore (kit.tsx): the first [step] items, then „Vezi mai multe (încă n din total)” adds [step] more.
+class RegShowMore<T> extends StatefulWidget {
+  const RegShowMore({super.key, required this.items, required this.builder, this.step = 20});
+  final List<T> items;
+  final int step;
+  final Widget Function(List<T> shown) builder;
+  @override
+  State<RegShowMore<T>> createState() => _RegShowMoreState<T>();
+}
+
+class _RegShowMoreState<T> extends State<RegShowMore<T>> {
+  late int _count = widget.step;
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    final left = items.length - _count;
+    final shown = left > 0 ? items.sublist(0, _count) : items;
+    if (left <= 0) return widget.builder(shown);
+    return RegCol([
+      widget.builder(shown),
+      Align(alignment: Alignment.centerLeft, child: PaButton('Vezi mai multe (încă ${left < widget.step ? left : widget.step} din ${items.length})',
+          kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => setState(() => _count += widget.step))),
+    ]);
+  }
+}
+
+/// A checkbox with its sentence beside it, as the site's forms have them.
+class RegCheck extends StatelessWidget {
+  const RegCheck(this.label, {super.key, required this.value, required this.onChanged, this.minHeight = 24});
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final double minHeight;
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Semantics(
+          checked: value,
+          child: PressScale(child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(!value),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: minHeight),
+              child: Row(children: [
+                Container(
+                  width: 13, height: 13, margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(color: value ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(2.5), border: Border.all(color: value ? Pa.b600 : const Color(0xFF767676))),
+                  child: value ? const Center(child: PaIcon('check', size: 11, color: Colors.white)) : null,
+                ),
+                const SizedBox(width: 9),
+                Expanded(child: Text(label, style: PaType.text(16, color: Pa.ink, height: 1.5))),
+              ]),
+            ),
+          )),
+        ),
+      );
+}
+
+/// A list with nothing in it, in the site's one sentence.
+class RegNone extends StatelessWidget {
+  const RegNone([this.text = 'Nimic aici încă.', Key? key]) : super(key: key);
+  final String text;
+  @override
+  Widget build(BuildContext context) => PaCard(pad: true, child: Text(text, style: PaType.sub));
+}
+
+/// `.reg-empty`: the icon, then what goes here and how to start.
+class RegEmpty extends StatelessWidget {
+  const RegEmpty(this.icon, this.title, {super.key, this.text});
+  final String icon, title;
+  final String? text;
+  @override
+  Widget build(BuildContext context) => PaCard(pad: true, textColor: Pa.ink, child: Row(children: [
+        PaIco(icon), const SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: PaType.h3),
+          if (text != null) ...[const SizedBox(height: 2), Text(text!, style: PaType.sub)],
+        ])),
       ]));
 }
 
-/// Scrollable chips choosing one value.
+/// Chips choosing one value; they wrap like the site's `.chips`, so none is cut at the screen's edge.
 class RegChips extends StatelessWidget {
   const RegChips({super.key, required this.items, required this.value, required this.onChanged});
   final List<(String, String)> items;
   final String value;
   final ValueChanged<String> onChanged;
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-        for (final (i, e) in items.indexed) ...[if (i > 0) const SizedBox(width: 8), PaChip(e.$2, selected: e.$1 == value, onTap: () => onChanged(e.$1))],
-      ]));
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final e in items) PaChip(e.$2, selected: e.$1 == value, onTap: () => onChanged(e.$1)),
+      ]);
 }
 
 // ── Forms ───────────────────────────────────────────────────────────────────
 enum RegType { text, multiline, number, decimal, date, time, select, toggle, minutes, money }
 
 class RegField {
-  const RegField(this.key, this.label, {this.type = RegType.text, this.required = false, this.options = const [], this.initial, this.hint, this.visible});
+  const RegField(this.key, this.label, {this.type = RegType.text, this.required = false, this.options = const [], this.initial, this.hint, this.visible, this.max});
   final String key, label;
+  /// The longest text the server takes.
+  final int? max;
   final RegType type;
   final bool required;
   final List<(String, String)> options;
@@ -264,12 +448,22 @@ class RegField {
 /// A form in a sheet. [onSubmit] gets the typed values (empty ones are null); when it throws, its error
 /// stays in the sheet and nothing typed is lost. True when it was saved.
 Future<bool> regForm(BuildContext context, {required String title, required List<RegField> fields, required Future<void> Function(Map<String, dynamic> values) onSubmit,
-    String submit = 'Salvează', String? note, Widget? header, bool danger = false}) async =>
-    await showPaSheet<bool>(context, title: title, builder: (ctx) => RegForm(fields: fields, onSubmit: onSubmit, submit: submit, note: note, header: header, danger: danger,
-        onDone: () => Navigator.of(ctx).pop(true))) == true;
+    String submit = 'Salvează', String? note, Widget? header, bool danger = false, String? done = 'Gata.'}) async {
+  final ok = await showPaSheet<bool>(context, title: title, scrollable: false, builder: (ctx) => RegForm(fields: fields, onSubmit: onSubmit, submit: submit, note: note, header: header, danger: danger, pinAction: true,
+      onDone: () => Navigator.of(ctx).pop(true))) == true;
+  // FormSheet (kit.tsx): after a save that worked, „Gata.” and the sheet closes; [done] null when the caller says something of its own.
+  if (ok && done != null) toast(done, success: true);
+  return ok;
+}
+
+/// Thrown by a form's `onSubmit` when the person stepped back (a confirmation declined): the form stays as
+/// it is, with no error and without `onDone`.
+class RegDeclined implements Exception {
+  const RegDeclined();
+}
 
 class RegForm extends StatefulWidget {
-  const RegForm({super.key, required this.fields, required this.onSubmit, required this.submit, required this.onDone, this.note, this.header, this.danger = false});
+  const RegForm({super.key, required this.fields, required this.onSubmit, required this.submit, required this.onDone, this.note, this.header, this.danger = false, this.pinAction = false});
   final List<RegField> fields;
   final Future<void> Function(Map<String, dynamic> values) onSubmit;
   final String submit;
@@ -277,6 +471,7 @@ class RegForm extends StatefulWidget {
   final String? note;
   final Widget? header;
   final bool danger;
+  final bool pinAction;
   @override
   State<RegForm> createState() => _RegFormState();
 }
@@ -284,6 +479,8 @@ class RegForm extends StatefulWidget {
 class _RegFormState extends State<RegForm> {
   final _text = <String, TextEditingController>{};
   final _values = <String, dynamic>{};
+  final _fieldKeys = <String, GlobalKey>{};
+  String? _invalidField;
   String? _error;
   bool _busy = false;
 
@@ -291,6 +488,7 @@ class _RegFormState extends State<RegForm> {
   void initState() {
     super.initState();
     for (final f in widget.fields) {
+      _fieldKeys[f.key] = GlobalKey();
       switch (f.type) {
         case RegType.date || RegType.select: _values[f.key] = str(f.initial);
         case RegType.toggle: _values[f.key] = truthy(f.initial);
@@ -337,22 +535,32 @@ class _RegFormState extends State<RegForm> {
   Future<void> _submit() async {
     if (_busy) return;
     final out = <String, dynamic>{};
-    try {
-      final loose = _loose;
-      for (final f in widget.fields) {
-        if (f.visible != null && !f.visible!(loose)) { out[f.key] = null; continue; }
+    final loose = _loose;
+    for (final f in widget.fields) {
+      if (f.visible != null && !f.visible!(loose)) { out[f.key] = null; continue; }
+      try {
         final v = _value(f);
         if (f.required && v == null) throw 'Completează: ${f.label}';
+        if (f.max != null && v is String && v.length > f.max!) throw '${f.label}: cel mult ${f.max} caractere (acum ${v.length}).';
         out[f.key] = v;
+      } catch (message) {
+        setState(() { _invalidField = f.key; _error = '$message'; });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final fieldContext = _fieldKeys[f.key]?.currentContext;
+          if (fieldContext != null && fieldContext.mounted) {
+            Scrollable.ensureVisible(fieldContext, alignment: .12, duration: const Duration(milliseconds: 250));
+          }
+        });
+        return;
       }
-    } catch (message) {
-      setState(() => _error = '$message');
-      return;
     }
-    setState(() { _busy = true; _error = null; });
+    FocusScope.of(context).unfocus();
+    setState(() { _busy = true; _error = null; _invalidField = null; });
     try {
       await widget.onSubmit(out);
       if (mounted) widget.onDone();
+    } on RegDeclined {
+      // Nothing to say: the person chose not to go on.
     } catch (e) {
       if (mounted) setState(() => _error = e is String ? e : regError(e));
     } finally {
@@ -360,14 +568,29 @@ class _RegFormState extends State<RegForm> {
     }
   }
 
+  /// The keyboard button of a field: "next" while another typed field follows, "done" (which sends the
+  /// form, as the site's <form> does on Enter) on the last one.
+  bool _isLast(RegField f) {
+    final loose = _loose;
+    final typed = widget.fields.where((x) => x.type != RegType.toggle && x.type != RegType.select && x.type != RegType.date && (x.visible == null || x.visible!(loose)));
+    return typed.isNotEmpty && typed.last.key == f.key;
+  }
+
+  TextInputAction _action(bool last) => last ? TextInputAction.done : TextInputAction.next;
+
   Widget _field(RegField f) {
     Widget labelled(Widget child) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${f.label}${f.required ? ' *' : ''}', style: PaType.text(14, weight: FontWeight.w600)), const SizedBox(height: 6), child,
+          Text.rich(TextSpan(text: f.label, style: PaType.text(14, weight: FontWeight.w600), children: [
+            if (!f.required && !f.label.contains('opțional')) TextSpan(text: ' (opțional)', style: PaType.hint),
+          ])), const SizedBox(height: 6), child,
           if (f.hint != null) ...[const SizedBox(height: 4), Text(f.hint!, style: PaType.hint)],
         ]);
     switch (f.type) {
       case RegType.toggle:
-        return Row(children: [Expanded(child: Text(f.label, style: PaType.text(14, weight: FontWeight.w600))), const SizedBox(width: 12),
+        return Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(f.label, style: PaType.text(14, weight: FontWeight.w600)),
+              if (f.hint != null) Text(f.hint!, style: PaType.hint),
+            ])), const SizedBox(width: 12),
           PaSwitch(value: _values[f.key] == true, label: f.label, onChanged: (v) => setState(() => _values[f.key] = v))]);
       case RegType.select:
         return labelled(CustomSelect(value: str(_values[f.key]), placeholder: 'Alege', options: [if (!f.required) ('', '—'), ...f.options], onChanged: (v) => setState(() => _values[f.key] = v)));
@@ -375,12 +598,17 @@ class _RegFormState extends State<RegForm> {
         return labelled(UiDatePicker(value: str(_values[f.key]), required: f.required, onChanged: (v) => setState(() => _values[f.key] = v)));
       case RegType.minutes:
         return labelled(Row(children: [
-          Expanded(child: PaTextField(hint: 'ore', controller: _text['${f.key}.h'], keyboard: TextInputType.number)), const SizedBox(width: 8),
-          Expanded(child: PaTextField(hint: 'minute', controller: _text['${f.key}.m'], keyboard: TextInputType.number)),
+          Expanded(child: PaTextField(hint: 'ore', controller: _text['${f.key}.h'], keyboard: TextInputType.number, textInputAction: TextInputAction.next)), const SizedBox(width: 8),
+          Expanded(child: PaTextField(hint: 'minute', controller: _text['${f.key}.m'], keyboard: TextInputType.number,
+              textInputAction: _action(_isLast(f)), onSubmitted: _isLast(f) ? (_) => _submit() : null)),
         ]));
       default:
-        return labelled(PaTextField(controller: _text[f.key], maxLines: f.type == RegType.multiline ? 4 : 1,
+        // kit.tsx Field: a text input takes at most 300 characters, a textarea 5000, unless the field says otherwise.
+        final limit = switch (f.type) { RegType.text => f.max ?? 300, RegType.multiline => f.max ?? 5000, _ => null };
+        return labelled(PaTextField(controller: _text[f.key], maxLines: f.type == RegType.multiline ? 4 : 1, maxLength: limit,
             hint: f.type == RegType.time ? '14:30' : null,
+            textInputAction: f.type == RegType.multiline ? null : _action(_isLast(f)),
+            onSubmitted: f.type != RegType.multiline && _isLast(f) ? (_) => _submit() : null,
             keyboard: switch (f.type) { RegType.number => TextInputType.number, RegType.decimal || RegType.money => const TextInputType.numberWithOptions(decimal: true), RegType.multiline => TextInputType.multiline, _ => null }));
     }
   }
@@ -388,22 +616,87 @@ class _RegFormState extends State<RegForm> {
   @override
   Widget build(BuildContext context) {
     final loose = _loose;
-    return RegCol(gap: 14, [
+    final action = PaButton(widget.submit, kind: widget.danger ? PaBtnKind.red : PaBtnKind.blue, size: PaBtnSize.lg, block: true, busy: _busy, onTap: _submit);
+    final body = RegCol(gap: 14, [
       ?widget.header,
       if (widget.note != null) PaNote(widget.note, tone: PaNoteTone.blue),
-      for (final f in widget.fields) if (f.visible == null || f.visible!(loose)) _field(f),
-      if (_error != null) PaNote(_error, tone: PaNoteTone.red),
-      PaButton(widget.submit, kind: widget.danger ? PaBtnKind.red : PaBtnKind.blue, size: PaBtnSize.lg, block: true, busy: _busy, onTap: _submit),
+      for (final f in widget.fields)
+        if (f.visible == null || f.visible!(loose))
+          Column(key: _fieldKeys[f.key], crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _field(f),
+            if (_invalidField == f.key && _error != null)
+              Padding(padding: const EdgeInsets.only(top: 6), child: PaNote(_error, tone: PaNoteTone.red)),
+          ]),
+      if (!widget.pinAction && _invalidField == null && _error != null) PaNote(_error, tone: PaNoteTone.red),
+      if (!widget.pinAction) action,
     ]);
+    if (!widget.pinAction) return body;
+    return PaSheetFormBody(child: body, action: RegCol([
+      if (_invalidField == null && _error != null) PaNote(_error, tone: PaNoteTone.red),
+      action,
+    ]));
   }
 }
 
 /// Asks for a written reason; null when the person gave up.
 Future<String?> askReason(BuildContext context, String title, {String label = 'Motivul', String submit = 'Trimite', bool danger = false}) async {
   String? reason;
-  final ok = await regForm(context, title: title, submit: submit, danger: danger, fields: [RegField('reason', label, type: RegType.multiline, required: true)],
+  final ok = await regForm(context, title: title, submit: submit, danger: danger, done: null, fields: [RegField('reason', label, type: RegType.multiline, required: true)],
       onSubmit: (v) async => reason = v['reason']);
   return ok ? reason : null;
+}
+
+/// NumberSheet (kit.tsx): offers the next free number for [kind], explaining where it continues from,
+/// and lets the organization confirm or enter its own register number.
+Future<bool> askDocumentNumber(
+  BuildContext context,
+  RegAccess access, {
+  required String kind,
+  required String title,
+  required String submit,
+  required Future<void> Function(int? number) onSubmit,
+  String? done = 'Gata.',
+}) async {
+  Map<String, dynamic> info;
+  try {
+    info = asMap(await regApi.get(regPath(access.orgId, 'next-numbers')));
+  } catch (e) {
+    toast(regError(e, 'Nu am putut citi următorul număr.'), error: true);
+    return false;
+  }
+  if (!context.mounted) return false;
+  final next = info[kind];
+  final from = asMap(asMap(info['from'])[kind]);
+  final source = str(from['source']);
+  final why = switch (source) {
+    'last' => 'Continuăm de unde ați rămas: ultimul număr folosit e ${from['last']}, deci urmează ${from['next']}.',
+    'imported' => 'Continuăm după registrul importat din Excel: ultimul număr de acolo e ${from['last']}, deci urmează ${from['next']}.',
+    'start' => 'Pornim de la ${from['next']}, numărul de la care ați spus în Date să continuăm.',
+    'first' => 'E primul document de acest fel, deci pornim de la ${from['next']}. Dacă ați numerotat până acum pe hârtie sau în Word, scrieți în Date → Numerotarea documentelor de la ce număr continuăm.',
+    _ => '',
+  };
+  const hint = 'Puteți scrie și alt număr (de exemplu din registrul de intrări-ieșiri pe hârtie); un număr deja folosit e refuzat.';
+  return regForm(
+    context,
+    title: title,
+    submit: submit,
+    done: done,
+    fields: [
+      RegField(
+        'number',
+        'Numărul documentului',
+        type: RegType.number,
+        required: true,
+        initial: next == null ? '' : '$next',
+        hint: [if (why.isNotEmpty) why, hint].join(' '),
+      ),
+    ],
+    onSubmit: (v) async {
+      final n = v['number'] is int ? v['number'] as int : int.tryParse(str(v['number']));
+      if (n == null || n < 1 || n > 1000000) throw 'Numărul trebuie să fie un întreg între 1 și 1.000.000.';
+      await onSubmit(n);
+    },
+  );
 }
 
 // ── Files ───────────────────────────────────────────────────────────────────

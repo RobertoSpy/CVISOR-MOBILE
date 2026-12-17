@@ -16,7 +16,7 @@ import '../../core/ui/widgets.dart';
 import '../student/event_card.dart' show opportunityTypeLabel;
 import 'activity_chart.dart';
 import 'ak_kit.dart';
-
+import '../../core/ui/motion.dart';
 // The sheets the admin screens share: features/admin/opportunities/components (preview, statistics),
 // users/components (warning, deleting, new accounts) and the participants dialog.
 
@@ -229,7 +229,7 @@ class _StatBox extends StatelessWidget {
   Widget build(BuildContext context) => AkCard(
         flat: true, padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(value, style: PaType.disp(28, height: 1, color: color, tracking: 0)),
+          AnimatedNumberText(value, style: PaType.disp(28, height: 1, color: color, tracking: 0)),
           const SizedBox(height: 4),
           Text(label, style: PaType.text(12, color: Pa.muted)),
           if (hint != null) ...[const SizedBox(height: 4), Text(hint!, style: akHint)],
@@ -316,7 +316,14 @@ class _GiftSheetState extends State<_GiftSheet> {
   final _key = 'gift-${DateTime.now().microsecondsSinceEpoch}-${identityHashCode(Object())}';
   bool _busy = false;
   @override
-  void dispose() { _amount.dispose(); _reason.dispose(); super.dispose(); }
+  void initState() {
+    super.initState();
+    // The button repeats the amount as it is typed (UserActionSheets.tsx:156).
+    _amount.addListener(_onAmount);
+  }
+  void _onAmount() { if (mounted) setState(() {}); }
+  @override
+  void dispose() { _amount.removeListener(_onAmount); _amount.dispose(); _reason.dispose(); super.dispose(); }
 
   Future<void> _give() async {
     final n = int.tryParse(_amount.text.trim());
@@ -340,7 +347,7 @@ class _GiftSheetState extends State<_GiftSheet> {
         title: 'Credite cadou',
         footer: [
           AkButton('Renunță', kind: AkBtnKind.ghost, onTap: () => Navigator.of(context).pop()),
-          AkButton(_busy ? 'Se trimite…' : 'Dă credite', enabled: !_busy, onTap: _give),
+          AkButton(_busy ? 'Se trimite…' : 'Dă ${_amount.text.isEmpty ? '0' : _amount.text} credite', enabled: !_busy, onTap: _give),
         ],
         children: [
           Text('${widget.name} le primește imediat, cu motivul de mai jos în notificare. Nu contează în clasamentul sezonului.', style: akSub),
@@ -570,6 +577,12 @@ class _ParticipantsDialogState extends State<_ParticipantsDialog> {
   bool _loading = true, _failed = false;
   String _tab = 'participants', _filter = 'all';
   int? _updating;
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
+  @override
+  void dispose() {
+    _undo.dispose();
+    super.dispose();
+  }
   String get _base => '/api/admin/users/opportunities/${widget.oppId}';
 
   @override
@@ -593,17 +606,14 @@ class _ParticipantsDialogState extends State<_ParticipantsDialog> {
   Future<void> _remove(Map<String, dynamic> p) async {
     final ok = await confirmSheet(context, title: 'Elimini participantul?', message: 'Sigur dorești să elimini pe ${str(p['name'])} din acest eveniment?', confirm: 'Elimină', danger: true);
     if (!ok) return;
+    if (!mounted) return;
     final id = toInt(p['userId']);
-    setState(() => _updating = id);
-    try {
-      await api.delete('$_base/participants/$id');
-      if (mounted) setState(() => _people.removeWhere((x) => toInt(x['userId']) == id));
-      toast('Participant eliminat.', success: true);
-    } catch (e) {
-      toast(errMsg(e, 'Eroare la eliminare'), error: true);
-    } finally {
-      if (mounted) setState(() => _updating = null);
-    }
+    _undo.remove(context, id, message: 'Participant eliminat.',
+        onError: (e) => toast(errMsg(e, 'Eroare la eliminare'), error: true),
+        commit: () async {
+          await api.delete('$_base/participants/$id');
+          if (mounted) setState(() => _people.removeWhere((x) => toInt(x['userId']) == id));
+        });
   }
 
   Future<void> _status(Map<String, dynamic> p, String status) async {
@@ -623,7 +633,7 @@ class _ParticipantsDialogState extends State<_ParticipantsDialog> {
   @override
   Widget build(BuildContext context) {
     final volunteers = _people.where(_isVolunteer).length;
-    final inTab = _people.where((p) => _tab == 'volunteers' ? _isVolunteer(p) : !_isVolunteer(p)).toList();
+    final inTab = _undo.visible(_people, (p) => toInt(p['userId'])).where((p) => _tab == 'volunteers' ? _isVolunteer(p) : !_isVolunteer(p)).toList();
     int count(String k) => k == 'all' ? inTab.length : inTab.where((p) => p['status'] == k).length;
     final visible = _filter == 'all' ? inTab : inTab.where((p) => p['status'] == _filter).toList();
     const cards = [('all', 'Total', Color(0xFF111827)), ('accepted', 'Acceptați', Color(0xFF059669)), ('pending', 'În așteptare', Color(0xFFD97706)), ('rejected', 'Respinși', Color(0xFFDC2626))];
@@ -636,7 +646,7 @@ class _ParticipantsDialogState extends State<_ParticipantsDialog> {
         PaButton('Încearcă din nou', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _fetch),
       ]));
     } else if (_loading) {
-      body = Padding(padding: const EdgeInsets.all(48), child: Text('Se încarcă...', textAlign: TextAlign.center, style: PaType.text(14, color: _gray.g400)));
+      body = const Padding(padding: EdgeInsets.all(16), child: AkSkeletons(count: 4, height: 64)); // skeleton while the list loads
     } else if (_people.isEmpty) {
       body = Padding(padding: const EdgeInsets.all(48), child: Column(children: [
         const Text('👥', style: TextStyle(fontSize: 36)),
@@ -649,15 +659,13 @@ class _ParticipantsDialogState extends State<_ParticipantsDialog> {
       body = Container(
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: _gray.g100)),
         clipBehavior: Clip.antiAlias,
-        child: Column(children: [
-          for (var i = 0; i < visible.length; i++) ...[
-            if (i > 0) Container(height: 1, color: _gray.g50),
-            _PersonRow(p: visible[i], busy: _updating == toInt(visible[i]['userId']), volunteers: _tab == 'volunteers',
-                onAccept: () => _status(visible[i], 'accepted'), onReject: () => _status(visible[i], 'rejected'),
-                onReport: () => showDialog(context: context, useRootNavigator: true, barrierColor: const Color(0x800F172A), builder: (_) => _ReportDialog(oppId: widget.oppId, person: visible[i])),
-                onRemove: () => _remove(visible[i])),
-          ],
-        ]),
+        child: AnimatedReorderList<Map<String, dynamic>>(
+          items: visible, keyOf: (p) => '${p['userId']}', separator: Container(height: 1, color: _gray.g50),
+          itemBuilder: (_, p) => _PersonRow(p: p, busy: _updating == toInt(p['userId']), volunteers: _tab == 'volunteers',
+              onAccept: () => _status(p, 'accepted'), onReject: () => _status(p, 'rejected'),
+              onReport: () => showDialog(context: context, useRootNavigator: true, barrierColor: const Color(0x800F172A), builder: (_) => _ReportDialog(oppId: widget.oppId, person: p)),
+              onRemove: () => _remove(p)),
+        ),
       );
     }
 
@@ -678,14 +686,12 @@ class _ParticipantsDialogState extends State<_ParticipantsDialog> {
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(color: _slate.s100, borderRadius: BorderRadius.circular(999)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    child: SlidingTabIndicator(index: _tab == 'volunteers' ? 1 : 0, indicator: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))]), tabs: [
                       for (final t in ['participants', 'volunteers']) PaPressable(
-                        onTap: () => setState(() { _tab = t; _filter = 'all'; }), scale: 1,
+                        onTap: () => setState(() { _tab = t; _filter = 'all'; }),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(color: _tab == t ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(999),
-                              boxShadow: _tab == t ? const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))] : null),
-                          child: Text(t == 'participants' ? 'Participanți (${_people.length - volunteers})' : 'Voluntari ($volunteers)',
+                                                    child: Text(t == 'participants' ? 'Participanți (${_people.length - volunteers})' : 'Voluntari ($volunteers)',
                               style: PaType.text(14, weight: FontWeight.w600, color: _tab == t ? const Color(0xFF1D4ED8) : _slate.s500)),
                         ),
                       ),
@@ -695,13 +701,13 @@ class _ParticipantsDialogState extends State<_ParticipantsDialog> {
                 ],
                 AkGrid(gap: 12, children: [
                   for (final c in cards) PaPressable(
-                    onTap: () => setState(() => _filter = c.$1), scale: 1,
+                    onTap: () => setState(() => _filter = c.$1),
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(color: _filter == c.$1 ? const Color(0x99EFF6FF) : Colors.white, borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: _filter == c.$1 ? const Color(0xFF60A5FA) : _gray.g100)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${count(c.$1)}', style: PaType.text(24, weight: FontWeight.w700, color: c.$3, height: 1.33)),
+                        AnimatedNumberText('${count(c.$1)}', style: PaType.text(24, weight: FontWeight.w700, color: c.$3, height: 1.33)),
                         Text(c.$2, style: PaType.text(12, weight: FontWeight.w600, color: _gray.g500)),
                       ]),
                     ),
@@ -788,7 +794,7 @@ class _PersonRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             PaPressable(
-              onTap: str(p['slug']).isNotEmpty ? () => openExternal('${Env.siteBase}/cv/${p['slug']}') : null, scale: 1,
+              onTap: str(p['slug']).isNotEmpty ? () => openExternal('${Env.siteBase}/cv/${p['slug']}') : null,
               child: Text(name.isNotEmpty ? name : 'Profil necompletat', maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(14, weight: FontWeight.w700, color: _gray.g900)),
             ),
             if (str(p['headline']).isNotEmpty) Text(str(p['headline']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(12, color: _gray.g400)),
@@ -796,7 +802,7 @@ class _PersonRow extends StatelessWidget {
             if (volunteers) Text('${str(p['departmentName']).isNotEmpty ? str(p['departmentName']) : '—'}${p['role'] == 'project_manager' ? ' · PM' : ''}', style: PaType.text(12, color: _gray.g600)),
             if (str(p['externalResumeUrl']).isNotEmpty)
               PaPressable(
-                onTap: () => openExternal(mediaUrl(str(p['externalResumeUrl']))), scale: 1,
+                onTap: () => openExternal(mediaUrl(str(p['externalResumeUrl']))),
                 child: Padding(padding: const EdgeInsets.only(top: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(PhosphorIconsFill.filePdf, size: 12, color: Color(0xFFEF4444)),
                   const SizedBox(width: 4),

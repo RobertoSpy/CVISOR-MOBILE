@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'package:dio/dio.dart' show FormData;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,9 @@ import '../../core/ui/pa_icon.dart';
 import '../../core/ui/sheets.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
+import '../common/badges.dart' show badgeEmoji, badgeName;
+import '../common/image_lightbox.dart';
+import '../organization/org_a_modals.dart' show showBadgeUnlock;
 import '../shells.dart';
 import 'event_card.dart';
 import 'student_common.dart';
@@ -86,19 +90,19 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
       final data = asMap(await api.get('/api/students/opportunities/${widget.id}', widget.source != null ? {'source': widget.source} : null));
       final o = data['opportunity'] is Map ? asMap(data['opportunity']) : data;
       final roles = o['type'] == 'recrutare' ? ['volunteer'] : (o['recruiting_roles'] is List && (o['recruiting_roles'] as List).isNotEmpty) ? (o['recruiting_roles'] as List).map((e) => '$e').toList() : ['participant'];
-      setState(() {
+      if (mounted) { setState(() {
         _opp = o;
         _count = o['participant_count'] == null ? null : toInt(o['participant_count']);
         _applied = truthy(data['applied']);
         _status = data['applicationStatus']?.toString();
         _role = roles.first;
-      });
+      }); }
       if (o['type'] == 'recrutare' || (o['recruiting_roles'] is List && (o['recruiting_roles'] as List).contains('volunteer'))) {
         final orgId = str(o['organization_id'] ?? o['user_id']);
         try {
           final depts = asList(asMap(await api.get('/api/departments/opportunity/${widget.id}'))['departments']);
           if (depts.isNotEmpty) {
-            setState(() => _depts = depts);
+            if (mounted) setState(() => _depts = depts);
           } else if (orgId.isNotEmpty) {
             final pub = asList(asMap(await api.get('/api/departments/public/$orgId'))['departments']);
             if (mounted) setState(() => _depts = pub);
@@ -134,15 +138,23 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
     setState(() => _busy = true);
     try {
       final data = asMap(await api.post('/api/applications', {'opportunityId': widget.id, 'role': role, 'departmentId': deptId, 'externalResumeUrl': resume}));
-      setState(() {
+      if (mounted) { setState(() {
         _applied = true; _status = 'pending'; _appliedRole = role;
         if (deptId != null) _appliedDepts = [..._appliedDepts, deptId];
         if (data['participantCount'] != null) _count = toInt(data['participantCount']);
-      });
+      }); }
       if (mounted) Navigator.of(context, rootNavigator: true).pop();
       toast(d.s('event.appliedToast'), success: true);
-      for (final b in asList(data['unlockedBadges'])) {
-        toast('${b['name'] ?? b['code']} 🎖️', success: true, duration: const Duration(seconds: 5));
+      // page.tsx:177-182: the first badge opens the congratulations card, the rest are toasts.
+      final badges = asList(data['unlockedBadges']).map(asMap).toList();
+      for (final b in badges.skip(1)) {
+        final code = str(b['code']);
+        toast('${badgeName(code, fallback: b['name']?.toString(), locale: d.locale)} ${badgeEmoji(code)}', success: true, duration: const Duration(seconds: 5));
+      }
+      if (badges.isNotEmpty && mounted) {
+        final code = str(badges.first['code']);
+        final name = badgeName(code, fallback: badges.first['name']?.toString(), locale: d.locale);
+        showBadgeUnlock(context, code: code, emoji: badgeEmoji(code), name: name, message: d.t('dashboard.congratsBadge', {'badge': name}));
       }
       revalidate(ref, key('/api/applications', {'me': 1}));
     } catch (e) {
@@ -164,7 +176,7 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
     setState(() => _busy = true);
     try {
       await api.delete(deptId != null ? '/api/applications/${widget.id}?departmentId=$deptId' : '/api/applications/${widget.id}');
-      setState(() {
+      if (mounted) { setState(() {
         if (deptId != null && _appliedDepts.length > 1) {
           _appliedDepts = _appliedDepts.where((x) => x != deptId).toList();
         } else {
@@ -172,7 +184,7 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
         }
         _count = _count == null ? null : (_count! - 1).clamp(0, 1 << 30);
         _opp = {...?_opp, 'withdrawCount': toInt(_opp?['withdrawCount']) + 1};
-      });
+      }); }
       toast(d.s('event.withdrawnToast'), success: true);
       revalidate(ref, key('/api/applications', {'me': 1}));
     } catch (e) {
@@ -201,9 +213,10 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
     final profile = ref.watch(currentProfileProvider);
     final verified = isVerifiedStudent(ref);
     final type = opp['type']?.toString();
-    final org = str(opp['org_name'] ?? opp['orgName'] ?? opp['organization_name']);
+    final isOfficial = truthy(opp['is_admin_opportunity']);
+    // CVISOR's events carry the official page's own name (the server gives it); "CVISOR" only while none is chosen.
+    final org = str(opp['org_name'] ?? opp['orgName'] ?? opp['organization_name'], isOfficial ? 'CVISOR' : '');
     final orgRef = opp['organizer_slug'] ?? opp['organization_id'] ?? opp['user_id'];
-    final isOfficial = truthy(opp['is_admin_opportunity']) || org == 'ADMIN CVISOR';
     final kind = truthy(opp['is_program']) ? d.s('$ev.program') : opportunityTypeLabel(d, type);
     final isMeeting = type == 'sedinta', isAnn = type == 'anunt', isRec = type == 'recrutare', isParty = type == 'petrecere';
     final countHidden = opp['participant_count'] == null && _count == null;
@@ -236,10 +249,16 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
 
     Widget action;
     if (isMeeting) {
-      action = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        note(d.s('$ev.meeting'), d.s('$ev.meetingBody'), PaNoteTone.blue),
-        if (!isExpired) ...[const SizedBox(height: 10), PaButton(d.s('$ev.showQr'), icon: 'qr', size: PaBtnSize.lg, block: true, onTap: () => context.push('/app/checkin'))],
-      ]);
+      // One button keeps the bar small; what a meeting is and the QR open in a sheet.
+      action = truthy(opp['meetingPresent'])
+          ? PaNote(null, child: Text(d.s('$ev.meetingPresent'), style: const TextStyle(fontWeight: FontWeight.w700)))
+          : PaButton(d.s('$ev.meetingOpen'), icon: 'qr', size: PaBtnSize.lg, block: true, onTap: () => showPaSheet<void>(context, title: d.s('$ev.meeting'), builder: (ctx) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(d.s('$ev.meetingBody'), style: PaType.sub.copyWith(fontSize: 14, height: 1.5)),
+                const SizedBox(height: 14),
+                isExpired ? PaNote(d.s('$ev.expired'), tone: PaNoteTone.blue)
+                    : PaButton(d.s('$ev.showQr'), icon: 'qr', size: PaBtnSize.lg, block: true, onTap: () { Navigator.of(ctx).pop(); context.push('/app/checkin'); }),
+              ])));
     } else if (isAnn) {
       action = str(opp['cta_url']).isNotEmpty
           ? PaButton(d.s('$ev.openAnnouncement'), trailingIcon: 'link', size: PaBtnSize.lg, block: true, onTap: () => launchUrl(Uri.parse(opp['cta_url']), mode: LaunchMode.externalApplication))
@@ -286,7 +305,7 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
           PaSegmented(items: [for (final r in choice) r == 'volunteer' ? d.s('$ev.asVolunteer') : d.s('$ev.asParticipant')], index: choice.indexOf(_role).clamp(0, choice.length - 1), onChanged: (i) => setState(() => _role = choice[i])),
           const SizedBox(height: 10),
         ],
-        PaButton(isParty && _role == 'participant' ? d.s('$ev.join') : d.s('$ev.apply', {'role': roleWord(_role)}), size: PaBtnSize.lg, block: true, onTap: _busy ? null : () => _openApply(opp, isOfficial ? 'CVISOR' : org)),
+        PaButton(isParty && _role == 'participant' ? d.s('$ev.join') : d.s('$ev.apply', {'role': roleWord(_role)}), size: PaBtnSize.lg, block: true, onTap: _busy ? null : () => _openApply(opp, org)),
       ]);
     }
 
@@ -294,7 +313,7 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
       if (whenText != null) (truthy(opp['is_program']) ? d.s('$ev.program') : d.s('$ev.when'), whenText,
           [opp['event_time'], opp['duration_hours'] != null ? d.s('$ev.hours', {'n': opp['duration_hours']}) : null].where((x) => x != null && '$x'.isNotEmpty).join(' · '), null),
       if (place != null && place.isNotEmpty) (d.s('$ev.where'), place, null, !truthy(opp['event_is_online']) && opp['location'] != null
-          ? PaPressable(onTap: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent([opp['location'], opp['city']].where((x) => x != null).join(', '))}'), mode: LaunchMode.externalApplication), scale: 1,
+          ? PaPressable(onTap: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent([opp['location'], opp['city']].where((x) => x != null).join(', '))}'), mode: LaunchMode.externalApplication),
               child: Text(d.s('$ev.openMaps'), style: PaType.text(13, weight: FontWeight.w600, color: Pa.b700))) : null),
       if (!isAnn && !isMeeting && !ticketed) (d.s('$ev.seats'), isFull ? d.s('$ev.full') : spots > 0 && !countHidden ? d.s('$ev.seatsFree', {'n': (spotsLeft ?? 0).clamp(0, 1 << 30), 'total': spots}) : d.s('$ev.unlimited'),
           resolvedAudience(opp) == 'students' ? d.s('$ev.studentsOnly') : d.s('$ev.openToAll'), null),
@@ -303,14 +322,17 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
     ];
 
     final bottom = MediaQuery.paddingOf(context).bottom;
+    // On a phone the tab bar floats over the page's end: the pinned action sits above it.
+    final tab = ShellScope.tabbarOf(context);
     return Stack(children: [
       PaPage(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 220 + bottom),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, (tab ? 254 : 220) + bottom),
         onRefresh: _load,
         children: [
           Bleed(child: PaCover(
             tone: CoverTone.forType(type), seed: opp['id'] ?? 0, banner: banner, height: 240, wave: true,
             child: Positioned.fill(child: Stack(children: [
+              BannerZoom(src: str(opp['banner_original']).isNotEmpty ? str(opp['banner_original']) : banner, title: str(opp['title']), bottom: toInt(opp['viewCount']) >= 50 ? 68 : 28),
               Positioned(top: 16, left: 16, right: 16, child: Row(children: [
                 back, const Spacer(),
                 PaIconButton('flag', label: d.s('$ev.report'), onTap: () => openReportSheet(context, ref, type: 'opportunity', id: widget.id, name: str(opp['title']))),
@@ -338,10 +360,10 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
               PaPressable(
                 onTap: orgRef == null ? null : () => context.push('/app/organizations/$orgRef'), scale: .99,
                 child: Row(children: [
-                  PaAvatar(name: isOfficial ? 'CV' : org, url: opp['org_avatar_url']?.toString(), size: 40),
+                  PaAvatar(name: org, url: opp['org_avatar_url']?.toString(), size: 40),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(isOfficial ? 'CVISOR' : org, style: PaType.title),
+                    Text(org, style: PaType.title),
                     if (isOfficial || opp['org_recognized_by'] != null) Text(isOfficial ? d.s('$ev.official') : d.s('$ev.recognizedBy', {'fac': opp['org_recognized_by']}), style: PaType.sub),
                   ])),
                   if (truthy(opp['org_is_verified'])) Container(width: 22, height: 22, decoration: const BoxDecoration(color: Pa.b600, shape: BoxShape.circle), child: const Center(child: PaIcon('check', size: 13, color: Colors.white, strokeWidth: 3))),
@@ -369,7 +391,7 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
             Text(d.s('$ev.about'), style: PaType.h3),
             const SizedBox(height: 8),
             PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(str(opp['description']), maxLines: _expanded ? null : 3, overflow: _expanded ? null : TextOverflow.ellipsis, style: PaType.text(15, color: Pa.muted, height: 1.6)),
+              AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topLeft, child: Text(str(opp['description']), maxLines: _expanded ? null : 3, overflow: _expanded ? null : TextOverflow.ellipsis, style: PaType.text(15, color: Pa.muted, height: 1.6))),
               if (str(opp['description']).length > 220) ...[const SizedBox(height: 8), PaLinkButton(_expanded ? d.s('$ev.readLess') : d.s('$ev.readMore'), onTap: () => setState(() => _expanded = !_expanded))],
             ])),
           ]),
@@ -408,8 +430,8 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
       ),
       // .actbar: the action pinned to the bottom edge
       Positioned(left: 0, right: 0, bottom: 0, child: PaRise(child: Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .45),
-        padding: EdgeInsets.fromLTRB(16, 14, 16, 22 + bottom),
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .45 + (tab ? 88 : 0)),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, (tab ? 110 : 22) + bottom),
         decoration: const BoxDecoration(color: Color(0xF7FFFFFF), border: Border(top: BorderSide(color: Pa.line)),
             boxShadow: [BoxShadow(color: Color(0x59172B63), blurRadius: 30, spreadRadius: -20, offset: Offset(0, -12))]),
         child: SingleChildScrollView(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: action))),
@@ -530,7 +552,7 @@ class FaqItem extends StatelessWidget {
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: Pa.shadow),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PaPressable(
-            onTap: onTap, scale: 1,
+            onTap: onTap,
             child: Container(
               constraints: const BoxConstraints(minHeight: 54), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(children: [
@@ -540,7 +562,7 @@ class FaqItem extends StatelessWidget {
               ]),
             ),
           ),
-          if (open && a.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: Text(a, style: PaType.text(14, color: Pa.muted, height: 1.5))),
+          ExpandableSection(open: open && a.isNotEmpty, child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: Text(a, style: PaType.text(14, color: Pa.muted, height: 1.5)))),
         ]),
       );
 }
@@ -572,11 +594,11 @@ class _ApplySheetState extends ConsumerState<_ApplySheet> {
     if (f == null) return;
     if (!f.name.toLowerCase().endsWith('.pdf')) { setState(() => _resumeError = d.s('applySheet.cvOnlyPdf')); return; }
     if (f.size > 5 * 1024 * 1024) { setState(() => _resumeError = d.s('applySheet.cvTooBig')); return; }
-    setState(() { _resumeError = ''; _uploading = true; });
+    if (mounted) setState(() { _resumeError = ''; _uploading = true; });
     try {
       final form = FormData.fromMap({'file': multipartFile(f)});
       final r = asMap(await api.post('/api/upload/resume', form));
-      setState(() => _resume = str(r['url']));
+      if (mounted) setState(() => _resume = str(r['url']));
     } catch (e) {
       setState(() => _resumeError = e is ApiError ? e.message : d.s('applySheet.cvFailed'));
     } finally {

@@ -60,11 +60,38 @@ export async function expectText(page, text, opts) { await findText(page, text, 
 
 /** Scroll the Flutter surface (including a bottom sheet) until a painted label is reachable. */
 export async function revealText(page, text, { partial = false, last = true } = {}) {
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const matches = (await texts(page)).filter(t => partial ? t.t.includes(text) : t.t === text);
+  let before = null;
+  for (let attempt = 0; attempt < 14; attempt++) {
+    const all = await texts(page);
+    const matches = all.filter(t => partial ? t.t.includes(text) : t.t === text);
     const t = last ? matches.at(-1) : matches[0];
     const { width, height } = page.viewportSize();
-    if (t && t.y >= 76 && t.y + t.h < height - 20) return t;
+    if (t && t.y >= 76 && t.y + t.h < height - 20) {
+      // The floating tab bar covers the last 90px of a signed-in page: scroll the text out from under it. A text that
+      // does not move (a pinned action, a tab) is where it will stay.
+      const covered = t.y + t.h > height - 90 && all.some(x => x.t === 'Acasă' && x.y > height - 60);
+      if (!covered || (before !== null && Math.abs(t.y - before) < 1)) return t;
+      before = t.y;
+      await page.mouse.move(width / 2, height / 2);
+      await page.mouse.wheel(0, 200);
+      await page.waitForTimeout(250);
+      continue;
+    }
+    // Flutter web's nested modal-sheet scroll view does not consistently react to
+    // synthetic wheel events. Drag the sheet content when the target is clipped.
+    const stuck = t && before !== null && Math.abs(t.y - before) < 1;
+    before = t ? t.y : null;
+    if (stuck && (t.y < 76 || t.y + t.h >= height - 20)) {
+      const x = Math.min(width - 24, Math.max(24, t.x + t.w / 2));
+      const y = t.y < 76 ? Math.round(height * 0.38) : Math.round(height * 0.68);
+      const delta = t.y < 76 ? 180 : -180;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + delta, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(250);
+      continue;
+    }
     await page.mouse.move(width / 2, height / 2);
     await page.mouse.wheel(0, t ? Math.max(-450, Math.min(450, t.y - height / 3)) : 350);
     await page.waitForTimeout(200);

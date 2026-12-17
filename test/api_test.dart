@@ -45,6 +45,7 @@ void main() {
   });
   test('protected session management is not confused with the public session probe', () {
     expect(isAuthEndpoint('/api/auth/session?check=1'), true);
+    expect(isAuthEndpoint('/api/auth/google/native'), true);
     expect(isAuthEndpoint('/api/auth/sessions'), false);
     expect(isAuthEndpoint('/api/auth/sessions/logout-other-devices'), false);
   });

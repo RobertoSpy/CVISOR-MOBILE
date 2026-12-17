@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import 'org_b_common.dart';
 import 'org_b_volunteer_sheets.dart';
+import 'registry_availability.dart';
 
 // app/(organization)/organization/students/page.tsx: the team ("Echipa"), the volunteers by status,
 // their actions, adding and ending in bulk.
@@ -227,6 +229,8 @@ class _OrgBTeamScreenState extends ConsumerState<OrgBTeamScreen> {
           for (final e in orgBEngagement.entries) (e.key, e.value.$1, false),
         ]),
         PaChip(d.t('$c.departments'), onTap: () => context.push('/organization/profile?edit=departments')),
+        PaChip(d.t('$c.invitations'), onTap: () => context.push('/organization/invitations')),
+        PaChip(d.t('orgAwards.link'), onTap: () => context.push('/organization/distinctii')),
         if (_tab == 'active' && counts['active']! > 0)
           PaLinkButton(_selecting ? d.t('$c.done') : d.t('$c.selectMany'), onTap: () => setState(() { _selecting = !_selecting; _selected.clear(); })),
       ]),
@@ -237,14 +241,14 @@ class _OrgBTeamScreenState extends ConsumerState<OrgBTeamScreen> {
         child: Text(_tab == 'requests' ? d.t('$c.emptyRequests') : d.t('$c.empty'), textAlign: TextAlign.center, style: PaType.sub.copyWith(fontSize: 14)),
       )
       else orgBStack(gap: 12, [
-        for (var i = 0; i < visible.length && i < _shown; i++) PaRise(key: ValueKey('$_tab-${visible[i]['student_id']}'), index: i, child: card(visible[i])),
+        AnimatedReorderList<Map<String, dynamic>>(items: visible.take(_shown).toList(), keyOf: (v) => '${v['student_id']}', spacing: 16, itemBuilder: (context, v) => card(v)),
         if (visible.length > _shown) Padding(padding: const EdgeInsets.only(top: 4), child: PaButton(d.t('orgApp.events.more'), kind: PaBtnKind.soft, block: true, onTap: () => setState(() => _shown += _page))),
       ]),
       PaCard(
         onTap: () => context.push('/organization/registru-voluntari'),
         child: OrgBRow(
           leading: const PaIco('register'), title: d.t('$c.register'), titleWeight: FontWeight.w700,
-          tail: orgBContractsLaunched ? const PaIcon('chevron', size: 20, color: Pa.b300) : PaStatus(d.t('$c.soon')),
+          tail: ref.watch(organizationRegistryAvailable) ? const PaIcon('chevron', size: 20, color: Pa.b300) : PaStatus(d.t('$c.soon')),
         ),
       ),
     ];

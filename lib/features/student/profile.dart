@@ -13,7 +13,7 @@ import '../../core/theme/type.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
-import '../common/profile_previews.dart';
+import '../organization/org_b_volunteer.dart' show OrgBStudentPreview;
 import 'profile_editors.dart';
 import '../shells.dart';
 import 'student_common.dart';
@@ -75,6 +75,12 @@ class StudentProfileScreen extends ConsumerWidget {
     final name = str(profile['name'], str(profile['full_name'], current.name));
     final preview = <String, dynamic>{
       ...profile,
+      // page.tsx livePreview: no address on the own profile; the networks in SOCIAL_PLATFORMS order.
+      'email': null,
+      'social': {
+        for (final network in ['instagram', 'facebook', 'tiktok', 'linkedin'])
+          if (str(asMap(profile['social'])[network]).isNotEmpty) network: asMap(profile['social'])[network],
+      },
       'points': points,
       'badges': badges,
     };
@@ -86,8 +92,18 @@ class StudentProfileScreen extends ConsumerWidget {
         _StatusStage(profile: profile, points: points, badges: badges),
         _ProfileCompletion(pct: pct, missing: studentMissing(profile)),
         // The profile as it looks to others; the pen on each section opens that section's editor.
-        StudentProfilePreview(profile: preview, topPadding: 24, onEditSection: (s) => _editorsKey.currentState?.open(s),
-            editLabel: (s) => s == 'photo' ? d.s('profile.changePhoto') : d.s('profile.editSection', {'section': d.s('profile.${s == 'studies' ? 'studies' : s}')})),
+        Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: OrgBStudentPreview(
+            profile: preview,
+            onEditSection: (s) => _editorsKey.currentState?.open(s),
+            cardActions: _CvActions(reached: pct >= studentCompletionThreshold),
+            emptyLabel: d.s('profile.empty'),
+            editLabel: (s) => s == 'photo'
+                ? d.s('profile.changePhoto')
+                : d.s('profile.editSection', {'section': s == 'languages' ? d.t('profileWizard.languages.title') : d.s('profile.$s')}),
+          ),
+        ),
         StudentProfileEditors(key: _editorsKey, profile: profile, initialSection: section, buttons: false, onSaved: () => _refresh(ref)),
         PaCard(
           pad: true,
@@ -121,7 +137,11 @@ class _StatusStage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(dictProvider);
-    final honors = asList(asMap(ref.watch(swr(cvMeKey)).value)['honors']).map((h) => str(h['name'])).where((n) => n.isNotEmpty);
+    final cvMe = asMap(ref.watch(swr(cvMeKey)).value);
+    final honors = [
+      ...asList(cvMe['honors']).map((h) => str(h['name'])),
+      ...asList(cvMe['org_awards']).map((a) => d.t('orgAwards.kinds.${a['kind']}.name')),
+    ].where((n) => n.isNotEmpty);
     final verified = truthy(profile['is_verified_student']);
     final line = [str(profile['university_short_name']), str(profile['faculty_name'])].where((x) => x.isNotEmpty).join(', ');
     final role = asMap(profile['active_volunteer_role']);
@@ -236,4 +256,46 @@ class _DashedPill extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DashedPill oldDelegate) => oldDelegate.color != color;
+}
+
+
+/// page.tsx:673-682 `cardActions`: preview and edit the CV, both locked below the completion threshold.
+class _CvActions extends ConsumerWidget {
+  const _CvActions({required this.reached});
+  final bool reached;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.watch(dictProvider);
+    final color = reached ? const Color(0xFF1D4ED8) : const Color(0xFF94A3B8);
+    Widget link(String icon, String label, String path) => PaPressable(
+          enabled: reached,
+          onTap: reached ? () => context.push(path) : null,
+          semanticLabel: label,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              PaIcon(icon, size: 14, color: color),
+              const SizedBox(width: 4),
+              Text(label, style: PaType.text(12, weight: FontWeight.w600, color: color)),
+            ]),
+          ),
+        );
+    return Semantics(
+      container: true,
+      label: d.s('profile.cvTitle'),
+      child: Column(children: [
+        Wrap(alignment: WrapAlignment.center, spacing: 16, children: [
+          // CvPreviewSheet: the phone opens the CV preview screen.
+          link('eye', d.s('profile.cvPreview'), '/app/cv/preview'),
+          link('edit', d.s('profile.cvEdit'), '/app/cv'),
+        ]),
+        if (!reached)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(d.s('profile.cvLocked', {'n': studentCompletionThreshold}),
+                textAlign: TextAlign.center, style: PaType.text(12, color: const Color(0xFF64748B))),
+          ),
+      ]),
+    );
+  }
 }

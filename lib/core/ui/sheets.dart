@@ -207,7 +207,7 @@ class _ShareState extends ConsumerState<_Share> {
           Expanded(child: Text(widget.url.replaceFirst(RegExp(r'^https?://'), ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(14, weight: FontWeight.w600, color: Pa.b800))),
           PaButton(_copied ? d.s('common.copied') : d.s('common.copy'), icon: _copied ? 'check' : 'copy', size: PaBtnSize.sm, onTap: () async {
             await Clipboard.setData(ClipboardData(text: widget.url));
-            setState(() => _copied = true);
+            if (mounted) setState(() => _copied = true);
             toast(d.s('share.linkCopied'), success: true);
             widget.onShared?.call();
             Future.delayed(const Duration(milliseconds: 1800), () { if (mounted) setState(() => _copied = false); });
@@ -258,7 +258,7 @@ class _ReportState extends ConsumerState<_Report> {
     setState(() => _loading = true);
     try {
       await api.post('/api/users/report', {'targetType': widget.type, 'targetId': widget.id, 'reason': _reason, 'description': _text.text});
-      setState(() => _sent = true);
+      if (mounted) setState(() => _sent = true);
     } catch (e) {
       toast(e is ApiError ? e.message : d.t('reportModal.sendFailed'), error: true);
     } finally {

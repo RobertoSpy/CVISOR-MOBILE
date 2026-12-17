@@ -11,16 +11,17 @@ import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
-import 'home.dart' show PaPane;
 import '../registry/reg_screens.dart' show RegistryLinks;
+import '../registry/reg_kit.dart' show contractStatusLabels;
 import 'more_kit.dart';
 import 'student_common.dart';
-
+import '../../core/ui/motion.dart';
 // app/(student)/app/parcurs/page.tsx: the student's volunteer path (Student-Parcurs).
 
 final _teamKey = key('/api/volunteers/me');
 final _meetingsKey = key('/api/volunteers/meetings');
 final _appsKey = key('/api/applications', {'me': 1});
+final _contractsKey = key('/api/registry/me/contracts');
 
 String _s(dynamic v) => v == null ? '' : '$v';
 
@@ -48,11 +49,15 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
     final team = ref.watch(swr(_teamKey));
     final meetingsV = ref.watch(swr(_meetingsKey));
     final appsV = ref.watch(swr(_appsKey));
+    // The membership and the contract are two things: the card says both, so "member" and "no contract yet" never look contradictory.
+    final contracts = asList(asMap(ref.watch(swr(_contractsKey)).value)['contracts']);
+    Map<String, dynamic>? contractOf(int orgId) => contracts.where((k) => toInt(k['org_id']) == orgId && k['status'] != 'draft' && k['status'] != 'terminated').firstOrNull;
 
     final today = bucharestDay();
     final month = today.substring(0, 7);
     final all = asList(asMap(team.value)['memberships']);
     final memberships = all.where((x) => x['status'] != 'former' && x['status'] != 'invited').toList();
+    final invitedTo = all.where((x) => x['status'] == 'invited').toList();
     final pastOrgs = all.where((x) => x['status'] == 'former').toList()..sort((a, b) => _s(b['end_date']).compareTo(_s(a['end_date'])));
     final memberOrgs = memberships.where((x) => x['status'] == 'active').map((x) => _s(x['org_name'])).toSet();
     final allMeetings = meetingsV.hasError ? <Map<String, dynamic>>[] : asList(asMap(meetingsV.value)['meetings']);
@@ -66,8 +71,20 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
       'graduated': d.t('myVolunteerOrgs.reasonGraduated'), 'time_constraints': d.t('myVolunteerOrgs.reasonNoTime'), 'moved': d.t('myVolunteerOrgs.reasonMoved'),
       'mandate_ended': c('exitReasonMandate'), 'inactivity': c('exitReasonInactivity'), 'other': d.t('myVolunteerOrgs.other'),
     };
-    (PaStTone, String) statusOf(Map<String, dynamic> x) => x['status'] == 'active' ? (PaStTone.ok, c('statusActive'))
-        : x['status'] == 'interview' ? (PaStTone.isNew, c('statusInterview')) : (PaStTone.info, c('statusPending'));
+    // An active member's pill is their engagement, the same the organization sees; before that, where the request is.
+    const engagementTone = {'very_active': PaStTone.ok, 'active': PaStTone.ok, 'low': PaStTone.warn, 'inactive': PaStTone.off, 'new': PaStTone.isNew};
+    (PaStTone, String) statusOf(Map<String, dynamic> x) {
+      final e = asMap(x['engagement']);
+      if (x['status'] == 'active') return e.isNotEmpty ? (engagementTone[e['level']] ?? PaStTone.ok, c('engagement.${e['level']}')) : (PaStTone.ok, c('statusActive'));
+      return x['status'] == 'interview' ? (PaStTone.isNew, c('statusInterview')) : (PaStTone.info, c('statusPending'));
+    }
+    // "12 h în semestrul acesta · încă 3 h până la Activ", in hours or in points, as the organization measures.
+    String engagementLine(Map<String, dynamic> e) {
+      String amount(Object? n) => c(e['measure'] == 'points' ? 'engPoints' : 'engHours', {'n': n ?? 0});
+      final total = c('engTotal', {'total': amount(e['total'])});
+      final next = asMap(e['next']);
+      return next.isNotEmpty ? '$total · ${c('engNext', {'missing': amount(next['missing']), 'level': c('engagement.${next['level']}')})}' : total;
+    }
 
     Widget mono(String t) => PaMono(t);
     Widget timeline(List<Map<String, dynamic>> history, {required bool past, dynamic endDate}) => Container(
@@ -96,7 +113,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
       return Semantics(
         button: true, expanded: open,
         child: PaPressable(
-          onTap: () => _toggle(id), scale: 1,
+          onTap: () => _toggle(id),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(children: [
@@ -130,7 +147,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(14)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(value, style: PaType.num(PaType.disp(22, height: 1, color: Pa.b700, tracking: 0))),
+          AnimatedNumberText(value, style: PaType.disp(22, height: 1, color: Pa.b700, tracking: 0)),
           const SizedBox(height: 3),
           Text(label, style: PaType.text(11.5, color: Pa.muted)),
         ]),
@@ -157,7 +174,29 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: Pa.shadow),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           orgHead(x, avColor: Pa.e700, sub: sub, status: PaStatus(label, tone: tone)),
-          if (_expanded.contains(id)) orgBody([
+          ExpandableSection(open: _expanded.contains(id), child: orgBody([
+            if (active) () {
+              final k = contractOf(id);
+              final toSign = k?['status'] == 'awaiting_volunteer';
+              final tone = toSign ? PaStTone.warn : k?['status'] == 'active' ? PaStTone.ok : PaStTone.off;
+              return PaPressable(
+                onTap: () => context.push(toSign ? '/app/contracte?semneaza=${k!['id']}' : '/app/contracte'), scale: .99,
+                child: Row(children: [
+                  const PaIcon('doc', size: 16, color: Pa.ink),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(c('contract'), style: PaType.text(13, color: Pa.ink))),
+                  const SizedBox(width: 8),
+                  PaStatus(k == null ? c('contractNone') : toSign ? c('contractToSign') : contractStatusLabels[k['status']] ?? '', tone: tone),
+                ]),
+              );
+            }(),
+            if (active && asMap(x['engagement']).isNotEmpty) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              mono(c('engagementTitle')),
+              const SizedBox(height: 4),
+              Text('${c('engagement.${asMap(x['engagement'])['level']}')} · ${engagementLine(asMap(x['engagement']))}', style: PaType.sub),
+              const SizedBox(height: 4),
+              Text(c('engagementHint'), style: PaType.hint),
+            ]),
             if (active) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: kpi('${orgMeetings.where((mt) => truthy(mt['attended'])).length}/${orgMeetings.length}', c('meetingsMonth'), onTap: () => context.push('/app/sedinte'))),
               const SizedBox(width: 8),
@@ -170,8 +209,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
                 PaPressable(
                   onTap: () => context.push('/app/opportunities/${mt['id']}'), scale: .99,
                   child: Row(children: [
-                    SizedBox(width: 52, child: Text(mt['meeting_day'] != null ? fmt(mt['meeting_day'], 'dd MMM') : '–',
-                        style: PaType.num(PaType.text(13, weight: FontWeight.w700, color: Pa.b700)))),
+                    SizedBox(width: 52, child: Text(mt['meeting_day'] != null ? fmt(mt['meeting_day'], 'dd MMM') : '–', style: PaType.num(PaType.text(13, weight: FontWeight.w700, color: Pa.b700)))),
                     const SizedBox(width: 10),
                     Expanded(child: Text('${_s(mt['title'])}${_s(mt['location']).isNotEmpty ? ' · ${mt['location']}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: PaType.text(13, color: Pa.ink))),
@@ -194,7 +232,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
               Expanded(child: PaButton(c('orgProfile'), kind: PaBtnKind.soft, size: PaBtnSize.sm, block: true, onTap: () => context.push('/app/organizations/${x['org_id']}'))),
               if (active) ...[const SizedBox(width: 8), PaButton(c('leave'), kind: PaBtnKind.red, size: PaBtnSize.sm, onTap: () => _leave(x))],
             ]),
-          ]),
+          ])),
         ]),
       );
     }
@@ -214,7 +252,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: Pa.shadow),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           orgHead(x, avColor: Pa.b600, sub: sub, status: PaStatus(c('statusFormer'), tone: PaStTone.off)),
-          if (_expanded.contains(id)) orgBody([
+          ExpandableSection(open: _expanded.contains(id), child: orgBody([
             if (history.isNotEmpty) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               mono(c('history')), const SizedBox(height: 6), timeline(history, past: true, endDate: x['end_date']),
             ]),
@@ -222,7 +260,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
               mono(c('reason')), const SizedBox(height: 4), Text(reason, style: PaType.sub.copyWith(fontSize: 14)),
             ]),
             PaButton(c('orgProfile'), kind: PaBtnKind.soft, size: PaBtnSize.sm, block: true, onTap: () => context.push('/app/organizations/${x['org_id']}')),
-          ]),
+          ])),
         ]),
       );
     }
@@ -236,7 +274,21 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
       pane = const PaSkeleton(height: 260);
     } else if (_tab == 'orgs') {
       final items = <Widget>[
-        if (memberships.isEmpty && pastOrgs.isEmpty) emptyCard(c('emptyOrgs')),
+        for (final x in invitedTo) PaCard(onTap: () => context.push('/app/applications?tab=invitations'), child: Container(
+          constraints: const BoxConstraints(minHeight: 60), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(children: [
+            const PaIco('mail'),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              CssText(_s(x['org_name']), style: PaType.title.copyWith(color: Pa.ink)),
+              CssText(() { final t = [_s(x['org_role']), _s(x['department_name'])].where((e) => e.isNotEmpty).join(' · '); return t.isEmpty ? c('inviteAnswer') : t; }(), style: PaType.sub),
+              CssText(c('inviteAnswer'), style: PaType.hint),
+            ])),
+            const SizedBox(width: 12),
+            PaStatus(c('statusInvited'), tone: PaStTone.isNew),
+          ]),
+        )),
+        if (memberships.isEmpty && pastOrgs.isEmpty && invitedTo.isEmpty) emptyCard(c('emptyOrgs')),
         for (final x in memberships) activeCard(x),
         if (pastOrgs.isNotEmpty) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           CssText(c('pastOrgs'), style: PaType.h3),
@@ -263,11 +315,11 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
         ]),
         CssText(c('orgsNote'), style: PaType.hint),
       ];
-      pane = PaPane(key: const ValueKey('orgs'), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      pane = KeyedSubtree(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(height: 14), items[i]],
       ]));
     } else {
-      pane = PaPane(key: const ValueKey('events'), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      pane = KeyedSubtree(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (eventRoles.isEmpty) emptyCard(c('emptyEvents'))
         else MoreList(children: [
           for (final (i, a) in eventRoles.indexed) PaRise(index: i, child: MoreRow(
@@ -286,16 +338,8 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
       ]));
     }
 
-    final papers = RegistryLinks(fallback: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      CssText(c('papers'), style: PaType.h3),
-      const SizedBox(height: 8),
-      MoreList(children: [
-        for (final (title, sub, icon) in [(c('contracts'), c('contractsSub'), 'doc'), (c('certificates'), c('certificatesSub'), 'shield')])
-          volunteerContractsEnabled
-              ? MoreRow(leading: PaIco(icon), title: title, sub: sub, onTap: () => context.push('/app/contracte'))
-              : MoreRow(leading: PaIco(icon), title: title, sub: sub, trailing: PaStatus(c('soon'), tone: PaStTone.off)),
-      ]),
-    ]));
+    // At the bottom on phones: the volunteer's own file (papers, activity, dues).
+    final papers = RegistryLinks(title: c('papers'));
 
     final verifiedAt = status['verifiedAt'];
     final verif = MoreRadialBox(
@@ -316,7 +360,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
     );
 
     return PaPage(
-      onRefresh: () async { revalidate(ref, _teamKey); revalidate(ref, _meetingsKey); revalidate(ref, _appsKey); revalidate(ref, verificationKey); },
+      onRefresh: () async { revalidate(ref, _teamKey); revalidate(ref, _meetingsKey); revalidate(ref, _appsKey); revalidate(ref, _contractsKey); revalidate(ref, verificationKey); },
       children: [
         Row(children: [
           PaBack(href: '/app/profile', label: c('back')),
@@ -329,7 +373,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
           index: _tab == 'orgs' ? 0 : 1,
           onChanged: (i) => setState(() => _tab = i == 0 ? 'orgs' : 'events'),
         ),
-        pane,
+        DirectionalSwitcher(index: _tab == 'orgs' ? 0 : 1, child: pane),
         papers,
       ],
     );

@@ -28,15 +28,26 @@ void installVerifyHook() {
         _ => null,
       };
       if (span != null && ro is RenderBox && ro.attached && ro.hasSize) {
-        final o = ro.localToGlobal(Offset.zero);
-        final text = span.toPlainText().replaceAll(RegExp(r'\s+'), ' ').trim();
-        if (text.isNotEmpty) {
+        final plain = span.toPlainText();
+        final text = plain.replaceAll(RegExp(r'\s+'), ' ').trim();
+        // An icon font's glyph (Private Use Area) is an icon, as the site's SVG icons are, not text.
+        final iconGlyph = text.isNotEmpty && text.runes.every((r) => (r >= 0xE000 && r <= 0xF8FF) || r >= 0xF0000);
+        if (text.isNotEmpty && !iconGlyph) {
+          var bounds = Offset.zero & ro.size;
+          if (ro is RenderParagraph) {
+            final boxes = ro.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: plain.length));
+            if (boxes.isNotEmpty) {
+              final ink = boxes.map((box) => box.toRect()).reduce((a, b) => a.expandToInclude(b));
+              bounds = Rect.fromLTRB(ink.left, 0, ink.right, ro.size.height);
+            }
+          }
+          final rect = MatrixUtils.transformRect(ro.getTransformTo(null), bounds);
           out.add({
             't': text,
-            'x': o.dx,
-            'y': o.dy,
-            'w': ro.size.width,
-            'h': ro.size.height,
+            'x': rect.left,
+            'y': rect.top,
+            'w': rect.width,
+            'h': rect.height,
           });
         }
       }

@@ -122,7 +122,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Cont de test (doar dev)'), findsOneWidget);
       expect(find.text('Admin'), findsOneWidget);
-      expect(find.text('STUDENȚI'), findsOneWidget);
+      expect(find.text('UTILIZATORI'), findsOneWidget);
       expect(find.text('ORGANIZAȚII'), findsOneWidget);
       expect(find.text('FACULTĂȚI'), findsOneWidget);
       expect(find.byKey(const ValueKey('dev-account-2')), findsOneWidget);

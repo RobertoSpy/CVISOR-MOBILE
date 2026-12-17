@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,7 +24,7 @@ const _palette = {
   'anunt': [Pa.b50, Pa.b200, Pa.b500],
 };
 const _categories = [('petrecere', 'Petreceri'), ('autodezvoltare', 'Autodezvoltare'), ('recrutare', 'Recrutări'), ('anunt', 'Anunțuri')];
-const _publishers = [('organization', 'Organizații'), ('faculty', 'Facultăți'), ('cvisor', 'CVISOR')];
+const _publishers = [('organization', 'Organizații'), ('faculty', 'Facultăți'), ('cvisor', 'Asociația CVISOR')];
 
 class _Filters {
   const _Filters({this.types = const [], this.publishers = const [], this.cities = const [], this.reported = false});
@@ -54,6 +55,7 @@ class AdminOpportunitiesScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScreen> {
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
   final _search = TextEditingController();
   Timer? _debounce;
   List<Map<String, dynamic>> _items = [];
@@ -68,7 +70,7 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
   void initState() { super.initState(); Future.microtask(() => refreshSignals(ref)); _load(1); }
 
   @override
-  void dispose() { _debounce?.cancel(); _search.dispose(); super.dispose(); }
+  void dispose() { _undo.dispose();  _debounce?.cancel(); _search.dispose(); super.dispose(); }
 
   Future<void> _load(int page) async {
     final id = ++_request;
@@ -125,15 +127,13 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
     }
   }
 
-  Future<void> _remove(Map<String, dynamic> o) async {
-    try {
-      await api.delete('/api/admin/opportunities/${o['id']}');
-      _patch(o['id'], null);
-      toast('Oportunitatea a fost ștearsă.', success: true);
-    } catch (e) {
-      toast(errMsg(e, 'Nu am putut șterge.'), error: true);
-    }
-  }
+  void _remove(Map<String, dynamic> o) => _undo.remove(context, o['id'] as Object,
+      message: 'Oportunitatea a fost ștearsă.',
+      onError: (e) => toast(errMsg(e, 'Nu am putut șterge.'), error: true),
+      commit: () async {
+        await api.delete('/api/admin/opportunities/${o['id']}');
+        if (mounted) _patch(o['id'], null);
+      });
 
   void _edit(Map<String, dynamic> o) => context.push('/admin/publish?id=${o['id']}');
 
@@ -163,8 +163,11 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
   @override
   Widget build(BuildContext context) {
     final count = _filters.count;
+    final lead = _filters.publishers.isNotEmpty
+        ? 'Publicate de: ${_filters.publishers.map((p) => _publishers.where((o) => o.$1 == p).map((o) => o.$2).firstOrNull ?? p).join(', ')}'
+        : 'Tot ce s-a publicat pe platformă: organizații, facultăți și asociația CVISOR';
     return AkPage(onRefresh: () => _load(1), children: [
-      const AkHead(title: 'Oportunități', lead: 'Tot ce s-a publicat pe CVISOR, de toți', back: AkBack(href: '/admin/platform', label: 'Înapoi la platformă')),
+      AkHead(title: 'Oportunități', lead: lead, back: const AkBack(href: '/admin/platform', label: 'Înapoi la platformă')),
       Row(children: [
         for (var i = 0; i < _tiles.length; i++) ...[
           if (i > 0) const SizedBox(width: 8),
@@ -191,8 +194,7 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
       if (_error.isNotEmpty) AkLoadFailed(message: _error, onRetry: () => _load(1))
       else if (_items.isEmpty && _loading) const AkSkeletons(count: 4, height: 150)
       else if (_items.isEmpty) const AkEmpty('Nimic la filtrele alese.')
-      else Gap(gap: 12, children: [
-        for (final o in _items) () {
+      else AnimatedReorderList<Map<String, dynamic>>(items: _undo.visible(_items, (o) => o['id'] as Object), keyOf: (o) => o['id'] as Object, spacing: 12, itemBuilder: (context, o) {
           final pal = _palette[o['type']] ?? _palette['anunt']!;
           final official = o['user_role'] == 'admin';
           final pinned = truthy(o['is_pinned']);
@@ -219,8 +221,7 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
               AkButton('', small: true, kind: AkBtnKind.dangerSoft, icon: 'DeleteBin6Line', semanticLabel: 'Șterge ${o['title']}', onTap: () => _confirm(o, delete: true)),
             ]),
           ]));
-        }(),
-      ]),
+      }),
       if (_page < _totalPages && _error.isEmpty)
         AkButton(_loading ? 'Se încarcă…' : 'Arată mai multe', kind: AkBtnKind.ghost, block: true, enabled: !_loading, onTap: () => _load(_page + 1)),
     ]);

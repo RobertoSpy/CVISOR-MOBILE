@@ -5,8 +5,10 @@ import '../../core/i18n.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/pa_icon.dart';
+import '../../core/ui/shell.dart' show ShellScope;
 import '../../core/ui/widgets.dart';
 import 'more_kit.dart';
+import '../../core/ui/motion.dart';
 
 // The shared form controls of the web app as they look inside the student shell (`.pa.nx-theme`):
 // FormField, Input / Textarea (`.ui-control`), Button secondary / ghost (`.ui-button-*`), the searchable
@@ -158,7 +160,7 @@ class UiCheck extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         checked: value, label: label,
         child: PaPressable(
-          onTap: () => onChanged(!value), scale: 1,
+          onTap: () => onChanged(!value),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -230,7 +232,7 @@ class _SearchSelectState extends ConsumerState<SearchSelect> {
     final rect = box.localToGlobal(Offset.zero) & box.size;
     setState(() => _open = true);
     final picked = await Navigator.of(context, rootNavigator: true).push<String>(_PanelRoute(
-      anchor: rect, builder: (ctx) => _SearchPanel(options: widget.options, value: widget.value, search: widget.search,
+      anchor: rect, edges: _PanelRoute.edgesOf(context), builder: (ctx) => _SearchPanel(options: widget.options, value: widget.value, search: widget.search,
           searchPlaceholder: widget.searchPlaceholder, emptyMessage: widget.emptyMessage ?? ''),
     ));
     if (mounted) setState(() => _open = false);
@@ -242,7 +244,7 @@ class _SearchSelectState extends ConsumerState<SearchSelect> {
     final label = widget.options.where((o) => o.$1 == widget.value).map((o) => o.$2).firstOrNull;
     return Opacity(
       opacity: widget.enabled ? 1 : .6,
-      child: GestureDetector(
+      child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
         onTap: widget.enabled ? _show : null,
         child: KeyedSubtree(key: _key, child: _Pill(open: _open, child: Row(children: [
           Expanded(child: Text(label ?? widget.placeholder, style: PaType.text(14,
@@ -251,7 +253,7 @@ class _SearchSelectState extends ConsumerState<SearchSelect> {
           AnimatedRotation(turns: _open ? .5 : 0, duration: const Duration(milliseconds: 200),
               child: PaIcon('down', size: 14, color: _open ? Pa.b600 : slate400, strokeWidth: 2)),
         ]))),
-      ),
+      )),
     );
   }
 }
@@ -309,7 +311,7 @@ class _Option extends StatefulWidget {
 class _OptionState extends State<_Option> {
   bool _active = false;
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
         onTapDown: (_) => setState(() => _active = true),
         onTapCancel: () => setState(() => _active = false),
         onTap: widget.onTap,
@@ -322,16 +324,24 @@ class _OptionState extends State<_Option> {
             if (widget.selected) ...[const SizedBox(width: 8), const PaIcon('fiCheck', size: 14, color: Pa.b600, strokeWidth: 2)],
           ]),
         ),
-      );
+      ));
 }
 
 /// A popover under (or over) an anchor: the white rounded panel of the dropdowns and the calendar.
 class _PanelRoute extends PopupRoute<String> {
-  _PanelRoute({required this.anchor, required this.builder, this.width, this.radius = 16, this.padding = 6, this.maxHeight = 288});
+  _PanelRoute({required this.anchor, required this.builder, this.edges = EdgeInsets.zero, this.width, this.radius = 16, this.padding = 6, this.maxHeight = 288});
   final Rect anchor;
   final WidgetBuilder builder;
+  /// What covers the screen's edges where the panel opens from: the status bar above; the floating tab bar
+  /// and the phone's gesture bar below. Read from the anchor's context, since the route sits above the shell.
+  final EdgeInsets edges;
   final double? width;
   final double radius, padding, maxHeight;
+
+  static EdgeInsets edgesOf(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    return EdgeInsets.only(top: pad.top, bottom: (ShellScope.tabbarOf(context) ? 96.0 : 0.0) + pad.bottom);
+  }
   @override
   Color? get barrierColor => null;
   @override
@@ -345,9 +355,11 @@ class _PanelRoute extends PopupRoute<String> {
     final size = MediaQuery.sizeOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     const gap = 8.0;
-    final below = size.height - keyboard - anchor.bottom - gap - 12;
-    final above = anchor.top - gap - 12;
-    final up = below < 200 && above > below;
+    // The keyboard covers the tab bar when it is up, so only the larger of the two counts.
+    final below = size.height - (keyboard > edges.bottom ? keyboard : edges.bottom) - anchor.bottom - gap - 12;
+    final above = anchor.top - edges.top - gap - 12;
+    // Below while the panel fits there; above when it does not and there is more room above.
+    final up = below < (maxHeight < 300 ? maxHeight : 300) && above > below;
     final maxH = (up ? above : below).clamp(120.0, maxHeight);
     final w = width ?? anchor.width;
     final left = (anchor.left).clamp(16.0, size.width - 16 - w).toDouble();
@@ -410,7 +422,7 @@ class _UiDatePickerState extends ConsumerState<UiDatePicker> {
     final start = widget.value.isNotEmpty ? widget.value : (widget.minDate != null && today.compareTo(widget.minDate!) < 0 ? widget.minDate! : today);
     setState(() => _open = true);
     final picked = await Navigator.of(context, rootNavigator: true).push<String>(_PanelRoute(
-      anchor: rect, width: 304, radius: 24, padding: 16, maxHeight: 460,
+      anchor: rect, edges: _PanelRoute.edgesOf(context), width: 304, radius: 24, padding: 16, maxHeight: 460,
       builder: (ctx) => _Calendar(value: widget.value, focused: start, minDate: widget.minDate, maxDate: widget.maxDate, required: widget.required),
     ));
     if (mounted) setState(() => _open = false);
@@ -423,7 +435,7 @@ class _UiDatePickerState extends ConsumerState<UiDatePicker> {
     final months = d.list('datePicker.months');
     final sel = _parse(widget.value);
     final display = sel == null || months.length < 12 ? '' : '${_pad(sel.$3)} ${months[sel.$2].substring(0, 3).toLowerCase()}. ${sel.$1}';
-    return GestureDetector(
+    return PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
       onTap: _show,
       child: KeyedSubtree(key: _key, child: _Pill(open: _open, child: Row(children: [
         MoreIcon('fiCalendar', size: 14, color: _open || widget.value.isNotEmpty ? Pa.b600 : slate400),
@@ -432,11 +444,11 @@ class _UiDatePickerState extends ConsumerState<UiDatePicker> {
             style: PaType.text(14, weight: display.isNotEmpty ? FontWeight.w600 : FontWeight.w500, color: display.isNotEmpty ? slate800 : slate400, height: 20 / 14))),
         if (widget.value.isNotEmpty && !widget.required) Semantics(
           button: true, label: d.t('datePicker.clear'),
-          child: GestureDetector(onTap: () => widget.onChanged(''), behavior: HitTestBehavior.opaque,
-              child: const SizedBox(width: 24, height: 24, child: Center(child: MoreIcon('fiX', size: 14, color: slate400)))),
+          child: PressScale(child: GestureDetector(onTap: () => widget.onChanged(''), behavior: HitTestBehavior.opaque,
+              child: const SizedBox(width: 24, height: 24, child: Center(child: MoreIcon('fiX', size: 14, color: slate400))))),
         ),
       ]))),
-    );
+    ));
   }
 }
 
@@ -475,8 +487,8 @@ class _CalendarState extends ConsumerState<_Calendar> {
     int y(String? s) => _parse(s)?.$1 ?? 0;
     final minYear = [1950, if (y(widget.value) > 0) y(widget.value), if (y(widget.minDate) > 0) y(widget.minDate), if (y(widget.maxDate) > 0) y(widget.maxDate)].reduce((a, b) => a < b ? a : b);
     final maxYear = [DateTime.now().year + 10, y(widget.value), y(widget.minDate), y(widget.maxDate)].reduce((a, b) => a > b ? a : b);
-    Widget round(String icon, String label, VoidCallback onTap) => Semantics(button: true, label: label, child: GestureDetector(onTap: onTap,
-        child: SizedBox(width: 36, height: 36, child: Center(child: MoreIcon(icon, size: 16, color: slate600)))));
+    Widget round(String icon, String label, VoidCallback onTap) => Semantics(button: true, label: label, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap,
+        child: SizedBox(width: 36, height: 36, child: Center(child: MoreIcon(icon, size: 16, color: slate600))))));
     return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         round('fiChevronLeft', d.t('datePicker.prev'), () => _shift(-1)),
@@ -511,7 +523,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
               final disabled = _disabled(iso);
               final selected = iso == widget.value;
               final isToday = iso == today;
-              return GestureDetector(
+              return PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
                 onTap: disabled ? null : () => Navigator.of(context).pop(iso),
                 child: Container(
                   height: 36, alignment: Alignment.center,
@@ -523,7 +535,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
                   child: Text('${int.parse(iso.substring(8))}', style: PaType.text(14, weight: FontWeight.w600,
                       color: selected ? Colors.white : disabled ? slate300 : isToday ? Pa.e600 : slate700, height: 1)),
                 ),
-              );
+              ));
             }()),
           ],
         ]),
@@ -533,15 +545,15 @@ class _CalendarState extends ConsumerState<_Calendar> {
         padding: const EdgeInsets.only(top: 12),
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: slate100))),
         child: Row(children: [
-          Opacity(opacity: _disabled(today) ? .4 : 1, child: GestureDetector(
+          Opacity(opacity: _disabled(today) ? .4 : 1, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
             onTap: _disabled(today) ? null : () => Navigator.of(context).pop(today),
             child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: Text(d.t('datePicker.today'), style: PaType.text(14, weight: FontWeight.w700, color: Pa.b600))),
-          )),
+          ))),
           const Spacer(),
-          if (widget.value.isNotEmpty && !widget.required) GestureDetector(
+          if (widget.value.isNotEmpty && !widget.required) PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
             onTap: () => Navigator.of(context).pop(''),
             child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: Text(d.t('datePicker.clear'), style: PaType.text(14, weight: FontWeight.w600, color: slate500))),
-          ),
+          )),
         ]),
       ),
     ]));

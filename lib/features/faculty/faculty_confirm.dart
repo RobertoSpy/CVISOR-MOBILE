@@ -10,6 +10,7 @@ import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import 'faculty_ui.dart';
+import '../../core/ui/motion.dart';
 
 // app/(faculty)/faculty/posts/[id]/confirmare: PaConfirmAttendance and useConfirmationRoster
 // (Org-Confirmare), the same confirmation as for organizations.
@@ -77,10 +78,10 @@ class _FacultyConfirmScreenState extends ConsumerState<FacultyConfirmScreen> {
       final list = which == 'pending' ? _pending : _done;
       final next = await _fetch(which, list.length);
       final add = asList(next['participants']).where((p) => !list.any((x) => x['userId'] == p['userId']));
-      setState(() {
+      if (mounted) { setState(() {
         list.addAll(add);
         if (which == 'pending') { _pendingMore = truthy(next['hasMore']); } else { _doneMore = truthy(next['hasMore']); }
-      });
+      }); }
     } catch (_) {
       toast('Nu am putut încărca lista.', error: true);
     } finally {
@@ -112,7 +113,7 @@ class _FacultyConfirmScreenState extends ConsumerState<FacultyConfirmScreen> {
         }
         if (!truthy(res['hasMore'])) break;
       }
-      setState(() { _selected..clear()..addAll(picked); });
+      if (mounted) setState(() { _selected..clear()..addAll(picked); });
     } catch (_) {
       toast('Nu am putut face selecția.', error: true);
     }
@@ -129,7 +130,7 @@ class _FacultyConfirmScreenState extends ConsumerState<FacultyConfirmScreen> {
       final what = _isProgram ? 'Programul' : 'Evenimentul';
       if (toInt(result['failed']) > 0) toast('${result['failed']} participanți nu au putut fi confirmați.', error: true);
       if (toInt(result['confirmed']) > 0) toast('Ai confirmat ${result['confirmed']} participanți. $what apare acum în CV-ul lor.', success: true);
-      setState(() => _selected.clear());
+      if (mounted) setState(() => _selected.clear());
       await _load();
       return true;
     } catch (e) {
@@ -282,7 +283,7 @@ class _PickRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         selected: on,
-        child: Material(color: Colors.transparent, child: InkWell(
+        child: Material(color: Colors.transparent, child: PressScale(child: InkWell(
           onTap: onTap, hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
           child: Container(
             constraints: const BoxConstraints(minHeight: 62),
@@ -299,7 +300,7 @@ class _PickRow extends StatelessWidget {
               if (trailing != null) ...[const SizedBox(width: 12), trailing!],
             ]),
           ),
-        )),
+        ))),
       );
 }
 

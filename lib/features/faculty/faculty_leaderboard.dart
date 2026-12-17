@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api.dart';
@@ -73,7 +74,8 @@ class _FacultyLeaderboardScreenState extends ConsumerState<FacultyLeaderboardScr
         else if (_error.isNotEmpty) FacLoadError(message: _error, onRetry: _load)
         else if (_rows.isEmpty) PaCard(pad: true, child: Text(lb('empty'), style: PaType.sub))
         else FacList(children: [
-          for (final (idx, e) in _rows.indexed) Builder(builder: (context) {
+          AnimatedReorderList<Map<String, dynamic>>(items: _rows, keyOf: (e) => '${e['user_id'] ?? e['student_id'] ?? e['full_name']}', separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)), itemBuilder: (context, e) => Builder(builder: (context) {
+            final idx = _rows.indexOf(e);
             final rank = (_page - 1) * _pageSize + idx + 1;
             return FacRow(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -82,7 +84,7 @@ class _FacultyLeaderboardScreenState extends ConsumerState<FacultyLeaderboardScr
               sub: s('meta', {'level': e['level'] ?? 1, 'n': fmtNum(d, e['season_points'])}),
               trailing: rank <= 3 ? PaStatus('#$rank', tone: PaStTone.warn) : null,
             );
-          }),
+          })),
         ]),
         Row(children: [
           PaButton(lb('previous'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _loading || _page == 1 ? null : () { setState(() => _page = (_page - 1).clamp(1, 1 << 30)); _load(); }),
@@ -95,7 +97,7 @@ class _FacultyLeaderboardScreenState extends ConsumerState<FacultyLeaderboardScr
     return PaPage(narrow: true, onRefresh: () async { revalidate(ref, interRankingKey); await _load(); }, children: [
       Text(s('title'), style: PaType.disp(34, height: .95, tracking: -.02)),
       PaSegmented(items: [s('ours'), s('between')], index: _faculties ? 1 : 0, onChanged: (i) => setState(() => _faculties = i == 1)),
-      PaRise(key: ValueKey(_faculties), child: pane),
+      DirectionalSwitcher(index: _faculties ? 1 : 0, child: pane),
     ]);
   }
 }

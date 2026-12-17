@@ -12,6 +12,7 @@ import '../theme/type.dart';
 import 'overlays.dart';
 import 'pa_icon.dart';
 import 'logo_bulb.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 class ShellTab {
@@ -30,7 +31,7 @@ class ShellLock {
 class ShellConfig {
   const ShellConfig({
     required this.homeHref, required this.tabs, required this.action, required this.notificationsHref,
-    required this.profileHref, this.settingsHref = '/settings', required this.isTabScreen, this.lockedHint = '',
+    required this.profileHref, this.settingsHref = '/settings', this.lockedHint = '',
     this.lock, this.aiBubble, this.aiAgent, this.actionIsTab = false, this.userName = '', this.avatarUrl, this.profileLabel = 'Profil',
   });
   /// The accessible name of the profile tab, the same on every role (React: dashboard.nav.profile).
@@ -42,14 +43,13 @@ class ShellConfig {
   final List<ShellTab> tabs; // four: two on each side of the action
   final ShellTab action;
   final bool actionIsTab;
-  final bool Function(String path) isTabScreen;
   final ShellLock? lock;
   final String? aiBubble, aiAgent;
 }
 
 /// shared/lib/navigation.ts isNavActive.
 bool isNavActive(String path, String href) {
-  const homes = {'/app', '/organization', '/admin', '/faculty'};
+  const homes = {'/app', '/organization', '/admin', '/faculty', '/partener'};
   final h = href.split('?').first;
   if (homes.contains(h)) return path == h;
   return path == h || path.startsWith('$h/');
@@ -57,14 +57,11 @@ bool isNavActive(String path, String href) {
 
 /// Tells pages whether the floating tab bar is on screen (their column then ends 120px lower).
 class ShellScope extends InheritedWidget {
-  const ShellScope({super.key, required this.hasTabbar, this.barBack = false, required super.child});
+  const ShellScope({super.key, required this.hasTabbar, required super.child});
   final bool hasTabbar;
-  /// Desktop sub-page: the back arrow sits in the top bar, so the page's own one (for phones) hides.
-  final bool barBack;
   static bool tabbarOf(BuildContext c) => c.dependOnInheritedWidgetOfExactType<ShellScope>()?.hasTabbar ?? false;
-  static bool barBackOf(BuildContext c) => c.dependOnInheritedWidgetOfExactType<ShellScope>()?.barBack ?? false;
   @override
-  bool updateShouldNotify(ShellScope old) => old.hasTabbar != hasTabbar || old.barBack != barBack;
+  bool updateShouldNotify(ShellScope old) => old.hasTabbar != hasTabbar;
 }
 
 // ── Unread notifications (PaShell useUnreadNotifications) ───────────────────
@@ -222,7 +219,7 @@ class CvisorWord extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => PaPressable(
-        onTap: onTap, scale: 1, semanticLabel: 'CVISOR, acasă',
+        onTap: onTap, semanticLabel: 'CVISOR, acasă',
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
             child: GradientText('CVISOR', style: PaType.disp(24, height: 1, tracking: .04))),
       );
@@ -238,18 +235,21 @@ class PaPhoneBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
+    // Under 360px the bell and the account pill are wider than their half of the bar and pushed the wordmark off
+    // centre: tighter spacing (gap 4, padding 0 8) keeps all three on their own columns.
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
         child: Container(
-          padding: EdgeInsets.only(top: top, left: 10, right: 12),
+          padding: EdgeInsets.only(top: top, left: narrow ? 8 : 10, right: narrow ? 8 : 12),
           height: 64 + top,
           decoration: const BoxDecoration(color: Color(0xE6FFFFFF), border: Border(bottom: BorderSide(color: Pa.line))),
           child: Row(children: [
             Expanded(child: Align(alignment: Alignment.centerLeft, child: CvisorBulb(aiBubble: aiBubble, aiAgent: aiAgent))),
-            const SizedBox(width: 8),
+            SizedBox(width: narrow ? 4 : 8),
             CvisorWord(onTap: onHome),
-            const SizedBox(width: 8),
+            SizedBox(width: narrow ? 4 : 8),
             Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.end, children: actions)),
           ]),
         ),
@@ -268,10 +268,13 @@ class PaHeaderButton extends StatelessWidget {
   /// `.home-top .acct-btn.lines`: the profile's menu button is a white 40px circle with a hairline (--b100) and a faint shadow.
   final bool circled;
   @override
-  Widget build(BuildContext context) => PaPressable(
+  Widget build(BuildContext context) {
+    // `.home-top .ib{width:36px}` and `.acct-btn.lines{36×36}` under 360px.
+    final narrow = MediaQuery.sizeOf(context).width < 360;
+    return PaPressable(
         onTap: onTap, semanticLabel: label, scale: .94,
         child: Container(
-          width: circled ? 40 : 44, height: circled ? 40 : 44,
+          width: circled ? (narrow ? 36 : 40) : (narrow ? 36 : 44), height: circled ? (narrow ? 36 : 40) : 44,
           decoration: circled
               ? BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Pa.b100), boxShadow: const [BoxShadow(color: Color(0x0F132A63), blurRadius: 2, offset: Offset(0, 1))])
               : null,
@@ -282,6 +285,48 @@ class PaHeaderButton extends StatelessWidget {
           ]),
         ),
       );
+  }
+}
+
+/// PaAccountMenu (shown on the profile page only): the account's avatar and name, Settings, and Log out
+/// (POST /api/auth/logout, then /login; on failure an inline error). A bottom sheet on the phone.
+Future<void> showPaAccountMenu(BuildContext context, WidgetRef ref, ShellConfig config) {
+  final d = ref.read(dictProvider);
+  final en = d.locale == 'en';
+  final router = GoRouter.of(context);
+  var busy = false;
+  var error = '';
+  return showPaSheet<void>(context, title: en ? 'Account menu' : 'Meniul contului', builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        Future<void> logout() async {
+          if (busy) return;
+          setSheet(() { busy = true; error = ''; });
+          try {
+            await ref.read(sessionProvider.notifier).logout();
+            if (ctx.mounted) Navigator.of(ctx).pop();
+            router.go('/login');
+          } catch (_) {
+            setSheet(() { busy = false; error = en ? 'Could not log out. Please try again.' : 'Deconectarea nu a reușit. Încearcă din nou.'; });
+          }
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(children: [
+              PaAvatar(name: config.userName, url: config.avatarUrl, size: 40, radius: 20),
+              const SizedBox(width: 12),
+              Expanded(child: Text(config.userName, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(15, weight: FontWeight.w700))),
+            ]),
+          ),
+          const Divider(height: 1, thickness: 1, color: Pa.line),
+          PaRow(leading: const PaIcon('settings', size: 20, color: Pa.ink), title: d.t('navbar.settings'), chevron: false, onTap: () {
+            Navigator.of(ctx).pop();
+            router.push(config.settingsHref);
+          }),
+          const Divider(height: 1, thickness: 1, color: Pa.line),
+          PaRow(leading: const PaIcon('logout', size: 20, color: Pa.danger), title: busy ? d.t('settingsPage.loggingOut') : d.t('settingsPage.logout'), chevron: false, onTap: busy ? null : logout),
+          if (error.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: Text(error, style: PaType.text(13, color: Pa.danger))),
+        ]);
+      }));
 }
 
 /// The signed-in shell (PaShell): the phone header, the page, the floating tab bar with its round action.
@@ -297,13 +342,12 @@ class PaShell extends ConsumerWidget {
     final unread = ref.watch(unreadProvider);
     final here = path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
     final isProfile = here == config.profileHref;
-    final hasTabbar = config.isTabScreen(here);
     final wide = MediaQuery.sizeOf(context).width >= 768;
     final bellLabel = unread > 0 ? 'Notificări, $unread necitite' : 'Notificări';
     final lock = config.lock;
 
     final page = lock != null
-        ? ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, hasTabbar ? 120 : 40), children: [
+        ? ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, wide ? 40 : 120), children: [
             PaRise(child: Padding(
               padding: const EdgeInsets.only(top: 24),
               child: PaCard(
@@ -323,26 +367,25 @@ class PaShell extends ConsumerWidget {
         : child;
 
     return ShellScope(
-      hasTabbar: hasTabbar && !wide,
-      barBack: wide && !hasTabbar,
+      hasTabbar: !wide,
       child: Scaffold(
         backgroundColor: Pa.ground,
         body: Stack(children: [
           Column(children: [
             if (wide)
-              _WideBar(config: config, path: here, unread: unread, bellLabel: bellLabel, back: !hasTabbar)
+              _WideBar(config: config, path: here, unread: unread, bellLabel: bellLabel)
             else
               PaPhoneBar(
                 aiBubble: config.aiBubble, aiAgent: config.aiAgent,
-                onHome: () => context.go(config.homeHref),
+                onHome: () { if (here != config.homeHref) context.go(config.homeHref); },
                 actions: [
                   PaHeaderButton('bell', label: bellLabel, dot: unread > 0, onTap: () => context.push(config.notificationsHref)),
-                  if (isProfile) PaHeaderButton('menu', circled: true, label: d.t('nav.settings') == 'nav.settings' ? 'Setări' : d.t('nav.settings'), onTap: () => context.push(config.settingsHref)),
+                  if (isProfile) PaHeaderButton('menu', circled: true, label: d.locale == 'en' ? 'Account menu' : 'Meniul contului', onTap: () => showPaAccountMenu(context, ref, config)),
                 ],
               ),
             Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: page)),
           ]),
-          if (hasTabbar && !wide) _TabBar(config: config, path: here),
+          if (!wide) _TabBar(config: config, path: here),
         ]),
       ),
     );
@@ -358,7 +401,7 @@ class _TabAvatar extends StatelessWidget {
   final bool active;
   @override
   Widget build(BuildContext context) {
-    final letters = Center(child: Text(PaAvatar.initials(name), style: PaType.av(12)));
+    final letters = Center(child: Text(PaAvatar.initials(name), style: PaType.av(12).copyWith(height: 1.5)));
     return Container(
       width: 34, height: 34,
       decoration: BoxDecoration(shape: BoxShape.circle, color: Pa.b600, boxShadow: [
@@ -384,18 +427,23 @@ class _TabBar extends StatelessWidget {
       final active = isNavActive(path, t.href);
       // The profile tab: the account's photo in place of an icon and label, ringed when it is the current page.
       if (t.href == config.profileHref && !t.locked) {
+        // PaShell: `profileActive = onProfile || isNavActive(pathname, settingsHref)`: the settings count as the account's page.
+        final profileActive = active || isNavActive(path, '/settings');
         // Its accessible name is the tab's label alone (React: aria-label), not the label plus the initials drawn inside.
-        return Expanded(child: Semantics(selected: active, child: PaPressable(onTap: () => context.go(t.href), scale: .92, semanticLabel: config.profileLabel,
-            child: SizedBox(height: 58, child: Center(child: ExcludeSemantics(child: _TabAvatar(name: config.userName, url: config.avatarUrl, active: active)))))));
+        return Expanded(child: Semantics(selected: profileActive, child: PaPressable(onTap: () { if (path != t.href) { context.go(t.href); } else { scrollPageToTop(); } }, scale: .92, semanticLabel: config.profileLabel,
+            child: SizedBox(height: 58, child: Center(child: ExcludeSemantics(child: _TabAvatar(name: config.userName, url: config.avatarUrl, active: profileActive)))))));
       }
       final color = active ? Pa.b700 : Pa.soft;
       final content = SizedBox(height: 58, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         PaIcon(t.locked ? 'lock' : t.icon, size: 22, color: color),
         const SizedBox(height: 3),
-        Text(t.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(11, weight: FontWeight.w600, color: color)),
+        // `.tab` is a grid column (minmax(0,1fr)) that centres its label: a label wider than the column ("Evenimente" at
+        // 320 px) runs over both sides in full instead of being cut.
+        SizedBox(height: 16.5, child: OverflowBox(minWidth: 0, maxWidth: double.infinity,
+            child: Text(t.label, maxLines: 1, softWrap: false, style: PaType.text(11, weight: FontWeight.w600, color: color, height: 1.5)))),
       ]));
       if (t.locked) return Expanded(child: Opacity(opacity: .45, child: Tooltip(message: config.lockedHint, child: content)));
-      return Expanded(child: Semantics(selected: active, child: PaPressable(onTap: () => context.go(t.href), scale: .94, semanticLabel: t.label, child: ExcludeSemantics(child: content))));
+      return Expanded(child: Semantics(selected: active, child: PaPressable(onTap: () { if (path != t.href) { context.go(t.href); } else { scrollPageToTop(); } }, scale: .94, semanticLabel: t.label, child: ExcludeSemantics(child: content))));
     }
 
     final a = config.action;
@@ -417,7 +465,7 @@ class _TabBar extends StatelessWidget {
       );
       center = Expanded(child: a.locked
           ? Opacity(opacity: .55, child: Tooltip(message: config.lockedHint, child: col))
-          : PaPressable(onTap: () => context.go(a.href), semanticLabel: a.label, child: col));
+          : PaPressable(onTap: () { if (!active) context.go(a.href); }, semanticLabel: a.label, child: col));
     } else {
       center = Expanded(child: Transform.translate(offset: const Offset(0, -13), child: Center(child: PaPressable(onTap: () => context.push(a.href), semanticLabel: a.label, child: scan(28)))));
     }
@@ -434,9 +482,30 @@ class _TabBar extends StatelessWidget {
               color: const Color(0xF0FFFFFF), borderRadius: BorderRadius.circular(26), border: Border.all(color: Pa.b100),
               boxShadow: const [BoxShadow(color: Color(0x73172B63), blurRadius: 40, spreadRadius: -18, offset: Offset(0, 16))],
             ),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              tab(config.tabs[0]), tab(config.tabs[1]), center, tab(config.tabs[2]), tab(config.tabs[3]),
-            ]),
+            child: LayoutBuilder(builder: (context, c) {
+              // Rule 2: one soft pill slides to the open tab, moving and resizing with it.
+              final slots = [config.tabs[0].href, config.tabs[1].href, config.actionIsTab ? a.href : null, config.tabs[2].href, config.tabs[3].href];
+              final open = slots.indexWhere((h) => h != null && h != config.profileHref && h != a.href && isNavActive(path, h));
+              final slotW = c.maxWidth / slots.length;
+              return Stack(children: [
+                AnimatedPositioned(
+                  duration: Motion.of(context, Motion.base),
+                  curve: Motion.curve,
+                  left: (open < 0 ? 0 : open) * slotW + 4,
+                  width: slotW - 8,
+                  top: 6,
+                  bottom: 6,
+                  child: AnimatedOpacity(
+                    opacity: open < 0 ? 0 : 1,
+                    duration: Motion.of(context, Motion.fast),
+                    child: DecoratedBox(decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(18))),
+                  ),
+                ),
+                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  tab(config.tabs[0]), tab(config.tabs[1]), center, tab(config.tabs[2]), tab(config.tabs[3]),
+                ]),
+              ]);
+            }),
           ),
         ),
       ),
@@ -446,9 +515,8 @@ class _TabBar extends StatelessWidget {
 
 /// From 768px: the glass top bar with the same destinations as links (.topbar-in).
 class _WideBar extends StatelessWidget {
-  const _WideBar({required this.config, required this.path, required this.unread, required this.bellLabel, this.back = false});
+  const _WideBar({required this.config, required this.path, required this.unread, required this.bellLabel});
   final ShellConfig config;
-  final bool back;
   final String path, bellLabel;
   final int unread;
   @override
@@ -467,26 +535,16 @@ class _WideBar extends StatelessWidget {
           decoration: BoxDecoration(color: const Color(0xD1FFFFFF), borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100),
               boxShadow: const [BoxShadow(color: Color(0x59172B63), blurRadius: 34, spreadRadius: -18, offset: Offset(0, 12))]),
           child: Row(children: [
-            // .topback: a sub-page's way back, 40 round on b50, first in the bar (gap 12, margin-right -2)
-            if (back) ...[
-              PaPressable(
-                semanticLabel: 'Înapoi',
-                onTap: () => context.canPop() ? context.pop() : context.go(config.homeHref),
-                child: Container(width: 40, height: 40, decoration: const BoxDecoration(color: Pa.b50, shape: BoxShape.circle),
-                    child: const Center(child: PaIcon('back', size: 22, color: Pa.ink))),
-              ),
-              const SizedBox(width: 10),
-            ],
             CvisorBulb(aiBubble: config.aiBubble, aiAgent: config.aiAgent, size: 40),
-            PaPressable(onTap: () => context.go(config.homeHref), scale: 1, child: Text('CVISOR', style: PaType.disp(20, tracking: -.02, height: 1))),
+            PaPressable(onTap: () => context.go(config.homeHref), child: Text('CVISOR', style: PaType.disp(20, tracking: -.02, height: 1))),
             const Spacer(),
+            SlidingTabIndicator(index: tabs.indexWhere((t) => isNavActive(path, t.href)), indicator: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(999)), tabs: [
             for (final t in tabs) Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: PaPressable(
                 onTap: t.locked ? null : () => context.go(t.href),
                 child: Container(
                   height: 44, padding: EdgeInsets.symmetric(horizontal: wideDesk ? 14 : 12),
-                  decoration: BoxDecoration(color: isNavActive(path, t.href) ? Pa.b50 : Colors.transparent, borderRadius: BorderRadius.circular(999)),
                   child: Row(children: [
                     if (wideDesk || t.locked) ...[PaIcon(t.locked ? 'lock' : t.icon, size: 18, color: isNavActive(path, t.href) ? Pa.b700 : Pa.muted), const SizedBox(width: 8)],
                     Text(t.label, style: PaType.text(14, weight: FontWeight.w600, color: t.locked ? Pa.soft : (isNavActive(path, t.href) ? Pa.b700 : Pa.muted))),
@@ -494,6 +552,7 @@ class _WideBar extends StatelessWidget {
                 ),
               ),
             ),
+            ]),
             const Spacer(),
             if (!config.actionIsTab) ...[PaButton(config.action.label, icon: config.action.icon, size: PaBtnSize.sm, onTap: () => context.push(config.action.href)), const SizedBox(width: 8)],
             PaIconButton('bell', flat: true, dot: unread > 0, label: bellLabel, onTap: () => context.push(config.notificationsHref)),
@@ -539,6 +598,7 @@ class PaPage extends StatelessWidget {
       return Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxW), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: items)));
     }
     const physics = AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics());
+    return _ScrollTop(controller: controller, builder: (controller) {
     Widget list;
     final st = sticky;
     if (st == null || st >= children.length) {
@@ -560,6 +620,7 @@ class PaPage extends StatelessWidget {
     }
     if (onRefresh != null) list = RefreshIndicator(color: Pa.b600, onRefresh: onRefresh!, child: list);
     return list;
+    });
   }
 }
 
@@ -577,13 +638,58 @@ class _StickyDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_StickyDelegate old) => old.child != child || old.height != height;
 }
 
+/// Bumped to send the page on screen back to its top: a tap on the open tab, a change of list page.
+final _scrollTop = ValueNotifier<int>(0);
+void scrollPageToTop() => _scrollTop.value++;
+
+/// Gives the page a scroll controller (unless it brought one) and scrolls it up when asked, if it is the page on top.
+class _ScrollTop extends StatefulWidget {
+  const _ScrollTop({this.controller, required this.builder});
+  final ScrollController? controller;
+  final Widget Function(ScrollController controller) builder;
+  @override
+  State<_ScrollTop> createState() => _ScrollTopState();
+}
+
+class _ScrollTopState extends State<_ScrollTop> {
+  ScrollController? _own;
+  ScrollController get _controller => widget.controller ?? (_own ??= ScrollController());
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollTop.addListener(_up);
+  }
+
+  void _up() {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true) || !_controller.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.jumpTo(0);
+    } else {
+      _controller.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollTop.removeListener(_up);
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_controller);
+}
+
 /// BackIconLink: the white back button; goes back when there is history, else to [href].
 class PaBack extends StatelessWidget {
-  const PaBack({super.key, required this.href, this.label = 'Înapoi'});
+  const PaBack({super.key, required this.href, this.label = 'Înapoi', this.history = true});
   final String href, label;
+  /// false: a plain `Link data-pa-back` in React, which always goes to [href] (the history is not used).
+  final bool history;
   @override
-  Widget build(BuildContext context) => ShellScope.barBackOf(context) ? const SizedBox.shrink() : PaIconButton('back', label: label, onTap: () {
-        if (context.canPop()) {
+  Widget build(BuildContext context) => PaIconButton('back', label: label, onTap: () {
+        if (history && context.canPop()) {
           context.pop();
         } else {
           context.go(href);
@@ -600,7 +706,7 @@ class PaBackTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         PaBack(href: href),
-        if (!ShellScope.barBackOf(context)) const SizedBox(width: 12),
+        const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: PaType.stitle),
           if (sub != null) ...[const SizedBox(height: 4), Text(sub!, style: PaType.sub)],

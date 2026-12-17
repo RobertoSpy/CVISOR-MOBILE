@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -129,7 +130,7 @@ class StudentEventCard extends ConsumerWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
-              child: Icon(saved ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 16, color: saved ? Pa.danger : Pa.b800),
+              child: MorphIcon(child: Icon(saved ? Icons.favorite_rounded : Icons.favorite_border_rounded, key: ValueKey(saved), size: 16, color: saved ? Pa.danger : Pa.b800)),
             ),
           ),
         )),

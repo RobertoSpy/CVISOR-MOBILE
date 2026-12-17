@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'build', 'web');
+const root = path.resolve(process.env.CVISOR_FLUTTER_WEB_ROOT || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'build', 'web'));
 const port = Number(process.argv[2] || process.env.PORT || 8090);
 const API = process.env.API || 'http://localhost:5000';
 const SITE = process.env.SITE || 'http://localhost:3000';

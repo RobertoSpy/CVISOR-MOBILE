@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../core/exports/files.dart';
 import '../../core/api/api.dart';
@@ -10,9 +11,9 @@ import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/pa_icon.dart';
-import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../shells.dart';
+import '../../core/ui/motion.dart';
 
 // features/faculty/facultyUi.tsx and the small pieces every faculty screen shares.
 
@@ -72,7 +73,7 @@ class FacAv extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius), border: border),
         child: Stack(fit: StackFit.expand, children: [
-          Center(child: Text(text, maxLines: 1, style: PaType.disp(fontSize, height: 1, color: Colors.white, tracking: 0))),
+          Center(child: Text(text, maxLines: 1, style: PaType.av(fontSize) /* `.av`: 800, no font-stretch, the inherited 1.5 line */)),
           if (url != null && url!.isNotEmpty) Image.network(mediaUrl(url), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
         ]),
       );
@@ -107,7 +108,8 @@ class FacPageHead extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(dictProvider);
     return Row(children: [
-      PaBack(href: back, label: d.t('common.back')),
+      // facultyUi.tsx:35: a plain Link to [back], not a step back in history.
+      PaIconButton('back', label: d.t('common.back'), onTap: () => context.go(back)),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: PaType.disp(30, height: .95, tracking: -.02)),
@@ -225,7 +227,7 @@ class FacRow extends StatelessWidget {
       ]),
     );
     if (onTap == null) return row;
-    return Material(color: Colors.transparent, child: InkWell(onTap: onTap, hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent, child: row));
+    return Material(color: Colors.transparent, child: PressScale(child: InkWell(onTap: onTap, hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent, child: row)));
   }
 }
 
@@ -286,7 +288,9 @@ class FacField extends StatelessWidget {
 
 /// `.ctl`: the 48 tall input (radius 14, b100 border, #fbfdff); [error] draws the danger border.
 class FacInput extends StatelessWidget {
-  const FacInput({super.key, required this.controller, this.hint, this.maxLength, this.keyboard, this.lines = 1, this.minLines, this.error = false, this.enabled = true, this.onChanged});
+  const FacInput({super.key, required this.controller, this.hint, this.maxLength, this.keyboard, this.lines = 1, this.minLines, this.error = false, this.enabled = true, this.onChanged, this.onSubmitted});
+  /// Set on a form's last field: the keyboard shows "done" and sends the form; the others show "next".
+  final VoidCallback? onSubmitted;
   final TextEditingController controller;
   final String? hint;
   final int? maxLength;
@@ -304,6 +308,8 @@ class FacInput extends StatelessWidget {
       controller: controller, maxLength: maxLength, keyboardType: multi ? TextInputType.multiline : keyboard,
       textAlignVertical: multi ? null : TextAlignVertical.center,
       minLines: multi ? (minLines ?? lines) : null, maxLines: multi ? null : 1, enabled: enabled, onChanged: onChanged,
+      textInputAction: multi ? null : onSubmitted == null ? TextInputAction.next : TextInputAction.done,
+      onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
       style: PaType.text(15, weight: FontWeight.w500, color: Pa.ink, height: h),
       decoration: InputDecoration(
         counterText: '', hintText: hint, hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft, height: h),

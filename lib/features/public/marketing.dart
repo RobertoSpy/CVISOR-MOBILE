@@ -8,7 +8,9 @@ import '../../core/i18n.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/widgets.dart';
+import 'landing_motion.dart' show BlinkingRecDot, LandingStripedBand;
 import 'site_page.dart';
+import '../../core/ui/motion.dart';
 
 /// A photo of the About page as the site serves it. next/image hands the browser a q75 WebP sized to the slot
 /// (640 px on a normal screen, 750 px at 2x); a screen that needs more keeps the original JPEG. Using the same
@@ -79,7 +81,7 @@ class PublicAboutScreen extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(color: const Color(0xE6FFFFFF), borderRadius: BorderRadius.circular(999)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle)),
+                  const BlinkingRecDot(size: 9),
                   const SizedBox(width: 8),
                   Text(a('photoTag').toUpperCase(), style: PaType.monoLabel(size: 12, color: const Color(0xFF0B1630), weight: FontWeight.w400, height: 1.5).copyWith(letterSpacing: .96)),
                 ]),
@@ -97,7 +99,10 @@ class PublicAboutScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _SitePhoto('about-team-story', label: a('storyPhotoAlt')),
+              Transform.flip(
+                flipX: true,
+                child: _SitePhoto('about-team-story', label: a('storyPhotoAlt')),
+              ),
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -119,20 +124,49 @@ class PublicAboutScreen extends ConsumerWidget {
         PublicTitle('${a('mission.heading1')} ${a('mission.heading2')}'),
         PublicGrid(
           children: [
-            for (final card in asList(d.node('pages.about.mission.cards')))
+            for (final (idx, card) in asList(d.node('pages.about.mission.cards')).indexed)
               PaCard(
+                radius: 28,
                 padding: const EdgeInsets.all(24),
-                child: Column(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      str(card['title']),
-                      style: PaType.disp(24, height: 1.1),
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: idx.isOdd ? const Color(0xFFD1FAE5) : Pa.b50,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Center(
+                        child: paperIcon(
+                          const [
+                            '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+                            '<path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4z"/>',
+                            '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+                            '<path d="M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5z"/>',
+                          ][idx % 4],
+                          size: 24,
+                          color: idx.isOdd ? const Color(0xFF047857) : Pa.b700,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      str(card['desc']),
-                      style: PaType.text(16, height: 1.65),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            str(card['title']),
+                            style: PaType.disp(24, height: 1.05, color: _siteInk),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            str(card['desc']),
+                            style: PaType.text(16, height: 1.55, color: _siteMuted),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -211,7 +245,7 @@ class _StatCard extends StatelessWidget {
       radius: 28,
       padding: const EdgeInsets.all(26),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: double.infinity, child: Text(value, style: PaType.disp(56, height: .88, color: Pa.b600, tracking: -.03))),
+        SizedBox(width: double.infinity, child: AnimatedNumberText(value, style: PaType.disp(56, height: .88, color: Pa.b600, tracking: -.03))),
         const SizedBox(height: 18),
         Text(title, style: PaType.disp(24, height: 1.02, color: _siteInk)),
         const SizedBox(height: 10),
@@ -233,7 +267,7 @@ class _StatCard extends StatelessWidget {
                 decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(999)),
                 child: Text(period, style: PaType.text(12, weight: FontWeight.w600, color: Pa.b700)),
               ),
-              InkWell(
+              PressScale(child: InkWell(
                 onTap: onVisit,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
@@ -246,7 +280,7 @@ class _StatCard extends StatelessWidget {
                     ]),
                   ),
                 ),
-              ),
+              )),
             ]),
           ]),
         ),
@@ -264,13 +298,28 @@ class PublicCallToAction extends StatelessWidget {
   });
   final String title, intro, button;
   @override
-  Widget build(BuildContext context) => PaCard(
-    padding: const EdgeInsets.all(28),
-    color: Pa.b50,
+  Widget build(BuildContext context) => LandingStripedBand(
+    radius: 32,
+    padding: const EdgeInsets.all(32),
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PublicTitle(title, intro: intro),
-        PaButton(button, onTap: () => context.push('/register')),
+        Text(
+          title,
+          style: PaType.disp(36, height: .96, color: Colors.white),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          intro,
+          style: PaType.text(16.5, height: 1.6, color: const Color(0xFFDBE7FF)),
+        ),
+        const SizedBox(height: 26),
+        PaButton(
+          button,
+          kind: PaBtnKind.white,
+          trailingIcon: 'arrowRight',
+          onTap: () => context.push('/register'),
+        ),
       ],
     ),
   );

@@ -125,7 +125,7 @@ class CredentialScreen extends ConsumerWidget {
     Widget render(Map<String, dynamic> data) {
       final valid = volunteer ? data.isNotEmpty : truthy(data['valid']);
       final type = str(data['type']);
-      final fullCv = valid && type == 'cv' ? publicCvUrl(data, d.locale) : null;
+      final fullCv = valid && type == 'cv' ? publicCvUrl(data, d.locale, publicRouteSlug: str(data['slug']).trim().isEmpty ? null : str(data['slug'])) : null;
       final title = volunteer
           ? (valid ? 'Certificat de voluntariat valid' : 'Certificat negăsit')
           : v(

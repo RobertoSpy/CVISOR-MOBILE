@@ -1,3 +1,4 @@
+import '../../core/ui/motion.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +17,6 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../shells.dart';
 import 'event_card.dart';
-import 'home.dart' show PaPane;
 import 'student_common.dart';
 
 // app/(student)/app/opportunities/page.tsx: the Events tab (events, organizations, city, filters).
@@ -46,10 +46,23 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
   bool _loading = true, _error = false;
   int _req = 0;
 
+  // One organization's events, picked in the filters sheet; only events of followed organizations.
+  ({String id, String name})? _org;
+  bool _followedOnly = false;
+
+  // Organizations: paged and filtered by the server, like the events.
   final _orgQuery = TextEditingController();
+  String _orgDebounced = '';
+  Timer? _orgDeb;
   List<String> _faculty = [], _orgType = [];
   bool _recruiting = false, _followingOnly = false;
   final Map<String, bool> _followOverride = {};
+  int _orgPage = 1;
+  List<Map<String, dynamic>> _orgList = [];
+  int _orgTotal = 0;
+  List<String> _faculties = [];
+  bool _orgLoading = true, _orgError = false, _orgStarted = false;
+  int _orgReq = 0;
 
   @override
   void initState() {
@@ -59,16 +72,52 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
       _deb?.cancel();
       _deb = Timer(const Duration(milliseconds: 300), () { if (_query.text.trim() != _debounced) { _debounced = _query.text.trim(); _load(reset: true); } });
     });
-    _orgQuery.addListener(() => setState(() {}));
+    _orgQuery.addListener(() {
+      _orgDeb?.cancel();
+      _orgDeb = Timer(const Duration(milliseconds: 300), () { if (_orgQuery.text.trim() != _orgDebounced) { _orgDebounced = _orgQuery.text.trim(); _loadOrgs(reset: true); } });
+    });
   }
 
   @override
-  void dispose() { _deb?.cancel(); _query.dispose(); _orgQuery.dispose(); super.dispose(); }
+  void dispose() { _deb?.cancel(); _orgDeb?.cancel(); _query.dispose(); _orgQuery.dispose(); super.dispose(); }
 
   void _pickCity(String name) {
     setState(() => _city = name);
     SharedPreferences.getInstance().then((p) => p.setString(_cityKey, name));
     _load(reset: true);
+    if (_orgStarted) _loadOrgs(reset: true);
+  }
+
+  /// GET /api/organizations/users/all, a page of 12 with the filters; new filters start again from the first page.
+  Future<void> _loadOrgs({bool reset = false}) async {
+    _orgStarted = true;
+    if (reset) _orgPage = 1;
+    final page = _orgPage;
+    final r = ++_orgReq;
+    setState(() { _orgLoading = true; _orgError = false; });
+    final q = <String, Object?>{
+      'page': page, 'limit': 12,
+      if (_orgDebounced.isNotEmpty) 'q': _orgDebounced,
+      if (_faculty.isNotEmpty) 'faculties': _faculty.join(','),
+      if (_orgType.isNotEmpty) 'orgTypes': _orgType.join(','),
+      if (_recruiting) 'recruiting': 'true',
+      if (_followingOnly) 'following': 'true',
+      if (_city.isNotEmpty) 'city': _city,
+    };
+    try {
+      final res = asMap(await api.get('/api/organizations/users/all', q));
+      if (r != _orgReq || !mounted) return;
+      final rows = asList(res['items']);
+      setState(() {
+        _orgList = page == 1 ? rows : [..._orgList, ...rows.where((x) => !_orgList.any((p) => p['id'] == x['id']))];
+        _orgTotal = toInt(res['total']);
+        if (res['faculties'] is List) _faculties = [for (final f in res['faculties'] as List) '$f'];
+      });
+    } catch (_) {
+      if (r == _orgReq && mounted) setState(() => _orgError = true);
+    } finally {
+      if (r == _orgReq && mounted) setState(() => _orgLoading = false);
+    }
   }
 
   Future<void> _load({bool reset = false}) async {
@@ -86,6 +135,8 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
       if (_canJoin && !isVerifiedStudent(ref)) 'audience': 'all',
       if (_city.isNotEmpty) 'city': _city,
       if (_savedOnly) 'saved': 'true',
+      if (_org != null) 'orgId': _org!.id,
+      if (_followedOnly) 'following': 'true',
     };
     try {
       final res = await api.get('/api/students/opportunities', q);
@@ -102,10 +153,10 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     }
   }
 
-  int get _eventFilterCount => _category.length + (_when.isNotEmpty && _when != 'today' ? 1 : 0) + (_canJoin ? 1 : 0);
+  int get _eventFilterCount => _category.length + (_when.isNotEmpty ? 1 : 0) + (_canJoin ? 1 : 0) + (_org != null ? 1 : 0) + (_followedOnly ? 1 : 0);
 
   void _clearEvents() {
-    _category = []; _when = ''; _canJoin = false; _savedOnly = false;
+    _category = []; _when = ''; _canJoin = false; _savedOnly = false; _org = null; _followedOnly = false;
     _query.clear(); _debounced = '';
     _load(reset: true);
   }
@@ -145,20 +196,12 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
         Row(children: [
           Expanded(child: PaSearchField(hint: d.s('$e.searchEvents'), controller: _query)),
           const SizedBox(width: 8),
-          PaChip(d.s('$e.onlyToday'), selected: _when == 'today', onTap: () { setState(() => _when = _when == 'today' ? '' : 'today'); _load(reset: true); }),
-          const SizedBox(width: 8),
-          PaPressable(
-            onTap: () { setState(() => _savedOnly = !_savedOnly); _load(reset: true); }, scale: .96,
-            child: Container(
-              height: 40, padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(color: _savedOnly ? null : Colors.white, gradient: _savedOnly ? Pa.chipGradient : null, borderRadius: BorderRadius.circular(999), border: Border.all(color: _savedOnly ? Colors.transparent : Pa.b100)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(_savedOnly ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 14, color: _savedOnly ? Colors.white : Pa.b800),
-                const SizedBox(width: 6),
-                Text(d.s('$e.savedOnly'), style: PaType.text(14, weight: FontWeight.w600, color: _savedOnly ? Colors.white : Pa.b800)),
-              ]),
-            ),
-          ),
+          if (_org != null) ...[
+            _BarChip(name: _org!.name, label: d.s('$e.orgRemove', {'name': _org!.name}), onTap: () { setState(() => _org = null); _load(reset: true); }),
+            const SizedBox(width: 8),
+          ],
+          PaIconButton('heart', iconSize: 20, fill: _savedOnly, color: _savedOnly ? Pa.b700 : Pa.ink, label: d.s('$e.savedOnly'),
+              onTap: () { setState(() => _savedOnly = !_savedOnly); _load(reset: true); }),
           const SizedBox(width: 8),
           PaIconButton('filter', dot: _eventFilterCount > 0, onTap: _openFilters, label: _eventFilterCount > 0 ? d.s('$e.filtersActive', {'n': _eventFilterCount}) : d.s('$e.filters')),
         ]),
@@ -174,9 +217,8 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
             if (_eventFilterCount > 0 || _debounced.isNotEmpty || _when.isNotEmpty || _savedOnly) ...[const SizedBox(height: 10), PaButton(d.s('$e.clear'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _clearEvents)],
           ]))
         else ...[
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final (i, opp) in _items.indexed) ...[if (i > 0) const SizedBox(height: 12), PaRise(index: i % 4, child: StudentEventCard(opp: opp))],
-          ]),
+          AnimatedReorderList<Map<String, dynamic>>(items: _items, keyOf: (o) => '${o['id']}', spacing: 12,
+              itemBuilder: (context, opp) => PaRise(index: _items.indexOf(opp).clamp(0, 1000) % 4, child: StudentEventCard(opp: opp))),
           if (_items.length < _total) PaButton(d.s('$e.more'), kind: PaBtnKind.soft, onTap: _loading ? null : () { _page++; _load(); }),
         ],
       ];
@@ -194,43 +236,34 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     }
 
     return PaPage(
-      onRefresh: () async { if (view == 'events') { await _load(reset: true); } else { revalidate(ref, key('/api/organizations/users/all')); revalidate(ref, key('/api/users/follows')); } },
-      children: [header, seg, PaPane(key: ValueKey(view), child: body)],
+      onRefresh: () async { if (view == 'events') { await _load(reset: true); } else { revalidate(ref, key('/api/users/follows')); await _loadOrgs(reset: true); } },
+      children: [header, seg, DirectionalSwitcher(index: view == 'events' ? 0 : 1, child: body)],
     );
   }
 
   Widget _orgsView(Dict d) {
     const e = 'events';
-    final orgsV = ref.watch(swr(key('/api/organizations/users/all')));
+    if (!_orgStarted) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && !_orgStarted) _loadOrgs(reset: true); });
     final followsV = ref.watch(swr(key('/api/users/follows')));
-    final orgs = orgsV.hasValue ? (orgsV.value is List ? asList(orgsV.value) : asList(asMap(orgsV.value)['organizations'])) : null;
     final followed = asList(asMap(followsV.value)['follows']).map((f) => '${f['orgId']}').toSet();
-    final faculties = ((orgs ?? const []).map((o) => o['recognizedBy']).whereType<String>().where((s) => s.isNotEmpty).toSet().toList())..sort();
-    final q = _orgQuery.text.trim();
-    final list = (orgs ?? const []).where((o) =>
-        (q.isEmpty || fold('${o['name']} ${o['headline'] ?? ''}').contains(fold(q)))
-        && (_faculty.isEmpty || _faculty.contains(o['recognizedBy'] ?? ''))
-        && (_orgType.isEmpty || (o['orgType'] != null && _orgType.contains(o['orgType'])))
-        && (!_recruiting || truthy(o['recruitingNow']))
-        && (!_followingOnly || (_followOverride['${o['id']}'] ?? followed.contains('${o['id']}')))
-        && (_city.isEmpty || o['location'] == null || fold('${o['location']}').contains(fold(_city)))).toList();
+    final list = _orgList;
     final filterCount = _faculty.length + _orgType.length + (_recruiting ? 1 : 0) + (_followingOnly ? 1 : 0);
 
     final children = <Widget>[
       Row(children: [
         Expanded(child: PaSearchField(hint: d.s('$e.searchOrgs'), controller: _orgQuery)),
         const SizedBox(width: 8),
-        PaIconButton('filter', dot: filterCount > 0, onTap: () => _openOrgFilters(faculties, list.length), label: filterCount > 0 ? d.s('$e.filtersActive', {'n': filterCount}) : d.s('$e.filters')),
+        PaIconButton('filter', dot: filterCount > 0, onTap: _openOrgFilters, label: filterCount > 0 ? d.s('$e.filtersActive', {'n': filterCount}) : d.s('$e.filters')),
       ]),
     ];
-    if (orgsV.hasError && !orgsV.hasValue) {
-      children.add(LoadError(message: d.s('common.loadFailed'), onRetry: () => revalidate(ref, key('/api/organizations/users/all'))));
-    } else if (orgs == null) {
+    if (_orgError) {
+      children.add(LoadError(message: d.s('common.loadFailed'), onRetry: () => _loadOrgs(reset: true)));
+    } else if (_orgLoading && _orgPage == 1) {
       children.add(const PaSkeleton(height: 300));
     } else if (list.isEmpty) {
       children.add(PaCard(pad: true, child: Text(d.s('$e.noOrgs'), textAlign: TextAlign.center, style: PaType.title)));
     } else {
-      children.add(Text(d.s('$e.orgResults', {'n': list.length}), style: PaType.hint));
+      children.add(Text(d.s('$e.orgResults', {'n': _orgTotal}), style: PaType.hint));
       final cards = <Widget>[];
       for (final (i, org) in list.indexed) {
         final id = '${org['id']}';
@@ -289,6 +322,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
         ]))));
       }
       children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: 12), cards[i]]]));
+      if (list.length < _orgTotal) children.add(PaButton(d.s('$e.more'), kind: PaBtnKind.soft, onTap: _orgLoading ? null : () { _orgPage++; _loadOrgs(); }));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 14), children[i]]]);
   }
@@ -305,7 +339,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
         await api.post('/api/users/follows', {'orgId': id});
       }
     } catch (_) {
-      setState(() => _followOverride[id] = now);
+      if (mounted) setState(() => _followOverride[id] = now);
       toast(d.s('events.followFailed'), error: true);
     }
   }
@@ -316,7 +350,8 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     final verified = isVerifiedStudent(ref);
     showPaSheet(context, title: d.s('$e.filters'), builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       final cats = [('all', d.s('$e.catAll')), ('petrecere', d.s('$e.catParty')), ('autodezvoltare', d.s('$e.catDev')), ('program', d.s('$e.program')), ('recrutare', d.s('$e.catRecruit')), ('anunt', d.s('$e.catNews'))];
-      final whens = [('week', d.s('$e.whenWeek')), ('', d.s('$e.whenAny')), ('weekend', d.s('$e.whenWeekend'))];
+      final whens = [('', d.s('$e.whenAny')), ('today', d.s('$e.whenToday')), ('week', d.s('$e.whenWeek')), ('weekend', d.s('$e.whenWeekend'))];
+      final orgsUnlocked = ref.read(currentProfileProvider).completion >= studentCompletionThreshold;
       void update(VoidCallback f) { set(f); setState(() {}); _load(reset: true); }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PaMono(d.s('$e.category')),
@@ -329,6 +364,18 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
         PaMono(d.s('$e.when')),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [for (final (id, label) in whens) PaChip(label, selected: _when == id, onTap: () => update(() => _when = id))]),
+        if (orgsUnlocked) ...[
+          const SizedBox(height: 14),
+          PaMono(d.s('$e.organization')),
+          const SizedBox(height: 8),
+          _OrgPicker(org: _org, onPick: (o) => update(() => _org = o)),
+        ],
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(d.s('$e.followedEvents'), style: PaType.title), Text(d.s('$e.followedEventsHint'), style: PaType.hint)])),
+          const SizedBox(width: 12),
+          PaSwitch(value: _followedOnly, onChanged: (v) => update(() => _followedOnly = v)),
+        ]),
         if (!verified) ...[
           const SizedBox(height: 14),
           Row(children: [
@@ -339,7 +386,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
         ],
         const SizedBox(height: 14),
         Row(children: [
-          PaButton(d.s('$e.reset'), kind: PaBtnKind.ghost, onTap: () => update(() { _category = []; _when = ''; _canJoin = false; })),
+          PaButton(d.s('$e.reset'), kind: PaBtnKind.ghost, onTap: () => update(() { _category = []; _when = ''; _canJoin = false; _org = null; _followedOnly = false; })),
           const SizedBox(width: 10),
           Expanded(child: PaButton(_loading ? d.s('$e.show') : d.s('$e.showN', {'n': _total}), size: PaBtnSize.lg, block: true, onTap: () => Navigator.of(ctx).pop())),
         ]),
@@ -347,11 +394,12 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     }));
   }
 
-  void _openOrgFilters(List<String> faculties, int shown) {
+  void _openOrgFilters() {
     final d = ref.read(dictProvider);
     const e = 'events';
     showPaSheet(context, title: d.s('$e.filters'), builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      void update(VoidCallback f) { set(f); setState(() {}); }
+      void update(VoidCallback f) { set(f); setState(() {}); _loadOrgs(reset: true).then((_) { if (ctx.mounted) set(() {}); }); }
+      final faculties = _faculties;
       final types = [('', d.s('$e.facAll')), ('student_association', d.t('studentOrganizations.studentAssociations')), ('ngo', d.t('studentOrganizations.ngos')),
         ('company', d.t('studentOrganizations.companies')), ('public_institution', d.t('studentOrganizations.publicInstitutions'))];
       Widget toggle(String title, String hint, bool v, ValueChanged<bool> on) => Row(children: [
@@ -380,7 +428,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
         Row(children: [
           PaButton(d.s('$e.reset'), kind: PaBtnKind.ghost, onTap: () => update(() { _faculty = []; _orgType = []; _recruiting = false; _followingOnly = false; })),
           const SizedBox(width: 10),
-          Expanded(child: PaButton(d.s('$e.showOrgs', {'n': shown}), size: PaBtnSize.lg, block: true, onTap: () => Navigator.of(ctx).pop())),
+          Expanded(child: PaButton(_orgLoading ? d.s('$e.show') : d.s('$e.showOrgs', {'n': _orgTotal}), size: PaBtnSize.lg, block: true, onTap: () => Navigator.of(ctx).pop())),
         ]),
       ]);
     }));
@@ -422,7 +470,7 @@ class _CitySheetState extends ConsumerState<_CitySheet> {
             ]),
           ),
         );
-    return Flexible(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PaSearchField(hint: d.s('$e.citySearch'), onChanged: (v) => setState(() => _q = v)),
       const SizedBox(height: 14),
       Flexible(child: PaCard(child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
@@ -432,6 +480,96 @@ class _CitySheetState extends ConsumerState<_CitySheet> {
           row('pin', str(c['name']), null, widget.current == c['name'], () => widget.onPick(str(c['name']))),
         ],
       ]))),
-    ]));
+    ]);
+  }
+}
+
+/// `.chip.bar-chip` beside the search: the picked organization (name up to 96px, then …) and a close icon.
+class _BarChip extends StatelessWidget {
+  const _BarChip({required this.name, required this.label, required this.onTap});
+  final String name, label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => PaPressable(
+        onTap: onTap, semanticLabel: label, scale: .96,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48), padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(16)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 96),
+                child: Text(name, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: PaType.text(12, weight: FontWeight.w600, color: Colors.white))),
+            const SizedBox(width: 4),
+            const PaIcon('close', size: 14, color: Colors.white),
+          ]),
+        ),
+      );
+}
+
+/// The organization field of the filters sheet: type, and the matching organizations show underneath (six, by the
+/// server). The picked name stays in the field; editing or clearing it removes the filter.
+class _OrgPicker extends ConsumerStatefulWidget {
+  const _OrgPicker({required this.org, required this.onPick});
+  final ({String id, String name})? org;
+  final ValueChanged<({String id, String name})?> onPick;
+  @override
+  ConsumerState<_OrgPicker> createState() => _OrgPickerState();
+}
+
+class _OrgPickerState extends ConsumerState<_OrgPicker> {
+  late final _ctl = TextEditingController(text: widget.org?.name ?? '');
+  Timer? _deb;
+  String _search = '';
+  List<Map<String, dynamic>>? _options;
+  int _req = 0;
+
+  @override
+  void dispose() { _deb?.cancel(); _ctl.dispose(); super.dispose(); }
+
+  void _changed(String v) {
+    if (widget.org != null) widget.onPick(null);
+    _deb?.cancel();
+    _deb = Timer(const Duration(milliseconds: 300), () async {
+      final q = v.trim();
+      setState(() => _search = q);
+      if (q.isEmpty) return;
+      final r = ++_req;
+      try {
+        final res = asMap(await api.get('/api/organizations/users/all', {'page': 1, 'limit': 6, 'q': q}));
+        if (mounted && r == _req) setState(() => _options = asList(res['items']));
+      } catch (_) {/* the suggestions stay as they were (keepPreviousData) */}
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = ref.watch(dictProvider);
+    const e = 'events';
+    final picked = widget.org;
+    final suggestions = _ctl.text.trim().isNotEmpty && picked == null && _search.isNotEmpty ? _options : null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PaSearchField(hint: d.s('$e.searchOrgs'), controller: _ctl, onChanged: _changed,
+          trailing: picked == null ? null : PaIconButton('close', small: true, flat: true, iconSize: 16, label: d.s('$e.orgRemove', {'name': picked.name}),
+              onTap: () { _ctl.clear(); setState(() { _search = ''; _options = null; }); widget.onPick(null); })),
+      if (suggestions != null) ...[
+        const SizedBox(height: 8),
+        if (suggestions.isEmpty) Text(d.s('$e.noOrgs'), style: PaType.hint)
+        else PaList(children: [
+          for (final o in suggestions) PaPressable(
+            onTap: () { _ctl.text = str(o['name']); setState(() { _search = ''; _options = null; }); widget.onPick((id: '${o['id']}', name: str(o['name']))); },
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 60), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(children: [
+                PaAvatar(name: str(o['name']), url: o['avatarUrl']?.toString(), size: 36, radius: 14),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(str(o['name']), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: PaType.title.copyWith(color: Pa.ink)),
+                  if (str(o['location']).isNotEmpty) Text(str(o['location']), style: PaType.sub),
+                ])),
+              ]),
+            ),
+          ),
+        ]),
+      ],
+    ]);
   }
 }
