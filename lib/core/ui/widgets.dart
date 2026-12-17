@@ -235,8 +235,10 @@ enum PaStTone { info, ok, isNew, off, warn, bad }
 
 /// `.st` status pill: 12/700, radius 8, padding 4x9.
 class PaStatus extends StatelessWidget {
-  const PaStatus(this.label, {super.key, this.tone = PaStTone.info});
+  const PaStatus(this.label, {super.key, this.tone = PaStTone.info, this.counting = false});
   final String label;
+  /// The label carries points or a place, which count to their value (rule 3). Not for dates.
+  final bool counting;
   final PaStTone tone;
   @override
   Widget build(BuildContext context) {
@@ -251,7 +253,9 @@ class PaStatus extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-      child: Text(label, style: PaType.text(12, weight: FontWeight.w700, color: fg)),
+      child: counting
+          ? AnimatedNumberText(label, style: PaType.text(12, weight: FontWeight.w700, color: fg))
+          : Text(label, style: PaType.text(12, weight: FontWeight.w700, color: fg)),
     );
   }
 }
@@ -286,8 +290,10 @@ class PaTag extends StatelessWidget {
 
 /// `.seg` segmented control: b50 track (radius 16, padding 4, gap 4), sliding white pill thumb.
 class PaSegmented extends StatelessWidget {
-  const PaSegmented({super.key, required this.items, required this.index, required this.onChanged, this.mini = false});
+  const PaSegmented({super.key, required this.items, required this.index, required this.onChanged, this.mini = false, this.counting = false});
   final List<String> items;
+  /// The labels carry counts, which count to their new value (rule 3).
+  final bool counting;
   final int index;
   final ValueChanged<int> onChanged;
   final bool mini;
@@ -341,7 +347,7 @@ class PaSegmented extends StatelessWidget {
                             : AnimatedDefaultTextStyle(
                                 duration: Duration(milliseconds: reduced ? 0 : 180),
                                 style: PaType.text(13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
-                                child: Text(items[i], textAlign: TextAlign.center)),
+                                child: counting ? AnimatedNumberText(items[i], textAlign: TextAlign.center) : Text(items[i], textAlign: TextAlign.center)),
                       ),
                     ),
                   )),
@@ -640,8 +646,10 @@ class PaSearchField extends StatelessWidget {
 
 /// `.field` + `.ctl`: a 14/600 label over a 48 tall input (radius 14, b100 border, #fbfdff; focus b600 + 3px b100 ring).
 class PaTextField extends StatelessWidget {
-  const PaTextField({super.key, this.label, this.hint, this.controller, this.obscure = false, this.keyboard, this.maxLines = 1, this.onChanged, this.autofill, this.error, this.suffix, this.textInputAction, this.onSubmitted, this.enabled = true, this.maxLength});
+  const PaTextField({super.key, this.required = false, this.label, this.hint, this.controller, this.obscure = false, this.keyboard, this.maxLines = 1, this.onChanged, this.autofill, this.error, this.suffix, this.textInputAction, this.onSubmitted, this.enabled = true, this.maxLength});
   final String? label, hint, error;
+  /// Must be filled: a red asterisk after the label.
+  final bool required;
   final TextEditingController? controller;
   final bool obscure;
   final TextInputType? keyboard;
@@ -658,7 +666,9 @@ class PaTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c, width: w));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (label != null) ...[Text(label!, style: PaType.text(14, weight: FontWeight.w600)), const SizedBox(height: 6)],
+      if (label != null) ...[Text.rich(TextSpan(text: label!, style: PaType.text(14, weight: FontWeight.w600), children: [
+        if (required) TextSpan(text: ' *', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFFDC2626))),
+      ])), const SizedBox(height: 6)],
       TextField(
         controller: controller, obscureText: obscure, keyboardType: keyboard, maxLines: obscure ? 1 : maxLines,
         onChanged: onChanged, autofillHints: autofill, textInputAction: textInputAction, onSubmitted: onSubmitted, enabled: enabled,

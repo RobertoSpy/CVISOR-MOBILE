@@ -4,11 +4,13 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/api/api.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
+import '../../core/ui/celebration.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/widgets.dart';
 import '../common/badges.dart';
 
 // shared/components/modals/BadgeUnlockModal.tsx and SeasonRewardModal.tsx: centred white cards over the
-// dimmed page. The confetti of the web is left out; the cards, texts and buttons are the same.
+// dimmed page, with confetti over them. The cards, texts and buttons are the same as on the web.
 
 const _slate50 = Color(0xFFF8FAFC);
 const _slate100 = Color(0xFFF1F5F9);
@@ -22,8 +24,8 @@ const _gray900 = Color(0xFF111827);
 
 Future<void> _showCard(BuildContext context, Widget Function(BuildContext) builder) => showGeneralDialog(
       context: context, useRootNavigator: true, barrierDismissible: true, barrierLabel: 'Închide', barrierColor: const Color(0x99000000),
-      transitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (ctx, _, _) => SafeArea(child: Center(child: Padding(padding: const EdgeInsets.all(16), child: Material(color: Colors.transparent, child: builder(ctx))))),
+      transitionDuration: Motion.of(context, const Duration(milliseconds: 300)),
+      pageBuilder: (ctx, _, _) => Celebration(child: SafeArea(child: Center(child: Padding(padding: const EdgeInsets.all(16), child: Material(color: Colors.transparent, child: builder(ctx)))))),
       transitionBuilder: (ctx, a, _, child) {
         final v = Curves.easeOutBack.transform(a.value.clamp(0, 1));
         return Opacity(opacity: a.value, child: Transform.translate(offset: Offset(0, 20 * (1 - v)), child: Transform.scale(scale: .8 + .2 * v, child: child)));
@@ -47,11 +49,11 @@ Future<void> showBadgeUnlock(BuildContext context, {String? code, required Strin
           Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(
               padding: const EdgeInsets.only(bottom: 24),
-              child: code != null ? BadgeMedallion(code: code, size: 112) : Text(emoji, style: const TextStyle(fontSize: 72)),
+              child: CelebrationMedal(child: code != null ? BadgeMedallion(code: code, size: 112) : Text(emoji, style: const TextStyle(fontSize: 72))),
             ),
-            Text('Nivel Nou!', textAlign: TextAlign.center, style: PaType.disp(24, color: _gray900, height: 1.2)),
+            CelebrationRise(delay: 450, child: Text(code != null && RegExp(r'^lvl\d+$', caseSensitive: false).hasMatch(code) ? 'Nivel Nou!' : 'Insignă nouă!', textAlign: TextAlign.center, style: PaType.disp(24, color: _gray900, height: 1.2))),
             const SizedBox(height: 8),
-            Container(
+            CelebrationRise(delay: 600, child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFEFF6FF), Color(0xFFEFF6FF)]), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFFDBEAFE))),
               child: ShaderMask(
@@ -59,11 +61,11 @@ Future<void> showBadgeUnlock(BuildContext context, {String? code, required Strin
                 shaderCallback: (r) => const LinearGradient(colors: [Color(0xFF2563EB), Color(0xFF2563EB)]).createShader(r),
                 child: Text(name, style: PaType.text(18, weight: FontWeight.w700, color: Colors.white)),
               ),
-            ),
+            )),
             const SizedBox(height: 16),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(message, textAlign: TextAlign.center, style: PaType.text(14, weight: FontWeight.w500, color: _gray500))),
+            CelebrationRise(delay: 750, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(message, textAlign: TextAlign.center, style: PaType.text(14, weight: FontWeight.w500, color: _gray500)))),
             const SizedBox(height: 32),
-            PaButton('Continuă', size: PaBtnSize.lg, block: true, onTap: () => Navigator.of(ctx).pop()),
+            CelebrationRise(delay: 900, child: PaButton('Continuă', size: PaBtnSize.lg, block: true, onTap: () => Navigator.of(ctx).pop())),
           ]),
           Positioned(top: -16, right: -16, child: _closeButton(() => Navigator.of(ctx).pop())),
         ]),
@@ -170,10 +172,10 @@ class _SeasonRewardState extends State<_SeasonReward> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     decoration: BoxDecoration(color: const Color(0xE6FFFFFF), borderRadius: BorderRadius.circular(12)),
-                    child: Text.rich(TextSpan(style: PaType.text(12, weight: FontWeight.w900, color: _slate900), children: [
-                      const TextSpan(text: 'Punctaj Final:  '),
-                      TextSpan(text: '${r['score']} puncte', style: PaType.text(14, weight: FontWeight.w900, color: const Color(0xFF2563EB))),
-                    ])),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text('Punctaj Final:  ', style: PaType.text(12, weight: FontWeight.w900, color: _slate900)),
+                      AnimatedNumberText('${r['score']} puncte', style: PaType.text(14, weight: FontWeight.w900, color: const Color(0xFF2563EB))),
+                    ]),
                   ),
                 ]),
               ),

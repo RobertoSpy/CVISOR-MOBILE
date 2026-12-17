@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/api/api.dart';
-import '../../core/external_links.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/ui/select_field.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart' show CssText, PaButton;
 import '../common/organization_editors.dart';
+import '../common/profile_editor.dart' show paFieldDecoration, paFieldStyle, paLabeled;
 import '../common/organization_profile_model.dart';
 import 'admin_home.dart' show refreshSignals;
 import 'ak_kit.dart';
@@ -102,29 +103,23 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
           final uni = dictionary.where((u) => str(u['id']) == uniId).firstOrNull;
           final faculties = asList(uni?['faculties']);
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            DropdownButtonFormField<String>(
+            paLabeled('Universitate', PaSelectField(title: 'Universitate', 
               key: ValueKey('uni-$uniId'),
               initialValue: uni == null ? '' : uniId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Universitate'),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Fără afiliere')),
-                for (final u in dictionary) DropdownMenuItem(value: str(u['id']), child: Text(str(u['name']))),
-              ],
+             
+              decoration: paFieldDecoration(), style: paFieldStyle,
+              options: [('', 'Fără afiliere'), for (final u in dictionary) (str(u['id']), str(u['name']))],
               onChanged: saving ? null : (v) => change(() { uniId = v ?? ''; facultyId = ''; }),
-            ),
+            )),
             const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
+            paLabeled('Facultate', PaSelectField(title: 'Facultate', 
               key: ValueKey('faculty-$uniId-$facultyId'),
               initialValue: faculties.any((f) => str(f['id']) == facultyId) ? facultyId : '',
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Facultate'),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Selectează facultatea')),
-                for (final f in faculties) DropdownMenuItem(value: str(f['id']), child: Text(str(f['name']))),
-              ],
+             
+              decoration: paFieldDecoration(), style: paFieldStyle,
+              options: [('', 'Selectează facultatea'), for (final f in faculties) (str(f['id']), str(f['name']))],
               onChanged: saving || uni == null ? null : (v) => change(() => facultyId = v ?? ''),
-            ),
+            )),
             const SizedBox(height: 16),
             Text(d.t('orgApp.editor.affChangeNote'), style: PaType.sub),
             if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: PaType.text(13, weight: FontWeight.w600, color: Pa.danger))),
@@ -276,8 +271,8 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                 'Vezi pagina publică',
                 kind: AkBtnKind.ghost,
                 small: true,
-                icon: 'ExternalLinkLine',
-                onTap: () => openExternal('${Env.siteBase}/organizatii/$slugOrId'),
+                icon: 'EyeLine',
+                onTap: () => context.push('/organizatii/$slugOrId'),
               ),
             ),
           ]),

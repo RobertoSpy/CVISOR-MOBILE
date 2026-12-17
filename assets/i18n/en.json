@@ -235,7 +235,18 @@
         "noNotifications": "No notifications at the moment",
         "markRead": "Mark as read",
         "delete": "Delete",
-        "viewAll": "View all notifications"
+        "viewAll": "View all notifications",
+        "pwa": {
+          "pushNotActive": "Push notifications are not active",
+          "pushNotActiveDesc": "The app is installed, but notifications are blocked. Go to Settings → Notifications and enable them for CVISOR.",
+          "pushNotifications": "Push Notifications",
+          "installTitle": "Install the app for notifications",
+          "installDesc": "Instant notifications only work if you have CVISOR installed on your phone. You need the app to receive alerts about new opportunities, badges and milestones.",
+          "installDescOrg": "Instant notifications only work if you have CVISOR installed on your phone. You need the app to receive alerts about new candidates and important events.",
+          "installAndroid": "Android: tap ↓ in the browser bar → \"Install\"",
+          "installIphone": "iPhone: tap ⬆ Share → \"Add to Home Screen\"",
+          "installNow": "Install Now"
+        }
       }
     },
     "streak": {

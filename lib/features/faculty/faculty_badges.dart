@@ -130,12 +130,20 @@ class _FacultyBadgesScreenState extends ConsumerState<FacultyBadgesScreen> {
       ]);
     } else {
       formCard = FacStack(gap: 14, children: [
-        FacField(plainLabel: true, label: fb('studentIdLabel'), hint: fb('studentIdHint'),
-            child: FacInput(controller: _email, hint: fb('studentIdPlaceholder'), keyboard: TextInputType.emailAddress, onSubmitted: _isPrize ? null : () { if (!_submitting) _award(); })),
-        if (_isPrize) FacStack(gap: 14, children: [
-          FacField(plainLabel: true, label: fb('competitionLabel'), child: FacInput(controller: _competition, maxLength: 200, hint: fb('competitionPlaceholder'))),
-          FacField(plainLabel: true, label: fb('prizeLabel'), child: FacInput(controller: _prize, maxLength: 100, hint: fb('prizePlaceholder'))),
-          FacField(plainLabel: true, label: fb('detailsLabel'), child: FacInput(controller: _details, maxLength: 500, hint: fb('detailsPlaceholder'), onSubmitted: () { if (!_submitting) _award(); })),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          FacField(plainLabel: true, label: fb('studentIdLabel'), hint: fb('studentIdHint'),
+              child: FacInput(controller: _email, hint: fb('studentIdPlaceholder'), keyboard: TextInputType.emailAddress, onSubmitted: _isPrize ? null : () { if (!_submitting) _award(); })),
+          ExpandableSection(
+            open: _isPrize,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: FacStack(gap: 14, children: [
+                FacField(plainLabel: true, label: fb('competitionLabel'), child: FacInput(controller: _competition, maxLength: 200, hint: fb('competitionPlaceholder'))),
+                FacField(plainLabel: true, label: fb('prizeLabel'), child: FacInput(controller: _prize, maxLength: 100, hint: fb('prizePlaceholder'))),
+                FacField(plainLabel: true, label: fb('detailsLabel'), child: FacInput(controller: _details, maxLength: 500, hint: fb('detailsPlaceholder'), onSubmitted: () { if (!_submitting) _award(); })),
+              ]),
+            ),
+          ),
         ]),
         if (_selected.isEmpty) Text(fb('selectHint'), style: PaType.hint),
         if (_error.isNotEmpty) PaNote(_error, tone: PaNoteTone.red),
@@ -152,7 +160,9 @@ class _FacultyBadgesScreenState extends ConsumerState<FacultyBadgesScreen> {
           final on = _selected == code;
           return Semantics(selected: on, child: PaPressable(
             onTap: () => setState(() { _selected = code; _requestId = null; }), scale: .99, semanticLabel: str(badge['name']),
-            child: Container(
+            child: AnimatedContainer(
+              duration: Motion.of(context, Motion.fast),
+              curve: Motion.curve,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: Pa.shadow,
                   border: Border.all(color: on ? Pa.b600 : Colors.transparent, width: 2)),
@@ -211,15 +221,20 @@ class AwardHistory extends ConsumerWidget {
       body = PaCard(pad: true, child: Text(b('historyEmpty'), style: PaType.sub));
     } else {
       body = FacList(children: [
-        for (final a in awards) FacRow(
-          top: true,
-          title: '${str(a['badge_name'])} · ${str(a['student_name'])}',
-          sub: str(a['student_email']),
-          extra: [
-            if (str(a['competition']).isNotEmpty) Text('${a['competition']} · ${str(a['prize'])}', style: PaType.sub),
-            Text(fmtDate(a['awarded_at'], d.isEn ? 'dd/MM/yyyy' : 'dd.MM.yyyy', d.locale), style: PaType.hint),
-          ],
-          trailing: PaButton(b('withdraw'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => withdraw(a)),
+        AnimatedReorderList<Map<String, dynamic>>(
+          items: awards,
+          keyOf: (a) => '${a['kind']}-${a['id']}',
+          separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+          itemBuilder: (context, a) => FacRow(
+            top: true,
+            title: '${str(a['badge_name'])} · ${str(a['student_name'])}',
+            sub: str(a['student_email']),
+            extra: [
+              if (str(a['competition']).isNotEmpty) Text('${a['competition']} · ${str(a['prize'])}', style: PaType.sub),
+              Text(fmtDate(a['awarded_at'], d.isEn ? 'dd/MM/yyyy' : 'dd.MM.yyyy', d.locale), style: PaType.hint),
+            ],
+            trailing: PaButton(b('withdraw'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => withdraw(a)),
+          ),
         ),
       ]);
     }

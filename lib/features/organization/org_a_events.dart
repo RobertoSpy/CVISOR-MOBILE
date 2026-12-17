@@ -294,9 +294,26 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
         ]),
         if (!isMine) OaStack(children: [
           OaLbl(d.t('$e.orgType')),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final (id, label) in orgTypes) PaChip(label, selected: _orgType == id, onTap: () => update(() => _orgType = id)),
-          ]),
+          SlidingGroup(
+            index: orgTypes.indexWhere((t) => t.$1 == _orgType),
+            count: orgTypes.length,
+            indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+            tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+            builder: (_, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < orgTypes.length; i++) tab(i, Semantics(
+                selected: _orgType == orgTypes[i].$1,
+                child: PaPressable(
+                  onTap: () => update(() => _orgType = orgTypes[i].$1),
+                  scale: 0.96,
+                  semanticLabel: orgTypes[i].$2,
+                  child: Container(
+                    height: 40, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center,
+                    child: Text(orgTypes[i].$2, style: PaType.text(14, weight: FontWeight.w600, color: _orgType == orgTypes[i].$1 ? Colors.white : Pa.b800, height: 1)),
+                  ),
+                ),
+              )),
+            ]),
+          ),
         ]),
         OaStack(children: [
           OaLbl(d.t('$e.when')),
@@ -400,7 +417,7 @@ class _OrgEventsScreenState extends ConsumerState<OrgEventsScreen> {
             if (!isMine) Text(d.t('$e.exploreNote'), style: PaType.text(13, color: Pa.muted, height: 1.45)),
             if (isMine && _status == 'archived') Text(d.t('$e.archNote'), style: PaType.text(13, color: Pa.muted, height: 1.45)),
             if (_filterCount > 0) Row(children: [
-              Expanded(child: Text(countText, style: PaType.sub)),
+              Expanded(child: AnimatedNumberText(countText, style: PaType.sub)),
               PaLinkButton(d.t('$e.clearFilters'), onTap: _resetFilters),
             ]),
             list,
@@ -442,12 +459,15 @@ class _FilterButton extends StatelessWidget {
   Widget build(BuildContext context) => PaPressable(
         onTap: onTap, semanticLabel: label,
         child: Container(
-          width: 48, height: 48,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: Pa.shadow),
-          child: Stack(children: [
-            const Center(child: PaIcon('filter', size: 22, color: Pa.ink)),
-            if (count > 0) const Positioned(top: 9, right: 10, child: PaDot()),
-          ]),
+          child: RevealLabel(
+            label: label, size: 48, onTap: onTap, color: Pa.ink,
+            icon: SizedBox(width: 48, height: 48, child: Stack(children: [
+              const Center(child: PaIcon('filter', size: 22, color: Pa.ink)),
+              if (count > 0) const Positioned(top: 9, right: 10, child: PaDot()),
+            ])),
+          ),
         ),
       );
 }

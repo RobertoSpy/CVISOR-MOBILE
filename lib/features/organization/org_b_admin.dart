@@ -62,7 +62,8 @@ class OrgBSeasonScreen extends ConsumerWidget {
           const SizedBox(height: 2),
           Text(l, style: PaType.text(12, weight: FontWeight.w500, color: Pa.muted)),
         ]));
-    Widget vsep() => Container(width: 1, height: 44, margin: const EdgeInsets.symmetric(horizontal: 12), color: Pa.line);
+    // `.stats3`: the columns start at the top and the rules run the whole height.
+    Widget vsep() => Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: 12), color: Pa.line);
     Widget lb(Map<String, dynamic> r, int i) {
       final mine = '${r['user_id']}' == me;
       return Container(
@@ -84,19 +85,19 @@ class OrgBSeasonScreen extends ConsumerWidget {
             child: Stack(children: [if (flag.isNotEmpty) Positioned(left: 12, top: 12, child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
               child: Text(flag, style: PaType.text(12, weight: FontWeight.w700, color: Pa.b800))))])),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16), child: Row(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16), child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           stat(progress?['rankPosition'] != null ? '#${progress!['rankPosition']}' : '–', d.t('$c.place'), Pa.b700),
           vsep(),
           stat(d.t('$c.level', {'n': level.level}), level.next != null ? d.t('$c.toNext', {'n': level.remaining, 'level': level.level + 1}) : '${levelPoints.length}/${levelPoints.length}', Pa.ink),
           vsep(),
           stat('${points < 0 ? 0 : points}', d.t('$c.credits'), Pa.e700),
-        ])),
+        ]))),
       ])),
       orgBStack([
         Text(d.t('$c.board'), style: PaType.h3),
         if (rows.isEmpty) Text(d.t('$c.noBoard'), style: PaType.sub)
         else OrgBList(children: [
-          AnimatedReorderList<Map<String, dynamic>>(items: rows, keyOf: (r) => '${r['user_id']}', separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)), itemBuilder: (context, r) => lb(r, rows.indexOf(r))),
+          AnimatedReorderList<Map<String, dynamic>>(items: rows, keyOf: (r) => '${r['user_id']}', itemBuilder: (context, r) => lb(r, rows.indexOf(r))),
           if (meRow != null && !rows.any((r) => '${r['user_id']}' == me)) Container(
             constraints: const BoxConstraints(minHeight: 60), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), color: Pa.b50,
             child: Row(children: [
@@ -217,7 +218,7 @@ class _OrgBReportState extends ConsumerState<OrgBReportScreen> {
         orgBStack([
         PaSegmented(items: [for (final id in ['month', 'quarter', 'year', 'custom']) d.t('$c.$id')], index: ['month', 'quarter', 'year', 'custom'].indexOf(_presetId),
             onChanged: (i) => _pick(['month', 'quarter', 'year', 'custom'][i])),
-        if (_presetId == 'custom') Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ExpandableSection(open: _presetId == 'custom', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: OrgBField(label: d.t('$r.from'), child: OrgBDateField(value: _custom.$1, title: d.t('$r.from'), min: _launch, max: _custom.$2, required: true, onChanged: (v) => setState(() => _custom = (v, _custom.$2))))),
             const SizedBox(width: 10),
@@ -227,7 +228,7 @@ class _OrgBReportState extends ConsumerState<OrgBReportScreen> {
           PaButton(d.t('$r.apply'), kind: PaBtnKind.soft, block: true, onTap: () {
             if (_custom.$1.isNotEmpty && _custom.$2.isNotEmpty && _custom.$1.compareTo(_custom.$2) <= 0) { setState(() => _range = _custom); _load(); }
           }),
-        ]),
+        ])),
         // The official activity report (letterhead, signature, number) is issued in the register.
         PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -270,7 +271,7 @@ class _ReportStats extends ConsumerWidget {
     Widget between(String label, String value) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: Text(label, style: PaType.sub)),
           const SizedBox(width: 8),
-          Text(value, style: PaType.text(14, weight: FontWeight.w700, color: Pa.ink)),
+          AnimatedNumberText(value, style: PaType.text(14, weight: FontWeight.w700, color: Pa.ink)),
         ]);
     Widget section(List<Widget> children) => PaCard(pad: true, textColor: Pa.ink, child: orgBStack(children, gap: 8));
     // .kpis: three columns, 8px apart; .kpi: b50, radius 14, padding 10×4, a 22px display number and an 11.5px label.

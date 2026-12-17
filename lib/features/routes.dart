@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
+import '../core/app_router.dart';
 import '../core/theme/tokens.dart';
 import '../core/ui/motion.dart';
 import 'pending.dart';
@@ -32,7 +33,7 @@ GoRoute _route(String path) => GoRoute(
       redirect: _redirects.containsKey(path) ? (_, _) => _redirects[path] : null,
       pageBuilder: (context, s) {
         final b = screens[path];
-        final child = ColoredBox(color: Pa.ground, child: b != null ? b(s) : PendingScreen(s.uri.toString()));
+        final child = ColoredBox(color: Pa.ground, child: RepeatNudge(path: path, child: b != null ? b(s) : PendingScreen(s.uri.toString())));
         // Rule 9: a later tab slides in from the right, an earlier one from the left; pushed screens slide in from
         // the right and go back to the left (CupertinoPage).
         if (_tabs.contains(path)) return directionalPage(key: s.pageKey, child: child, forward: _tabForward(path));

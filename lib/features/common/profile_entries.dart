@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/theme/tokens.dart';
+import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/widgets.dart';
 import 'profile_editor.dart';
-import '../../core/ui/motion.dart';
 
 /// Education, experience, languages, contacts and FAQ use the same add/edit/remove transaction.
 /// A row is validated before joining the draft; only Save sends the whole section to the API.
@@ -72,30 +74,45 @@ class _Entries extends StatefulWidget {
   State<_Entries> createState() => _EntriesState();
 }
 
+class _EntryItem {
+  _EntryItem(this.key, this.data);
+  final Object key;
+  Map<String, dynamic> data;
+}
+
 class _EntriesState extends State<_Entries> {
-  late final _entries = [
-    for (final entry in widget.entries) Map<String, dynamic>.from(entry),
+  int _nextKey = 0;
+  late final List<_EntryItem> _entries = [
+    for (final entry in widget.entries) _EntryItem(_nextKey++, Map<String, dynamic>.from(entry)),
   ];
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
   bool _saving = false;
   String? _error;
   Timer? _autosave;
 
+  List<_EntryItem> get _visible => _undo.visible(_entries, (e) => e.key);
+  List<Map<String, dynamic>> get _visibleData => [for (final e in _visible) Map<String, dynamic>.from(e.data)];
+
   @override
-  void dispose() { _autosave?.cancel(); super.dispose(); }
+  void dispose() {
+    _autosave?.cancel();
+    _undo.dispose();
+    super.dispose();
+  }
 
   void _changed() {
     if (widget.onAutosave == null) return;
     _autosave?.cancel();
     _autosave = Timer(const Duration(milliseconds: 1200), () async {
       if (!mounted || _saving) return;
-      try { await widget.onAutosave!([for (final e in _entries) Map<String, dynamic>.from(e)]); } catch (_) {}
+      try { await widget.onAutosave!(_visibleData); } catch (_) {}
     });
   }
 
-  Future<void> _edit(int? index) async {
-    final entry = index == null
-        ? <String, dynamic>{...?widget.newEntry?.call(_entries), 'id': const Uuid().v4()}
-        : _entries[index];
+  Future<void> _edit(_EntryItem? item) async {
+    final entry = item == null
+        ? <String, dynamic>{...?widget.newEntry?.call(_visibleData), 'id': const Uuid().v4()}
+        : item.data;
     await editProfileSection(
       context,
       title: widget.title,
@@ -106,10 +123,10 @@ class _EntriesState extends State<_Entries> {
         if (!mounted) return;
         setState(() {
           final next = {...entry, ...changes};
-          if (index == null) {
-            _entries.add(next);
+          if (item == null) {
+            _entries.add(_EntryItem(_nextKey++, next));
           } else {
-            _entries[index] = next;
+            item.data = next;
           }
         });
         _changed();
@@ -117,15 +134,37 @@ class _EntriesState extends State<_Entries> {
     );
   }
 
+  void _remove(_EntryItem item) {
+    final en = widget.saveLabel.toLowerCase() == 'save';
+    _undo.remove(
+      context,
+      item.key,
+      message: en ? 'Item removed' : 'Înregistrare eliminată',
+      undoLabel: en ? 'Undo' : 'Anulează',
+      commit: () async {
+        _entries.removeWhere((e) => e.key == item.key);
+        if (_saving) return;
+        if (mounted) {
+          setState(() {});
+          _changed();
+        } else if (widget.onAutosave != null) {
+          try { await widget.onAutosave!(_visibleData); } catch (_) {}
+        }
+      },
+    );
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     _autosave?.cancel();
+    final toSave = _visibleData;
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      await widget.onSave(_entries);
+      await widget.onSave(toSave);
+      _undo.flush();
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (mounted) {
@@ -138,52 +177,58 @@ class _EntriesState extends State<_Entries> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (_entries.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(widget.emptyLabel),
+  Widget build(BuildContext context) {
+    final visible = _visible;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExpandableSection(
+          open: visible.isEmpty,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(widget.emptyLabel, textAlign: TextAlign.center, style: PaType.sub),
+          ),
         ),
-      for (final (i, entry) in _entries.indexed)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: PaCard(
-            pad: true,
-            child: Row(
-              children: [
-                Expanded(child: Text(widget.summary(entry))),
-                PressScale(child: IconButton(
-                  tooltip: widget.title,
-                  onPressed: _saving ? null : () => _edit(i),
-                  icon: const Icon(Icons.edit_outlined),
-                )),
-                PressScale(child: IconButton(
-                  tooltip: widget.removeLabel,
-                  onPressed: _saving
-                      ? null
-                      : () { setState(() => _entries.removeAt(i)); _changed(); },
-                  icon: const Icon(Icons.delete_outline),
-                )),
-              ],
+        AnimatedReorderList<_EntryItem>(
+          items: visible,
+          keyOf: (item) => item.key,
+          itemBuilder: (context, item) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: PaCard(
+              pad: true,
+              child: Row(
+                children: [
+                  Expanded(child: Text(widget.summary(item.data), style: PaType.title)),
+                  PaIconButton('edit', small: true, flat: true, label: widget.title, color: _saving ? Pa.soft : Pa.b700,
+                      onTap: _saving ? null : () => _edit(item)),
+                  const SizedBox(width: 6),
+                  PaIconButton('trash', small: true, flat: true, label: widget.removeLabel, color: _saving ? Pa.soft : Pa.danger,
+                      onTap: _saving ? null : () => _remove(item)),
+                ],
+              ),
             ),
           ),
         ),
-      if (_entries.length < widget.maxEntries)
-        PaButton(
-          widget.addLabel,
-          icon: 'plus',
-          kind: PaBtnKind.soft,
-          onTap: _saving ? null : () => _edit(null),
+        ExpandableSection(
+          open: visible.length < widget.maxEntries,
+          child: PaButton(
+            widget.addLabel,
+            icon: 'plus',
+            kind: PaBtnKind.soft,
+            onTap: _saving ? null : () => _edit(null),
+          ),
         ),
-      const SizedBox(height: 16),
-      if (_error != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(_error!, style: const TextStyle(color: Colors.red)),
+        const SizedBox(height: 16),
+        ExpandableSection(
+          open: _error != null,
+          alignment: Alignment.topLeft,
+          child: _error == null ? const SizedBox.shrink() : Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(_error!, style: PaType.text(13, color: Pa.danger)),
+          ),
         ),
-      PaButton(widget.saveLabel, block: true, busy: _saving, onTap: _save),
-    ],
-  );
+        PaButton(widget.saveLabel, block: true, busy: _saving, onTap: _save),
+      ],
+    );
+  }
 }

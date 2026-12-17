@@ -47,6 +47,10 @@ class RegTeam extends ConsumerStatefulWidget {
 }
 
 class _RegTeamState extends ConsumerState<RegTeam> {
+  late final _undo = UndoableDelete<int>()
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
   late String _group = widget.status == null || widget.status == 'all'
       ? 'active'
       : _groupOf(widget.status);
@@ -54,6 +58,12 @@ class _RegTeamState extends ConsumerState<RegTeam> {
   int _shown = _page, _refresh = 0, _linked = 0;
   bool _selecting = false, _unlinked = false;
   final Set<int> _selected = {};
+
+  @override
+  void dispose() {
+    _undo.dispose();
+    super.dispose();
+  }
 
   void _refetch() => setState(() => _refresh++);
 
@@ -189,7 +199,8 @@ class _RegTeamState extends ConsumerState<RegTeam> {
         key: ValueKey('team-$_refresh'),
         load: _load,
         builder: (context, data, _) {
-          final (volunteers, people) = data;
+          final (rawVolunteers, people) = data;
+          final volunteers = _undo.visible(rawVolunteers, (v) => toInt(v['student_id']));
           final counts = {
             'active': 0,
             'requests': 0,
@@ -275,36 +286,40 @@ class _RegTeamState extends ConsumerState<RegTeam> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                CustomSelect(
-                  value: _dept,
-                  placeholder: d.t('$c.allDepartments'),
-                  field: true,
-                  onChanged: (v) => setState(() {
-                    _dept = v;
-                    _shown = _page;
-                  }),
-                  options: [
-                    ('all', d.t('$c.allDepartments')),
-                    for (final x in departments) ('${x['id']}', str(x['name'])),
-                  ],
-                ),
-                if (_group == 'active') ...[
-                  const SizedBox(height: 12),
-                  CustomSelect(
-                    value: _engagement,
-                    placeholder: d.t('$c.anyActivity'),
+                // `.people-dept` on a phone: the two filters share one line (`flex: 1 1 0`).
+                // The native select cuts its value with an ellipsis on one line; the value's Text takes it from here.
+                DefaultTextStyle.merge(maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, child: Row(children: [
+                  Expanded(child: CustomSelect(
+                    value: _dept,
+                    placeholder: d.t('$c.allDepartments'),
                     field: true,
                     onChanged: (v) => setState(() {
-                      _engagement = v;
+                      _dept = v;
                       _shown = _page;
                     }),
                     options: [
-                      ('all', d.t('$c.anyActivity')),
-                      for (final e in orgBEngagement.entries)
-                        (e.key, e.value.$1),
+                      ('all', d.t('$c.allDepartments')),
+                      for (final x in departments) ('${x['id']}', str(x['name'])),
                     ],
-                  ),
-                ],
+                  )),
+                  if (_group == 'active') ...[
+                    const SizedBox(width: 12),
+                    Expanded(child: CustomSelect(
+                      value: _engagement,
+                      placeholder: d.t('$c.anyActivity'),
+                      field: true,
+                      onChanged: (v) => setState(() {
+                        _engagement = v;
+                        _shown = _page;
+                      }),
+                      options: [
+                        ('all', d.t('$c.anyActivity')),
+                        for (final e in orgBEngagement.entries)
+                          (e.key, e.value.$1),
+                      ],
+                    )),
+                  ],
+                ])),
                 if (_group == 'active' && counts['active']! > 0) ...[
                   const SizedBox(height: 6),
                   Align(
@@ -320,23 +335,30 @@ class _RegTeamState extends ConsumerState<RegTeam> {
                 ],
               ],
             ),
-            if (visible.isEmpty)
-              PaCard(
-                pad: true,
-                child: Text(
-                  _group == 'requests'
-                      ? d.t('$c.emptyRequests')
-                      : d.t('$c.empty'),
-                  style: PaType.sub,
-                ),
-              )
-            else
-              PaList(
-                children: [
-                  for (final v in visible.take(_shown))
-                    _row(d, v, people[toInt(v['student_id'])]),
-                ],
-              ),
+            DirectionalSwitcher(
+              index: const ['active', 'requests', 'invited', 'alumni'].indexOf(_group),
+              child: visible.isEmpty
+                  ? PaCard(
+                      pad: true,
+                      child: Text(
+                        _group == 'requests'
+                            ? d.t('$c.emptyRequests')
+                            : d.t('$c.empty'),
+                        style: PaType.sub,
+                      ),
+                    )
+                  : PaCard(
+                      child: AnimatedReorderList<Map<String, dynamic>>(
+                        items: visible.take(_shown).toList(),
+                        keyOf: (v) => toInt(v['student_id']),
+                        separator: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          child: Divider(height: 1, thickness: 1, color: Pa.line),
+                        ),
+                        itemBuilder: (_, v) => _row(d, v, people[toInt(v['student_id'])]),
+                      ),
+                    ),
+            ),
             if (visible.length > _shown)
               PaButton(
                 d.t('orgApp.events.more'),
@@ -514,18 +536,20 @@ class _RegTeamState extends ConsumerState<RegTeam> {
           d.t('$c.withdraw'),
           kind: PaBtnKind.soft,
           size: PaBtnSize.sm,
-          onTap: () async {
-            try {
+          onTap: () => _undo.remove(
+            context,
+            id,
+            message: d.t('volunteerCard.invitationCancelled'),
+            undoLabel: d.isEn ? 'Undo' : 'Anulează',
+            onError: (_) => toast(d.t('volunteerCard.invitationCancelFailed'), error: true),
+            commit: () async {
               await regApi.delete<dynamic>(
                 '/api/volunteers/$id',
                 <String, dynamic>{},
               );
-              toast(d.t('volunteerCard.invitationCancelled'), success: true);
-              _refetch();
-            } catch (_) {
-              toast(d.t('volunteerCard.invitationCancelFailed'), error: true);
-            }
-          },
+              if (mounted) _refetch();
+            },
+          ),
         ),
     ];
 
@@ -608,13 +632,13 @@ class _RegTeamState extends ConsumerState<RegTeam> {
                             ),
                             if (truthy(v['is_verified_student'])) ...[
                               const SizedBox(width: 5),
-                              const PaIcon('checkCircle', size: 15, color: Pa.b600),
+                              const PaIcon('checkCircle', size: 15, color: Pa.e600),
                             ],
                           ]),
                           const SizedBox(height: 5),
                           Text(
                             meta().isEmpty ? '—' : meta(),
-                            maxLines: 2,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: PaType.hint,
                           ),
@@ -658,18 +682,13 @@ class _RegTeamState extends ConsumerState<RegTeam> {
                                   ),
                               ],
                               state(),
+                              // `.team-open` wraps on a phone: the chevron follows the state, not the name.
+                              if (!pick) const Padding(padding: EdgeInsets.only(left: 6), child: PaIcon('chevron', size: 20, color: Pa.b300)),
                             ],
                           ),
                         ],
                       ),
                     ),
-                    if (!pick) ...[
-                      const SizedBox(width: 8),
-                      const Padding(
-                        padding: EdgeInsets.only(top: 10),
-                        child: PaIcon('chevron', size: 20, color: Pa.b300),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -764,15 +783,15 @@ class _RegistryInviteCardState extends State<_RegistryInviteCard> {
           if (ready.isNotEmpty) TextSpan(text: ': $namesPreview'),
         ])),
         if (withoutEmail.isNotEmpty)
-          Text('• ${withoutEmail.length} fără e-mail (le poți lega contul de mână după ce intră)', style: PaType.sub),
+          AnimatedNumberText('• ${withoutEmail.length} fără e-mail (le poți lega contul de mână după ce intră)', style: PaType.sub),
         if (invited.isNotEmpty)
-          Text('• ${invited.length} au deja invitație sau sunt în echipă', style: PaType.sub),
+          AnimatedNumberText('• ${invited.length} au deja invitație sau sunt în echipă', style: PaType.sub),
         if (downgraded.isNotEmpty)
           PaNote(
             null,
             tone: PaNoteTone.amber,
             child: RegCol(gap: 4, [
-              Text('${downgraded.length} intră ca Voluntar General', style: PaType.title.copyWith(color: Pa.a700)),
+              AnimatedNumberText('${downgraded.length} intră ca Voluntar General', style: PaType.title.copyWith(color: Pa.a700)),
               Text('Rolul din contract nu se poate da: îl schimbi tu în echipă după ce intră.', style: PaType.hint.copyWith(color: Pa.a700)),
               for (final p in downgraded)
                 Text(
@@ -921,32 +940,37 @@ class _UnlinkedPeopleState extends State<_UnlinkedPeople> {
               child: Text('Nimic aici încă.', style: PaType.sub),
             )
           else ...[
-            Text('${shown.length} voluntari', style: PaType.hint),
-            PaList(
-              children: [
-                for (final p in shown)
-                  PaRow(
-                    title: str(p['full_name']),
-                    titleMaxLines: 2,
-                    subBlock: true,
-                    sub: [
-                      [
-                        str(p['role']),
-                        str(p['department_name']),
-                      ].where((e) => e.isNotEmpty).join(' · '),
-                      [
-                        fmtMinutes(p['approved_minutes']),
-                        p['contract'] != null
-                            ? (contractStatusLabels[asMap(
-                                    p['contract'],
-                                  )['status']] ??
-                                  str(asMap(p['contract'])['status']))
-                            : 'nu are contract',
-                      ].join(' · '),
-                    ].where((e) => e.isNotEmpty).join('\n'),
-                    onTap: () => widget.onOpen(toInt(p['person_id'])),
-                  ),
-              ],
+            AnimatedNumberText('${shown.length} voluntari', style: PaType.hint),
+            PaCard(
+              child: AnimatedReorderList<Map<String, dynamic>>(
+                items: shown,
+                keyOf: (p) => toInt(p['person_id']),
+                separator: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Divider(height: 1, thickness: 1, color: Pa.line),
+                ),
+                itemBuilder: (_, p) => PaRow(
+                  title: str(p['full_name']),
+                  titleMaxLines: 2,
+                  subBlock: true,
+                  sub: [
+                    [
+                      str(p['role']),
+                      str(p['department_name']),
+                    ].where((e) => e.isNotEmpty).join(' · '),
+                    [
+                      fmtMinutes(p['approved_minutes']),
+                      p['contract'] != null
+                          ? (contractStatusLabels[asMap(
+                                  p['contract'],
+                                )['status']] ??
+                                str(asMap(p['contract'])['status']))
+                          : 'nu are contract',
+                    ].join(' · '),
+                  ].where((e) => e.isNotEmpty).join('\n'),
+                  onTap: () => widget.onOpen(toInt(p['person_id'])),
+                ),
+              ),
             ),
           ],
         ]);

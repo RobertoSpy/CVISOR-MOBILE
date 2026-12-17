@@ -235,7 +235,18 @@
         "noNotifications": "Nicio notificare momentan",
         "markRead": "Marchează citit",
         "delete": "Șterge",
-        "viewAll": "Vezi toate notificările"
+        "viewAll": "Vezi toate notificările",
+        "pwa": {
+          "pushNotActive": "Notificările push nu sunt active",
+          "pushNotActiveDesc": "Aplicația e instalată, dar notificările sunt blocate. Mergi la Setări → Notificări și activează-le pentru CVISOR.",
+          "pushNotifications": "Notificări Push",
+          "installTitle": "Instalează aplicația pentru notificări",
+          "installDesc": "Notificările instant funcționează doar dacă ai instalat CVISOR pe telefon. Ai nevoie de aplicație pentru a primi alerte despre oportunități noi, badge-uri și milestone-uri.",
+          "installDescOrg": "Notificările instant funcționează doar dacă ai instalat CVISOR pe telefon. Ai nevoie de aplicație pentru a primi alerte despre candidați noi și evenimente importante.",
+          "installAndroid": "Android: apasă ↓ în bara browserului → \"Instalează\"",
+          "installIphone": "iPhone: apasă ⬆ Share → \"Adaugă la ecranul principal\"",
+          "installNow": "Instalează Acum"
+        }
       }
     },
     "streak": {

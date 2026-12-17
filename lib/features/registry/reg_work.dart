@@ -4,6 +4,7 @@ import '../../core/api/api.dart';
 import '../../core/external_links.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart';
 import 'reg_kit.dart';
@@ -47,7 +48,12 @@ class HoursList extends StatelessWidget {
               RegAction('Preia prezențele', () async { await regApi.post<dynamic>(regPath(access.orgId, 'hours/sync-presence'), {}); await reload(); }, icon: 'clock'),
             if (rows.isEmpty) PaEmpty(icon: 'clock', title: scope == 'queue' ? 'Nicio cerere de aprobat' : 'Nicio activitate încă',
                 text: scope == 'mine' ? 'Trimite o cerere de ore pentru munca făcută. Contează după ce o confirmă organizația.' : null),
-            if (rows.isNotEmpty) RegCards([for (final h in rows) HoursCard(hours: h, access: access, onChanged: reload, showPerson: scope != 'mine')]),
+            if (rows.isNotEmpty) AnimatedReorderList<Map<String, dynamic>>(
+              items: rows,
+              keyOf: (h) => toInt(h['id']),
+              spacing: 12,
+              itemBuilder: (_, h) => HoursCard(hours: h, access: access, onChanged: reload, showPerson: scope != 'mine'),
+            ),
           ]);
         },
       );
@@ -236,26 +242,32 @@ class _TaskListState extends State<TaskList> {
         RegHead('Taskuri', actions: [RegAction(scope == 'team' ? 'Task nou' : 'Propune un task', () async { if (await newTask(context, access, team: scope == 'team') && mounted) setState(() => _revision++); }, kind: PaBtnKind.blue)]),
         ?widget.segment,
         RegFilter('Stare', value: _status, options: [('', 'Toate'), ...optionsOf(taskStatusLabels)], onChanged: (v) => setState(() => _status = v)),
-        _list(context),
+        DirectionalSwitcher(index: scope == 'mine' ? 0 : 1, child: _list(context)),
       ]);
 
   int _revision = 0;
 
   Widget _list(BuildContext context) => RegLoad<List<Map<String, dynamic>>>(
-        key: ValueKey('tasks-${access.orgId}-$scope-$status-$_revision'),
+        key: ValueKey('tasks-${access.orgId}-$scope-$_revision'),
+        reloadKey: status,
         load: () async => asList(asMap(await regApi.get(regPath(access.orgId, 'tasks'), {'scope': scope, 'status': status}))['tasks']),
         builder: (context, tasks, reload) => RegCol([
           if (tasks.isEmpty) RegEmpty('check', 'Niciun task încă', text: scope == 'team'
               ? 'Creezi un task cu termen și îl atribui unui voluntar; când îl validezi, orele intră în jurnal.'
               : 'Când coordonatorul îți dă un task, apare aici. Poți și propune tu unul: îl lucrezi, îl predai, iar orele validate intră în jurnalul tău.'),
-          if (tasks.isNotEmpty) RegCards([for (final t in tasks) RegCard(
-            title: str(t['title']), status: (taskStatusLabels[t['status']] ?? str(t['status']), toneOf(str(t['status']))),
-            reason: ['in_progress', 'rejected'].contains(t['status']) ? str(t['decision_reason']) : null,
-            lines: [
-              [str(t['assignee_name']), str(t['department_name']), if (t['due_on'] != null) 'Termen limită: ${fmtDay(t['due_on'])}'].where((e) => e.isNotEmpty).join(' · '),
-            ],
-            onTap: () => showPaSheet<void>(context, title: 'Task', builder: (_) => TaskDetail(access: access, id: toInt(t['id']), mine: scope == 'mine', onChanged: reload)),
-          )]),
+          if (tasks.isNotEmpty) AnimatedReorderList<Map<String, dynamic>>(
+            items: tasks,
+            keyOf: (t) => toInt(t['id']),
+            spacing: 12,
+            itemBuilder: (_, t) => RegCard(
+              title: str(t['title']), status: (taskStatusLabels[t['status']] ?? str(t['status']), toneOf(str(t['status']))),
+              reason: ['in_progress', 'rejected'].contains(t['status']) ? str(t['decision_reason']) : null,
+              lines: [
+                [str(t['assignee_name']), str(t['department_name']), if (t['due_on'] != null) 'Termen limită: ${fmtDay(t['due_on'])}'].where((e) => e.isNotEmpty).join(' · '),
+              ],
+              onTap: () => showPaSheet<void>(context, title: 'Task', builder: (_) => TaskDetail(access: access, id: toInt(t['id']), mine: scope == 'mine', onChanged: reload)),
+            ),
+          ),
         ]),
       );
 }
@@ -455,10 +467,15 @@ class _PeopleListState extends State<PeopleList> {
           return RegCol([
             PaSearchField(hint: 'Caută un voluntar', onChanged: (v) => setState(() => _q = v)),
             if (shown.isEmpty) const PaEmpty(icon: 'team', title: 'Niciun voluntar')
-            else PaList(children: [for (final p in shown) PaRow(title: str(p['full_name']),
+            else PaCard(child: AnimatedReorderList<Map<String, dynamic>>(
+              items: shown,
+              keyOf: (p) => toInt(p['person_id']),
+              separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+              itemBuilder: (_, p) => PaRow(title: str(p['full_name']),
                 sub: [str(p['role']), str(p['department_name']), '${fmtMinutes(p['approved_minutes'])} confirmate', if (p['contract'] != null) 'contract ${asMap(p['contract'])['register_number'] ?? 'ciornă'}'].where((e) => e.isNotEmpty).join(' · '),
                 titleMaxLines: 2, onTap: () => widget.onOpen != null ? widget.onOpen!(toInt(p['person_id']))
-                    : showPaSheet<void>(context, title: str(p['full_name']), builder: (_) => LedgerView(access: widget.access, personId: toInt(p['person_id']))))]),
+                    : showPaSheet<void>(context, title: str(p['full_name']), builder: (_) => LedgerView(access: widget.access, personId: toInt(p['person_id'])))),
+            )),
           ]);
         },
       );

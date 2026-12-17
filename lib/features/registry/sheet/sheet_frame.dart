@@ -1,7 +1,9 @@
+import 'document_sheet.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/type.dart';
+import '../../../core/ui/motion.dart';
 import '../../../core/ui/overlays.dart';
 import '../../../core/ui/widgets.dart';
 
@@ -48,6 +50,8 @@ class _SheetFrameState extends State<SheetFrame> {
   final _problemKey = GlobalKey();
   final _scroll = ScrollController();
   bool _checked = false, _working = false;
+  // On a phone the actions and the steps open from one floating button.
+  bool _menu = false;
 
   bool get _blocked => widget.missing > 0 || widget.problems.isNotEmpty;
   bool get _last => widget.steps == null || widget.steps!.current >= widget.steps!.labels.length - 1;
@@ -57,11 +61,12 @@ class _SheetFrameState extends State<SheetFrame> {
 
   void _top() => WidgetsBinding.instance.addPostFrameCallback((_) { if (_scroll.hasClients) _scroll.jumpTo(0); });
 
-  void _go(int step) { setState(() => _checked = false); widget.steps!.go(step); _top(); }
+  void _go(int step) { setState(() { _checked = false; _menu = false; }); widget.steps!.go(step); _top(); }
 
   /// Save always answers: it saves, or it marks every field to fix and goes to the first.
   Future<void> _submit() async {
     if (_working || widget.busy) return;
+    if (_menu) setState(() => _menu = false);
     FocusManager.instance.primaryFocus?.unfocus();
     if (!_blocked) {
       setState(() => _working = true);
@@ -81,7 +86,13 @@ class _SheetFrameState extends State<SheetFrame> {
     setState(() => _checked = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _problemKey.currentContext;
-      if (target != null && target.mounted) Scrollable.ensureVisible(target, alignment: .3, duration: const Duration(milliseconds: 300));
+      if (target != null && target.mounted) {
+        revealSheetPage(target);
+        // Its page is on screen after the next frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (target.mounted) Scrollable.ensureVisible(target, alignment: .3, duration: const Duration(milliseconds: 300));
+        });
+      }
     });
   }
 
@@ -95,11 +106,19 @@ class _SheetFrameState extends State<SheetFrame> {
   Widget build(BuildContext context) {
     final steps = widget.steps;
     final busy = widget.busy || _working;
+    // The mobile app floats its options on every screen it runs on.
+    final phone = MediaQuery.sizeOf(context).width < 1100; // narrower: a floating button
+    final actions = [
+      if (steps != null && steps.current > 0) PaButton('← Pasul anterior', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: busy ? null : () => _go(steps.current - 1)),
+      PaButton(_last ? widget.saveLabel ?? 'Salvează' : 'Continuă →', size: PaBtnSize.sm, busy: busy, onTap: busy ? null : _submit),
+    ];
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) { if (!didPop) _leave(); },
-      child: Scaffold(backgroundColor: Pa.ground, body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 860), child: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: PaCard(
+      child: Scaffold(backgroundColor: Pa.ground, body: SafeArea(child: Stack(children: [Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: phone ? 860 : 1240),
+        // On a wide screen the panel is a column on the right of the document (laid right to left: the panel comes first).
+        child: Flex(direction: phone ? Axis.vertical : Axis.horizontal, textDirection: TextDirection.rtl, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: phone ? null : 300, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: PaCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), textColor: Pa.ink, radius: 18,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -117,22 +136,21 @@ class _SheetFrameState extends State<SheetFrame> {
                 ])),
               ])),
             ]),
-            const SizedBox(height: 10),
-            Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
-              if (steps != null && steps.current > 0) PaButton('← Pasul anterior', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: busy ? null : () => _go(steps.current - 1)),
-              PaButton(_last ? widget.saveLabel ?? 'Salvează' : 'Continuă →', size: PaBtnSize.sm, busy: busy, onTap: busy ? null : _submit),
-            ]),
-            if (steps != null) ...[
+            if (!phone) ...[
               const SizedBox(height: 10),
-              const Divider(height: 1, thickness: 1, color: Color(0xFFEEF2F7)),
-              const SizedBox(height: 8),
-              Row(children: [
-                for (final (i, label) in steps.labels.indexed) ...[
-                  if (i > 0) Container(width: 14, height: 2, margin: const EdgeInsets.symmetric(horizontal: 4), color: steps.done[i - 1] ? const Color(0xFF86EFAC) : const Color(0xFFE2E8F0)),
-                  // Only the current step says its name on a phone.
-                  _step(i, label, steps),
-                ],
-              ]),
+              Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: actions),
+            if (steps != null) ...[
+                const SizedBox(height: 10),
+                const Divider(height: 1, thickness: 1, color: Color(0xFFEEF2F7)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  for (final (i, label) in steps.labels.indexed) ...[
+                    if (i > 0) Container(width: 14, height: 2, margin: const EdgeInsets.symmetric(horizontal: 4), color: steps.done[i - 1] ? const Color(0xFF86EFAC) : const Color(0xFFE2E8F0)),
+                    // Only the current step says its name on a phone.
+                    _step(i, label, steps),
+                  ],
+                ]),
+              ],
             ],
             if (_checked && _blocked && widget.problems.isNotEmpty) Container(
               margin: const EdgeInsets.only(top: 10), constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .22),
@@ -143,9 +161,9 @@ class _SheetFrameState extends State<SheetFrame> {
               ]))),
             ),
           ]),
-        )),
+        ))),
         Expanded(child: SingleChildScrollView(
-          controller: _scroll, padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+          controller: _scroll, padding: EdgeInsets.fromLTRB(12, 4, 12, phone ? 96 : 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (widget.lead != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: widget.lead),
             widget.sheet(_checked, _problemKey),
@@ -157,9 +175,47 @@ class _SheetFrameState extends State<SheetFrame> {
             ]))),
           ]),
         )),
-      ]))))),
+      ]))),
+        if (phone && _menu) Positioned.fill(child: GestureDetector(onTap: () => setState(() => _menu = false), child: const ColoredBox(color: Color(0x470B1630)))),
+        if (phone) Positioned(right: 16, bottom: 16, left: 16, child: Align(alignment: Alignment.bottomRight, child: _options(steps, actions, busy))),
+      ]))),
     );
   }
+
+  /// The floating button of a phone: it opens into the steps and the actions, and closes on a choice.
+  Widget _options(SheetSteps? steps, List<Widget> actions, bool busy) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        ExpandableSection(open: _menu, alignment: Alignment.bottomRight, child: Container(
+          width: 280, margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .55),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: const [BoxShadow(color: Color(0x47102878), blurRadius: 40, offset: Offset(0, 16))]),
+          child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (steps != null) ...[
+              for (final (i, label) in steps.labels.indexed) PaPressable(
+                onTap: () => _go(i), semanticLabel: label,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44), padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(color: i == steps.current ? Pa.b50 : Colors.transparent, borderRadius: BorderRadius.circular(14)),
+                  child: Row(children: [
+                    Container(width: 24, height: 24, alignment: Alignment.center,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: i == steps.current ? Pa.b600 : steps.done[i] ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9)),
+                        child: steps.done[i] && i != steps.current ? const Icon(Icons.check, size: 14, color: Color(0xFF15803D))
+                            : Text('${i + 1}', style: PaType.text(12, weight: FontWeight.w600, color: i == steps.current ? Colors.white : const Color(0xFF475569)))),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: PaType.text(13.5, weight: FontWeight.w600, color: i == steps.current ? Pa.b700 : Pa.ink))),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            for (final (i, action) in actions.reversed.indexed) ...[if (i > 0) const SizedBox(height: 8), action],
+          ])),
+        )),
+        PaButton(_menu ? 'Închide' : widget.missing > 0 ? 'Mai e de completat: ${widget.missing}' : widget.dirty ? 'Nesalvat · Opțiuni' : 'Opțiuni',
+            trailingIcon: _menu ? 'down' : 'chevron', busy: busy, onTap: () {
+          FocusManager.instance.primaryFocus?.unfocus();
+          setState(() => _menu = !_menu);
+        }),
+      ]);
 
   Widget _step(int i, String label, SheetSteps steps) {
     final current = i == steps.current, done = steps.done[i] && !current;

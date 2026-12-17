@@ -48,6 +48,7 @@ class OrgBTeamScreen extends ConsumerStatefulWidget {
 }
 
 class _OrgBTeamScreenState extends ConsumerState<OrgBTeamScreen> {
+  late final _undo = UndoableDelete<int>()..addListener(() { if (mounted) setState(() {}); });
   late String _tab = _initialTab();
   String _dept = 'all', _engagement = 'all';
   int _shown = _page;
@@ -64,6 +65,9 @@ class _OrgBTeamScreenState extends ConsumerState<OrgBTeamScreen> {
 
   @override
   void initState() { super.initState(); _load(); }
+
+  @override
+  void dispose() { _undo.dispose(); super.dispose(); }
 
   Future<void> _load() async {
     final d = ref.read(dictProvider);
@@ -86,15 +90,19 @@ class _OrgBTeamScreenState extends ConsumerState<OrgBTeamScreen> {
 
   void _setTab(String t) => setState(() { _tab = t; _selected.clear(); _selecting = false; _shown = _page; });
 
-  Future<void> _cancelInvitation(int id) async {
+  void _cancelInvitation(int id) {
     final d = ref.read(dictProvider);
-    try {
-      await api.delete('/api/volunteers/$id', {});
-      toast(d.t('volunteerCard.invitationCancelled'), success: true);
-      _refetch();
-    } catch (_) {
-      toast(d.t('volunteerCard.invitationCancelFailed'), error: true);
-    }
+    _undo.remove(
+      context,
+      id,
+      message: d.t('volunteerCard.invitationCancelled'),
+      undoLabel: d.isEn ? 'Undo' : 'Anulează',
+      onError: (_) => toast(d.t('volunteerCard.invitationCancelFailed'), error: true),
+      commit: () async {
+        await api.delete('/api/volunteers/$id', {});
+        if (mounted) _refetch();
+      },
+    );
   }
 
   @override
@@ -102,9 +110,10 @@ class _OrgBTeamScreenState extends ConsumerState<OrgBTeamScreen> {
     final d = ref.watch(dictProvider);
     const c = 'orgApp.team';
     final departments = orgBDepartments(ref).where((x) => truthy(x['is_active'])).toList();
+    final activeList = _undo.visible(_volunteers, (v) => toInt(v['student_id']));
     final counts = {'active': 0, 'requests': 0, 'invited': 0, 'alumni': 0};
-    for (final v in _volunteers) { counts[_tabOf(v['status']?.toString())] = counts[_tabOf(v['status']?.toString())]! + 1; }
-    final visible = _volunteers.where((v) => _tabOf(v['status']?.toString()) == _tab
+    for (final v in activeList) { counts[_tabOf(v['status']?.toString())] = counts[_tabOf(v['status']?.toString())]! + 1; }
+    final visible = activeList.where((v) => _tabOf(v['status']?.toString()) == _tab
         && (_dept == 'all' || toInt(v['department_id'], -1) == int.tryParse(_dept))
         && (_tab != 'active' || _engagement == 'all' || asMap(v['engagement'])['level'] == _engagement)).toList();
     String fmt(dynamic v) => v == null ? '' : orgBDate(v, 'd MMM y', d.locale);
@@ -206,7 +215,7 @@ class _OrgBTeamScreenState extends ConsumerState<OrgBTeamScreen> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(d.t('$c.title'), style: PaType.h1),
           const SizedBox(height: 4),
-          Text(d.t('$c.countActive', {'n': counts['active']}), style: PaType.sub),
+          AnimatedNumberText(d.t('$c.countActive', {'n': counts['active']}), style: PaType.sub),
         ])),
         const SizedBox(width: 10),
         PaButton(d.t('$c.add'), icon: 'plus', size: PaBtnSize.sm, onTap: () => _openAdd(context)),
@@ -234,16 +243,22 @@ class _OrgBTeamScreenState extends ConsumerState<OrgBTeamScreen> {
         if (_tab == 'active' && counts['active']! > 0)
           PaLinkButton(_selecting ? d.t('$c.done') : d.t('$c.selectMany'), onTap: () => setState(() { _selecting = !_selecting; _selected.clear(); })),
       ]),
-      if (_error) OrgBLoadError(message: d.t('$c.loadFailed'), onRetry: _refetch)
-      else if (_loading) orgBStack(gap: 12, [for (var i = 0; i < 4; i++) const PaSkeleton(height: 110)])
-      else if (visible.isEmpty) Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Text(_tab == 'requests' ? d.t('$c.emptyRequests') : d.t('$c.empty'), textAlign: TextAlign.center, style: PaType.sub.copyWith(fontSize: 14)),
-      )
-      else orgBStack(gap: 12, [
-        AnimatedReorderList<Map<String, dynamic>>(items: visible.take(_shown).toList(), keyOf: (v) => '${v['student_id']}', spacing: 16, itemBuilder: (context, v) => card(v)),
-        if (visible.length > _shown) Padding(padding: const EdgeInsets.only(top: 4), child: PaButton(d.t('orgApp.events.more'), kind: PaBtnKind.soft, block: true, onTap: () => setState(() => _shown += _page))),
-      ]),
+      DirectionalSwitcher(
+        index: tiles.indexWhere((t) => t.$1 == _tab),
+        child: _error
+            ? OrgBLoadError(message: d.t('$c.loadFailed'), onRetry: _refetch)
+            : _loading
+                ? orgBStack(gap: 12, [for (var i = 0; i < 4; i++) const PaSkeleton(height: 110)])
+                : visible.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text(_tab == 'requests' ? d.t('$c.emptyRequests') : d.t('$c.empty'), textAlign: TextAlign.center, style: PaType.sub.copyWith(fontSize: 14)),
+                      )
+                    : orgBStack(gap: 12, [
+                        AnimatedReorderList<Map<String, dynamic>>(items: visible.take(_shown).toList(), keyOf: (v) => '${v['student_id']}', spacing: 16, itemBuilder: (context, v) => card(v)),
+                        if (visible.length > _shown) Padding(padding: const EdgeInsets.only(top: 4), child: PaButton(d.t('orgApp.events.more'), kind: PaBtnKind.soft, block: true, onTap: () => setState(() => _shown += _page))),
+                      ]),
+      ),
       PaCard(
         onTap: () => context.push('/organization/registru-voluntari'),
         child: OrgBRow(

@@ -12,6 +12,7 @@ import 'admin_sheets.dart';
 import 'admin_shell.dart';
 import 'ak_kit.dart';
 import 'personal_account_status.dart';
+import '../../core/ui/motion.dart';
 
 // app/(admin)/admin/page.tsx: the platform today.
 
@@ -21,11 +22,12 @@ const _kinds = [
   ('opportunities', 'Oportunități', 'oportunități publicate'),
 ];
 
-const _roleLabel = {'student': 'Utilizator', 'organization': 'Organizație', 'faculty_official': 'Facultate', 'admin': 'Admin'};
+const _roleLabel = {'student': 'Utilizator', 'organization': 'Organizație', 'faculty_official': 'Facultate', 'admin': 'Admin', 'partner': 'Partener'};
 
 String _comparison(num now, num before) {
   if (before == 0) return now > 0 ? 'prima activitate față de perioada anterioară' : 'la fel ca în perioada anterioară';
-  final change = ((now - before) / before * 100).round();
+  // Within ±100%, like the season trend.
+  final change = ((now - before) / before * 100).round().clamp(-100, 100);
   if (change == 0) return 'la fel ca în perioada anterioară';
   return '${change > 0 ? '+' : ''}$change% față de perioada anterioară';
 }
@@ -80,8 +82,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // page.tsx: toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long" }), lowercase.
-    final today = fmtDate(DateTime.now().toUtc(), 'EEEE, d MMMM', 'ro', capitalize: false);
+    // page.tsx: toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long" }) under `text-transform: capitalize`.
+    final today = fmtDate(DateTime.now().toUtc(), 'EEEE, d MMMM', 'ro', capitalize: false)
+        .split(' ')
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
     final hello = _Hello(today: today);
     final data = _data;
     if (data == null) {
@@ -117,8 +122,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
     return AkPage(onRefresh: _load, children: [
       hello,
-      AkGrid(children: [
+      AkGrid(fillLast: true, children: [
         AkStat(roNum(toInt(stats['totalStudents'])), 'utilizatori', color: Pa.b700),
+        AkStat(roNum(toInt(stats['verifiedStudents'])), 'studenți'),
         AkStat(roNum(toInt(stats['totalOrganizations'])), 'organizații'),
         AkStat(roNum(toInt(stats['loginsToday'])), 'logări azi'),
         AkStat(roNum(toInt(stats['opportunitiesToday'])), 'oportunități azi', color: Pa.e700),
@@ -131,9 +137,14 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             SizedBox(width: 190, child: AkSeg<String>(small: true, value: _period, options: const [('7', '7 zile'), ('30', '30'), ('90', '90')],
                 onChanged: (v) { setState(() => _period = v); _load(chartOnly: true); })),
           ]),
-          AkChips(children: [
-            for (final k in _kinds) AkChip(k.$2, selected: _kind == k.$1, height: 34, padX: 12, fontSize: 13, onTap: () { if (_kind != k.$1) setState(() => _kind = k.$1); }),
-          ]),
+          AkSlidingChips<String>(
+            value: _kind,
+            options: [for (final k in _kinds) (k.$1, k.$2)],
+            height: 34,
+            padX: 12,
+            fontSize: 13,
+            onChanged: (v) => setState(() => _kind = v),
+          ),
           ActivityChart(series: series, labels: labels, trend: _trend, smoothing: int.parse(_period) >= 30 ? 7 : 3, loading: _periodLoading),
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 34),
@@ -142,7 +153,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               children: [
                 Expanded(
                   child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 180),
+                    duration: Motion.of(context, const Duration(milliseconds: 180)),
                     opacity: series.length > 1 ? 1 : 0,
                     child: const AkLegend(items: [('Utilizatori', Pa.b600), ('Organizații', Pa.e500)]),
                   ),
@@ -153,9 +164,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             ),
           ),
           AnimatedOpacity(
-            duration: const Duration(milliseconds: 180),
+            duration: Motion.of(context, const Duration(milliseconds: 180)),
             opacity: _periodLoading ? .45 : 1,
-            child: Text('${roNum(total)} $unit în ultimele $_period zile · ${_comparison(total, toInt(asMap(data['previous'])[_kind]))}', style: akHint),
+            child: AnimatedNumberText('${roNum(total)} $unit în ultimele $_period zile · ${_comparison(total, toInt(asMap(data['previous'])[_kind]))}', style: akHint),
           ),
         ])),
         AkSec(kicker: 'De verificat', children: [
@@ -183,7 +194,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
         ]),
         AkStage(onTap: () => context.push('/admin/leadership'), children: [
           Text(season != null ? 'Sezon în desfășurare' : 'Sezoane', style: akKicker.copyWith(color: Pa.b700)),
-          Text(season != null ? '${season['name']} · ${toInt(season['days_left']) == 1 ? 'o zi' : '${toInt(season['days_left'])} de zile'}' : 'Niciun sezon activ',
+          AnimatedNumberText(season != null ? '${season['name']} · ${toInt(season['days_left']) == 1 ? 'o zi' : '${toInt(season['days_left'])} de zile'}' : 'Niciun sezon activ',
               style: akDisp(34, height: .92, color: Pa.b700)),
           Text(seasonLine(), style: PaType.text(14, color: Pa.muted)),
         ]),

@@ -16,6 +16,7 @@ import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/ui/motion.dart';
+import 'partner_parts.dart';
 
 const _monthsRoLong = [
   'ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie',
@@ -161,29 +162,28 @@ class _PartnerStatsScreenState extends ConsumerState<PartnerStatsScreen> {
                 decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(tile.$1, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: PaType.text(12, color: const Color(0xFF64748B), height: 1.35)),
-                  const SizedBox(height: 2),
-                  AnimatedNumberText(tile.$2, style: PaType.disp(24, height: 1.2, color: const Color(0xFF0F172A), tracking: -.02)),
+                      style: PaType.text(12, color: const Color(0xFF64748B), height: 16 / 12)),
+                  AnimatedNumberText(tile.$2, style: paDisplayWide(24, height: 32 / 24, color: const Color(0xFF0F172A))),
                 ]),
               ),
             ),
           ],
         ]);
 
-    return PaCard(
-      padding: const EdgeInsets.all(20),
+    return PartnerUiCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Statistici · ${_monthName(month)}', style: PaType.disp(18, height: 1.25, color: const Color(0xFF0F172A), tracking: -.015)),
+        Text('Statistici · ${_monthName(month)}', style: PaType.disp(16, height: 24 / 16, weight: FontWeight.w600, color: const Color(0xFF0F172A))),
         if (change != null) ...[
           const SizedBox(height: 16),
           Text.rich(TextSpan(
-            style: PaType.text(14, color: const Color(0xFF334155)),
+            style: PaType.text(14, color: const Color(0xFF334155), height: 20 / 14),
             children: [
               const TextSpan(text: 'Reduceri: '),
               TextSpan(
                 text: change.text,
                 style: PaType.text(
                   14,
+                  height: 20 / 14,
                   weight: FontWeight.w700,
                   color: change.percent != null && change.percent! < 0 ? const Color(0xFFBE123C) : Pa.e700,
                 ),
@@ -199,12 +199,12 @@ class _PartnerStatsScreenState extends ConsumerState<PartnerStatsScreen> {
         tileRow(tiles[4], tiles[5]),
         const SizedBox(height: 16),
         Row(children: [
-          Text('Pe zile', style: PaType.text(12, weight: FontWeight.w600, color: const Color(0xFF64748B))),
+          Text('Pe zile', style: PaType.text(12, weight: FontWeight.w600, color: const Color(0xFF64748B), height: 16 / 12)),
           const SizedBox(width: 12),
           Expanded(
             child: AnimatedNumberText(picked == null
                   ? 'Atinge o bară'
-                  : '${picked + 1} $shortMonth: ${days[picked] == 1 ? 'o reducere' : '${days[picked]} reduceri'}', style: PaType.text(12, color: const Color(0xFF334155)), textAlign: TextAlign.right),
+                  : '${picked + 1} $shortMonth: ${days[picked] == 1 ? 'o reducere' : '${days[picked]} reduceri'}', style: PaType.text(12, color: const Color(0xFF334155), height: 16 / 12), textAlign: TextAlign.right),
           ),
         ]),
         const SizedBox(height: 6),
@@ -246,8 +246,8 @@ class _PartnerStatsScreenState extends ConsumerState<PartnerStatsScreen> {
         ),
         const SizedBox(height: 4),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('1', style: PaType.text(11, color: const Color(0xFF94A3B8))),
-          Text('${days.length}', style: PaType.text(11, color: const Color(0xFF94A3B8))),
+          Text('1', style: PaType.text(11, color: const Color(0xFF94A3B8), height: 1.5)),
+          Text('${days.length}', style: PaType.text(11, color: const Color(0xFF94A3B8), height: 1.5)),
         ]),
         if (busy != null) ...[
           const SizedBox(height: 16),
@@ -255,12 +255,12 @@ class _PartnerStatsScreenState extends ConsumerState<PartnerStatsScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
             child: Text.rich(TextSpan(
-              style: PaType.text(14, color: const Color(0xFF334155)),
+              style: PaType.text(14, color: const Color(0xFF334155), height: 20 / 14),
               children: [
                 const TextSpan(text: 'Cel mai aglomerat: '),
-                TextSpan(text: busy.weekday, style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF0F172A))),
+                TextSpan(text: busy.weekday, style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF0F172A), height: 20 / 14)),
                 const TextSpan(text: ', în intervalul '),
-                TextSpan(text: busy.hour, style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF0F172A))),
+                TextSpan(text: busy.hour, style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF0F172A), height: 20 / 14)),
                 const TextSpan(text: '.'),
               ],
             )),
@@ -269,11 +269,11 @@ class _PartnerStatsScreenState extends ConsumerState<PartnerStatsScreen> {
         const SizedBox(height: 16),
         Text(
           '„Clienți noi”: prima reducere la voi luna aceasta. „Au revenit”: veniseră și înainte. „Carduri cumpărate”: studenți care și-au luat cardul vostru luna aceasta, deci urmează să vină.',
-          style: PaType.text(12, color: const Color(0xFF64748B), height: 1.6),
+          style: PaType.text(12, color: const Color(0xFF64748B), height: 1.625),
         ),
         if (rewards.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Text('Cele mai folosite', style: PaType.text(12, weight: FontWeight.w600, color: const Color(0xFF64748B))),
+          Text('Cele mai folosite', style: PaType.text(12, weight: FontWeight.w600, color: const Color(0xFF64748B), height: 16 / 12)),
           const SizedBox(height: 6),
           for (var i = 0; i < math.min(3, rewards.length); i++) ...[
             if (i > 0) const SizedBox(height: 6),
@@ -283,11 +283,11 @@ class _PartnerStatsScreenState extends ConsumerState<PartnerStatsScreen> {
                   str(rewards[i]['title']),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: PaType.text(14, weight: FontWeight.w600, color: const Color(0xFF1E293B)),
+                  style: PaType.text(14, weight: FontWeight.w600, color: const Color(0xFF1E293B), height: 20 / 14),
                 ),
               ),
               const SizedBox(width: 12),
-              AnimatedNumberText('${toInt(rewards[i]['redemptions'])}×', style: PaType.text(14, color: const Color(0xFF64748B))),
+              AnimatedNumberText('${toInt(rewards[i]['redemptions'])}×', style: PaType.text(14, color: const Color(0xFF64748B), height: 20 / 14)),
             ]),
           ],
         ],
@@ -389,14 +389,13 @@ class _PartnerReportScreenState extends State<PartnerReportScreen> {
         narrow: true,
         children: [
           Text('Raport lunar', style: PaType.h2),
-          PaCard(
-            padding: const EdgeInsets.all(20),
+          PartnerUiCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Raport lunar', style: PaType.disp(18, height: 1.25, color: const Color(0xFF0F172A), tracking: -.015)),
+              Text('Raport lunar', style: PaType.disp(16, height: 24 / 16, weight: FontWeight.w600, color: const Color(0xFF0F172A))),
               const SizedBox(height: 2),
               Text(
                 'Ce v-a adus CVISOR într-o lună și toate reducerile, pentru verificarea cu bonurile. Fără numele studenților. Lunile încheiate rămân salvate exact cum au fost.',
-                style: PaType.text(12, color: const Color(0xFF64748B), height: 1.6),
+                style: PaType.text(12, color: const Color(0xFF64748B), height: 1.625),
               ),
               const SizedBox(height: 12),
               PaPressable(
@@ -405,7 +404,7 @@ class _PartnerReportScreenState extends State<PartnerReportScreen> {
                 semanticLabel: 'Luna raportului: ${_monthName(_month)}',
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFBFDFF),
                     borderRadius: BorderRadius.circular(14),

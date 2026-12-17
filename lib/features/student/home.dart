@@ -15,7 +15,7 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../shells.dart';
 import 'student_common.dart';
-import '../common/badges.dart' show badgeName;
+import '../common/badges.dart' show badgeName, badgeEmoji;
 import '../common/level_upgrade.dart';
 import '../organization/org_a_modals.dart' show showBadgeUnlock, showSeasonReward;
 import '../../core/ui/motion.dart';
@@ -80,6 +80,18 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
         await prefs.setString(mark, today);
         // Levels are chosen on the level card, not awarded here.
         for (final k in [_k.points, _k.badges, _k.presence]) { revalidate(ref, k); }
+        // What this visit unlocked (a new account gets it here), announced once per badge as on the web.
+        final seenKey = 'cvisor:seen_badge_notifs:${user.id}';
+        final seen = prefs.getStringList(seenKey) ?? const <String>[];
+        final fresh = asList(r['unlockedBadges']).map(asMap).where((b) => !seen.contains(str(b['code']))).toList();
+        if (fresh.isEmpty || !mounted) return;
+        final d = ref.read(dictProvider);
+        final code = str(fresh.first['code']);
+        final name = badgeName(code, fallback: fresh.first['name']?.toString(), locale: d.locale);
+        await prefs.setStringList(seenKey, [...seen, ...fresh.map((b) => str(b['code']))]);
+        if (!mounted) return;
+        final emoji = str(fresh.first['emoji']).isNotEmpty ? str(fresh.first['emoji']) : badgeEmoji(code);
+        await showBadgeUnlock(context, code: code, emoji: emoji, name: name, message: d.t('dashboard.congratsBadge', {'badge': name}));
       }
     } catch (_) {}
   }
@@ -142,7 +154,10 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
 
     final day = bucharestDay();
     final monthStart = '${day.substring(0, 8)}01';
-    final monthMeetings = meetings.where((m) => m['meeting_day'] != null && str(m['meeting_day']).compareTo(monthStart) >= 0 && str(m['meeting_day']).substring(0, 7) == day.substring(0, 7)).toList();
+    final monthMeetings = meetings.where((m) {
+      final md = str(m['meeting_day']);
+      return md.length >= 7 && md.compareTo(monthStart) >= 0 && md.substring(0, 7) == day.substring(0, 7);
+    }).toList();
     final upcoming = meetings.where((m) => m['meeting_day'] == null || str(m['meeting_day']).compareTo(day) >= 0).toList()
       ..sort((a, b) => str(a['meeting_day']).compareTo(str(b['meeting_day'])));
     final allMemberships = asList(asMap(membershipsV.value)['memberships']);
@@ -338,7 +353,8 @@ class _LevelCard extends ConsumerWidget {
                 : progress.next != null
                 ? Text.rich(TextSpan(style: PaType.sub, children: [
                     TextSpan(text: toNext.first),
-                    TextSpan(text: '${progress.remaining}', style: const TextStyle(color: Pa.b700, fontWeight: FontWeight.w700)),
+                    WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic,
+                        child: AnimatedNumberText('${progress.remaining}', style: PaType.sub.copyWith(color: Pa.b700, fontWeight: FontWeight.w700))),
                     TextSpan(text: Dict.interpolate(toNext.length > 1 ? toNext[1] : '', {'level': progress.next})),
                   ]))
                 : Text(d.s('home.maxLevel'), style: PaType.sub),
@@ -387,7 +403,7 @@ class _CompletionCard extends ConsumerWidget {
     final d = ref.watch(dictProvider);
     return PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Expanded(child: Text(d.s('home.completion', {'pct': pct}), style: PaType.title)),
+        Expanded(child: AnimatedNumberText(d.s('home.completion', {'pct': pct}), style: PaType.title)),
         PaLinkButton(d.s('home.completeCta'), link: true, onTap: () => context.go('/app/profile')),
       ]),
       const SizedBox(height: 10),
@@ -455,17 +471,45 @@ class _ForYouState extends ConsumerState<_ForYou> {
       Bleed(child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(children: [
-          for (final (id, label) in filters) Padding(padding: const EdgeInsets.only(right: 8), child: PaChipSq(label, selected: _filter == id, onTap: () => setState(() => _filter = id))),
-        ]),
+        child: SlidingGroup(
+          index: filters.indexWhere((f) => f.$1 == _filter),
+          count: filters.length,
+          tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Pa.b100)),
+          indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(10)),
+          builder: (context, tab) => Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final (i, (id, label)) in filters.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              tab(i, Semantics(selected: _filter == id, child: PaPressable(
+                onTap: () => setState(() => _filter = id),
+                scale: .96, semanticLabel: label,
+                child: Container(
+                  height: 36, padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    AnimatedDefaultTextStyle(
+                      duration: Motion.of(context, Motion.fast),
+                      style: PaType.text(13, weight: FontWeight.w600, color: _filter == id ? Colors.white : Pa.b800, height: 1),
+                      child: Text(label),
+                    ),
+                  ]),
+                ),
+              ))),
+            ],
+          ]),
+        ),
       )),
       const SizedBox(height: 10),
       if (widget.today == null && widget.rewards == null)
         const PaSkeleton(height: 190)
-      else if (cards.isEmpty)
-        PaCard(pad: true, textColor: Pa.ink, onTap: () => context.go('/app/opportunities'), child: Row(children: [Expanded(child: Text(d.s('home.forYouEmpty'), style: PaType.text(14, color: Pa.muted))), chevron]))
       else
-        Bleed(child: PaFeedStrip(key: ValueKey(_filter), cards: cards)),
+        Bleed(child: DirectionalSwitcher(
+          index: filters.indexWhere((f) => f.$1 == _filter),
+          child: cards.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: PaCard(pad: true, textColor: Pa.ink, onTap: () => context.go('/app/opportunities'), child: Row(children: [Expanded(child: Text(d.s('home.forYouEmpty'), style: PaType.text(14, color: Pa.muted))), chevron])),
+                )
+              : PaFeedStrip(key: ValueKey(_filter), cards: cards),
+        )),
     ]);
   }
 }
@@ -590,7 +634,7 @@ class _ActivityState extends ConsumerState<_Activity> {
                     for (var i = 0; i < widget.monthTotal.clamp(0, 8); i++) Container(width: 18, height: 6, margin: const EdgeInsets.only(right: 4),
                         decoration: BoxDecoration(color: i < widget.monthAttended ? Pa.e500 : Pa.b200, borderRadius: BorderRadius.circular(3))),
                   ])),
-                  Text(d.s('home.meetingsMonth', {'n': widget.monthAttended, 'total': widget.monthTotal}), style: PaType.text(13, weight: FontWeight.w700)),
+                  AnimatedNumberText(d.s('home.meetingsMonth', {'n': widget.monthAttended, 'total': widget.monthTotal}), style: PaType.text(13, weight: FontWeight.w700)),
                   Text(d.s('home.thisMonth'), style: PaType.hint),
                 ]),
               )),
@@ -614,7 +658,7 @@ class _ActivityState extends ConsumerState<_Activity> {
                 child: Row(children: [
                   Container(width: 8, height: 8, decoration: const BoxDecoration(color: Pa.b600, shape: BoxShape.circle)),
                   const SizedBox(width: 8),
-                  Text(others == 1 ? d.s('home.moreOrg') : d.s('home.moreOrgs', {'n': others}), style: PaType.sub),
+                  AnimatedNumberText(others == 1 ? d.s('home.moreOrg') : d.s('home.moreOrgs', {'n': others}), style: PaType.sub),
                 ]),
               ),
             ],
@@ -626,7 +670,7 @@ class _ActivityState extends ConsumerState<_Activity> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(d.s('home.activity'), style: PaType.disp(24, tracking: -.02)),
       const SizedBox(height: 10),
-      PaSegmented(items: [d.s('home.appsTab', {'n': (widget.apps?.length ?? 0) + widget.invitations.length + widget.teamInvites.length}), d.s('home.volTab')], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+      PaSegmented(counting: true, items: [d.s('home.appsTab', {'n': (widget.apps?.length ?? 0) + widget.invitations.length + widget.teamInvites.length}), d.s('home.volTab')], index: _tab, onChanged: (i) => setState(() => _tab = i)),
       const SizedBox(height: 10),
       DirectionalSwitcher(index: _tab, child: body),
     ]);
@@ -639,7 +683,7 @@ class PaPane extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 380), curve: Pa.ease,
+        tween: Tween(begin: 0, end: 1), duration: Motion.of(context, const Duration(milliseconds: 380)), curve: Pa.ease,
         builder: (_, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(18 * (1 - v), 0), child: c)),
         child: child,
       );

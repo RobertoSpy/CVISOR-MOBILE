@@ -349,7 +349,7 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
               if (toInt(opp['viewCount']) >= 50) Positioned(right: 12, bottom: 28, child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [const PaIcon('eye', size: 14, color: Pa.b800), const SizedBox(width: 5), Text(d.s('$ev.popular', {'n': opp['viewCount']}), style: PaType.text(12, weight: FontWeight.w700, color: Pa.b800))]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [const PaIcon('eye', size: 14, color: Pa.b800), const SizedBox(width: 5), AnimatedNumberText(d.s('$ev.popular', {'n': opp['viewCount']}), style: PaType.text(12, weight: FontWeight.w700, color: Pa.b800))]),
               )),
             ])),
           )),
@@ -371,7 +371,7 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
               ),
             ],
           ]),
-          if (info.isNotEmpty) _InfoGrid(items: info),
+          if (info.isNotEmpty) _InfoGrid(items: info, counting: d.s('$ev.seats')),
           if (!isAnn && !isMeeting) _Stage(children: [
             Text(d.s('$ev.whatYouGet'), style: PaType.h3.copyWith(color: Colors.white)),
             Text(countsInCv(opp) ? d.s('$ev.cvLine') : d.s('$ev.cvParty'), style: PaType.text(14, color: Pa.e50, height: 1.4)),
@@ -434,7 +434,9 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
         padding: EdgeInsets.fromLTRB(16, 14, 16, (tab ? 110 : 22) + bottom),
         decoration: const BoxDecoration(color: Color(0xF7FFFFFF), border: Border(top: BorderSide(color: Pa.line)),
             boxShadow: [BoxShadow(color: Color(0x59172B63), blurRadius: 30, spreadRadius: -20, offset: Offset(0, -12))]),
-        child: SingleChildScrollView(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: action))),
+        // Another state of the action (applied, withdrawn, full) grows or shrinks the bar (micro-ui rule 4).
+        child: SingleChildScrollView(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640),
+            child: AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.bottomCenter, clipBehavior: Clip.none, child: action)))),
       ))),
     ]);
   }
@@ -458,7 +460,29 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
             const SizedBox(height: 14),
             Text(d.s('withdrawSheet.department'), style: PaType.text(14, weight: FontWeight.w600)),
             const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [for (final x in applied) PaChip(str(x['name']), selected: dept == toInt(x['id']), onTap: () => set(() => dept = toInt(x['id'])))]),
+            SlidingGroup(
+              index: applied.indexWhere((x) => toInt(x['id']) == dept),
+              count: applied.length,
+              tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+              indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+              builder: (context, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final (i, x) in applied.indexed)
+                  tab(i, Semantics(selected: dept == toInt(x['id']), child: PaPressable(
+                    onTap: () => set(() => dept = toInt(x['id'])),
+                    scale: .96, semanticLabel: str(x['name']),
+                    child: Container(
+                      height: 40, padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        AnimatedDefaultTextStyle(
+                          duration: Motion.of(context, Motion.fast),
+                          style: PaType.text(14, weight: FontWeight.w600, color: dept == toInt(x['id']) ? Colors.white : Pa.b800, height: 1),
+                          child: Text(str(x['name'])),
+                        ),
+                      ]),
+                    ),
+                  ))),
+              ]),
+            ),
           ],
           const SizedBox(height: 14),
           PaNote(d.s('withdrawSheet.again'), tone: PaNoteTone.amber),
@@ -486,8 +510,10 @@ class GlassTag extends StatelessWidget {
 
 /// `.infogrid`: the key facts two by two, hairlines between them.
 class _InfoGrid extends StatelessWidget {
-  const _InfoGrid({required this.items});
+  const _InfoGrid({required this.items, required this.counting});
   final List<(String, String, String?, Widget?)> items;
+  /// The label of the cell whose value is a quantity (seats left); dates and places do not count.
+  final String counting;
   @override
   Widget build(BuildContext context) {
     Widget cell((String, String, String?, Widget?) c) => Container(
@@ -495,7 +521,8 @@ class _InfoGrid extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c.$1.toUpperCase(), style: PaType.monoLabel(size: 11)),
             const SizedBox(height: 3),
-            Text(c.$2, style: PaType.text(15, weight: FontWeight.w700, height: 1.3)),
+            if (c.$1 == counting) AnimatedNumberText(c.$2, style: PaType.text(15, weight: FontWeight.w700, height: 1.3))
+            else Text(c.$2, style: PaType.text(15, weight: FontWeight.w700, height: 1.3)),
             if (c.$3 != null && c.$3!.isNotEmpty) ...[const SizedBox(height: 3), Text(c.$3!, style: PaType.text(12.5, color: Pa.muted))],
             if (c.$4 != null) ...[const SizedBox(height: 3), c.$4!],
           ]),
@@ -558,7 +585,7 @@ class FaqItem extends StatelessWidget {
               child: Row(children: [
                 Expanded(child: Text(q, style: PaType.text(15, weight: FontWeight.w600))),
                 const SizedBox(width: 10),
-                AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 250), child: const PaIcon('down', size: 20, color: Pa.b300)),
+                MorphChevron(open: open, child: const PaIcon('down', size: 20, color: Pa.b300)),
               ]),
             ),
           ),
@@ -642,7 +669,7 @@ class _ApplySheetState extends ConsumerState<_ApplySheet> {
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_resume != null ? d.s('$a.cvDone') : _uploading ? d.s('$a.cvUploading') : d.s('$a.cvPick'), style: PaType.title),
-              if (_resumeError.isNotEmpty) Text(_resumeError, style: PaType.sub.copyWith(color: Pa.danger)),
+              ExpandableSection(open: _resumeError.isNotEmpty, alignment: Alignment.topLeft, child: Text(_resumeError, style: PaType.sub.copyWith(color: Pa.danger))),
             ])),
           ])),
         ),
@@ -675,7 +702,7 @@ class PaOption extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(selected: selected, child: PaPressable(
         onTap: onTap, scale: .99,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: Motion.of(context, Motion.fast),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: selected ? Pa.b50 : Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: selected ? Pa.b600 : Pa.b100, width: cssBorder(context, 1.5))),
           child: Row(children: [
@@ -684,7 +711,9 @@ class PaOption extends StatelessWidget {
               Text(title, style: PaType.title),
               if (sub != null) Text(sub!, style: PaType.sub),
             ])),
-            if (selected) Container(width: 20, height: 20, decoration: const BoxDecoration(color: Pa.b600, shape: BoxShape.circle), child: const Center(child: PaIcon('check', size: 12, color: Colors.white, strokeWidth: 3))),
+            MorphIcon(child: selected
+                ? Container(key: const ValueKey(true), width: 20, height: 20, decoration: const BoxDecoration(color: Pa.b600, shape: BoxShape.circle), child: const Center(child: PaIcon('check', size: 12, color: Colors.white, strokeWidth: 3)))
+                : const SizedBox.shrink(key: ValueKey(false))),
           ]),
         ),
       ));

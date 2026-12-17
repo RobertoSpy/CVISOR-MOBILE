@@ -317,7 +317,9 @@ class AkStat extends StatelessWidget {
 
 /// A grid of equal cells (`.ak-grid2`: two columns, gap 10).
 class AkGrid extends StatelessWidget {
-  const AkGrid({super.key, required this.children, this.columns = 2, this.gap = 10});
+  const AkGrid({super.key, required this.children, this.columns = 2, this.gap = 10, this.fillLast = false});
+  /// `.ak-grid2.five>:last-child`: a last cell left alone on its row takes the whole row.
+  final bool fillLast;
   final List<Widget> children;
   final int columns;
   final double gap;
@@ -326,6 +328,10 @@ class AkGrid extends StatelessWidget {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i += columns) {
       if (rows.isNotEmpty) rows.add(SizedBox(height: gap));
+      if (fillLast && i == children.length - 1) {
+        rows.add(children[i]);
+        break;
+      }
       rows.add(IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var j = 0; j < columns; j++) ...[
           if (j > 0) SizedBox(width: gap),
@@ -436,11 +442,13 @@ class AkIconButton extends StatelessWidget {
 
 /// `.ak-seg` (b50 track, radius 16, padding 4, gap 4; buttons 44 tall, `.sm` 34): sliding white pill thumb.
 class AkSeg<T> extends StatelessWidget {
-  const AkSeg({super.key, required this.value, required this.options, required this.onChanged, this.small = false});
+  const AkSeg({super.key, required this.value, required this.options, required this.onChanged, this.small = false, this.fit = false});
   final T value;
   final List<(T, String)> options;
   final ValueChanged<T> onChanged;
   final bool small;
+  /// Columns follow their labels (and the font drops to 12 on narrow phones), so no label is cut.
+  final bool fit;
   @override
   Widget build(BuildContext context) {
     final count = options.length;
@@ -452,14 +460,32 @@ class AkSeg<T> extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, c) {
           const gap = 4.0;
-          final slotW = count > 0 ? (c.maxWidth - gap * (count - 1)) / count : 0.0;
+          final avail = c.maxWidth - gap * (count - 1);
+          final fontSize = small || (fit && c.maxWidth < 320) ? 12.0 : 14.0;
+          var widths = List<double>.filled(count, count > 0 ? avail / count : 0);
+          if (fit && count > 0) {
+            // CSS `grid-auto-columns: auto`: each label's width plus an equal share of the free space.
+            final labels = [
+              for (final o in options)
+                (TextPainter(
+                  text: TextSpan(text: o.$2, style: PaType.text(fontSize, weight: FontWeight.w600, height: PaType.normalGeist)),
+                  textDirection: ui.TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                  maxLines: 1,
+                )..layout()).width.ceilToDouble() + 4,
+            ];
+            final total = labels.fold(0.0, (a, b) => a + b);
+            widths = [for (final w in labels) total < avail ? w + (avail - total) / count : w * avail / total];
+          }
+          final activeLeft = activeIdx > 0 ? widths.take(activeIdx).fold(0.0, (a, b) => a + b + gap) : 0.0;
+          final slotW = activeIdx >= 0 ? widths[activeIdx] : 0.0;
           return Stack(
             children: [
               if (count > 0 && activeIdx >= 0 && slotW > 0)
                 AnimatedPositioned(
                   duration: Duration(milliseconds: reduced ? 0 : 240),
                   curve: const Cubic(0.2, 0.85, 0.25, 1),
-                  left: activeIdx * (slotW + gap),
+                  left: activeLeft,
                   top: 0,
                   bottom: 0,
                   width: slotW,
@@ -474,18 +500,18 @@ class AkSeg<T> extends StatelessWidget {
               Row(children: [
                 for (var i = 0; i < count; i++) ...[
                   if (i > 0) const SizedBox(width: gap),
-                  Expanded(child: Semantics(
+                  SizedBox(width: widths[i], child: Semantics(
                     selected: options[i].$1 == value,
                     child: PaPressable(
                       onTap: () { if (options[i].$1 != value) onChanged(options[i].$1); },
                       semanticLabel: options[i].$2,
                       child: Container(
                         height: small ? 34 : 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: EdgeInsets.symmetric(horizontal: fit ? 2 : 8),
                         alignment: Alignment.center,
                         child: AnimatedDefaultTextStyle(
                           duration: Duration(milliseconds: reduced ? 0 : 180),
-                          style: PaType.text(small ? 12 : 14, weight: FontWeight.w600, color: options[i].$1 == value ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
+                          style: PaType.text(fontSize, weight: FontWeight.w600, color: options[i].$1 == value ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
                           child: Text(options[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
                         ),
                       ),
@@ -540,6 +566,62 @@ class AkChips extends StatelessWidget {
   final bool center;
   @override
   Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, alignment: center ? WrapAlignment.center : WrapAlignment.start, children: children);
+}
+
+/// Rule 2 single-select wrapping chips: one sliding gradient pill glides between the chosen chip and the next.
+class AkSlidingChips<T> extends StatelessWidget {
+  const AkSlidingChips({super.key, required this.value, required this.options, required this.onChanged, this.height = 40, this.padX = 16, this.fontSize = 14, this.center = false});
+  final T? value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChanged;
+  final double height, padX, fontSize;
+  final bool center;
+  @override
+  Widget build(BuildContext context) {
+    final activeIdx = value == null ? -1 : options.indexWhere((o) => o.$1 == value);
+    return SlidingGroup(
+      index: activeIdx,
+      count: options.length,
+      indicator: BoxDecoration(gradient: Ak.grad, borderRadius: BorderRadius.circular(999)),
+      tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+      builder: (context, tab) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: center ? WrapAlignment.center : WrapAlignment.start,
+        children: [
+          for (var i = 0; i < options.length; i++) () {
+            final o = options[i];
+            final selected = i == activeIdx;
+            return tab(
+              i,
+              Semantics(
+                selected: selected,
+                child: PaPressable(
+                  onTap: () { if (!selected) onChanged(o.$1); },
+                  scale: .96,
+                  semanticLabel: o.$2,
+                  child: Container(
+                    constraints: BoxConstraints(minHeight: height),
+                    padding: EdgeInsets.symmetric(horizontal: padX),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(
+                        child: AnimatedDefaultTextStyle(
+                          duration: Motion.of(context, Motion.fast),
+                          curve: Motion.curve,
+                          style: PaType.text(fontSize, weight: FontWeight.w600, color: selected ? Colors.white : Pa.b800, height: PaType.normalGeist),
+                          child: Text(o.$2),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          }(),
+        ],
+      ),
+    );
+  }
 }
 
 /// `.ak-switch`: the 52x32 switch (the app's PaSwitch, same geometry).
@@ -601,10 +683,10 @@ class AkCheck extends StatelessWidget {
 
 /// `.ak-tile`: a count over its label (padding 10x12, radius 16, b100 border); pressed: the gradient.
 class AkTile extends StatelessWidget {
-  const AkTile({super.key, required this.value, required this.label, required this.color, required this.selected, required this.onTap});
+  const AkTile({super.key, required this.value, required this.label, required this.color, required this.selected, required this.onTap, this.transparent = false});
   final String value, label;
   final Color color;
-  final bool selected;
+  final bool selected, transparent;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Semantics(
@@ -612,11 +694,13 @@ class AkTile extends StatelessWidget {
         child: PaPressable(
           onTap: onTap, semanticLabel: label,
           child: AnimatedContainer(
-            duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 180),
-            curve: Curves.easeOut,
+            duration: Motion.of(context, const Duration(milliseconds: 180)),
+            curve: Motion.curve,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(gradient: selected ? Ak.grad : Ak._whiteGrad, borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: selected ? Colors.transparent : Pa.b100)),
+            decoration: transparent
+                ? null
+                : BoxDecoration(gradient: selected ? Ak.grad : Ak._whiteGrad, borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: selected ? Colors.transparent : Pa.b100)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AnimatedNumberText(value, style: PaType.disp(22, height: 1, color: selected ? Colors.white : color, tracking: 0), maxLines: 1),
               const SizedBox(height: 2),
@@ -883,7 +967,10 @@ class _CalendarState extends State<_Calendar> {
             AkIconButton('ArrowRightSLine', label: 'Luna următoare', onTap: () => _move(1)),
           ]),
           const SizedBox(height: 10),
-          ...rows,
+          DirectionalSwitcher(
+            index: _y * 12 + _m,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
+          ),
         ]),
       ],
     );
@@ -1001,9 +1088,19 @@ class _TimeSheetState extends State<_TimeSheet> {
     final read = PaType.num(PaType.text(40, weight: FontWeight.w700, height: 1, color: _soft));
     Widget part(String text, bool on, VoidCallback onTap) => PaPressable(
           onTap: onTap, semanticLabel: text,
-          child: Container(
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.fast),
+            curve: Motion.curve,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(color: on ? null : _blue50, gradient: on ? Ak.grad : null, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+              gradient: on
+                  ? Ak.grad
+                  : const LinearGradient(
+                      begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(100),
+                      colors: [_blue50, _blue50, _blue50], stops: [0, 0.5, 1],
+                    ),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Text(text, style: read.copyWith(color: on ? Colors.white : Pa.ink)),
           ),
         );
@@ -1037,12 +1134,12 @@ class _TimeSheetState extends State<_TimeSheet> {
                 onPointerCancel: (_) => _release(),
                 child: SizedBox.square(dimension: side, child: TweenAnimationBuilder<Offset>(
                   // .hand / .knob: transition .25s cubic-bezier(.22,1.12,.36,1)
-                  tween: Tween(end: target), duration: const Duration(milliseconds: 250), curve: const Cubic(.22, 1.12, .36, 1),
+                  tween: Tween(end: target), duration: Motion.of(context, const Duration(milliseconds: 250)), curve: const Cubic(.22, 1.12, .36, 1),
                   builder: (context, knob, _) => Stack(fit: StackFit.expand, children: [
                     CustomPaint(painter: _ClockPainter(knob: knob)),
                     // .nums: a new set scales in from .9 (.28s).
                     TweenAnimationBuilder<double>(
-                      key: ValueKey(_minutes), tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 280), curve: const Cubic(.22, 1.12, .36, 1),
+                      key: ValueKey(_minutes), tween: Tween(begin: 0, end: 1), duration: Motion.of(context, const Duration(milliseconds: 280)), curve: const Cubic(.22, 1.12, .36, 1),
                       builder: (context, t, _) => Opacity(opacity: t.clamp(0, 1), child: Transform.scale(scale: .9 + .1 * t,
                           child: CustomPaint(painter: _ClockNumbers(minutes: _minutes, h: _h, m: _m)))),
                     ),
@@ -1221,31 +1318,34 @@ class _AkComboboxState extends State<AkCombobox> {
           border: _ctlBorder(Pa.b100), enabledBorder: _ctlBorder(Pa.b100), focusedBorder: _ctlBorder(Pa.b600),
         ),
       ),
-      if (_open) ...[
-        const SizedBox(height: 6),
-        Container(
-          constraints: const BoxConstraints(maxHeight: 260),
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Pa.b100),
-              boxShadow: const [BoxShadow(color: Color(0x73172B63), blurRadius: 34, spreadRadius: -20, offset: Offset(0, 18))]),
-          child: matches.isEmpty
-              ? Padding(padding: const EdgeInsets.all(12), child: Text(widget.strict ? 'Nu există în listă.' : 'Nicio sugestie.', style: PaType.text(14, color: Pa.soft)))
-              : ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-                  for (var i = 0; i < matches.length; i++) PaPressable(
-                    onTap: () => _pick(matches[i]), semanticLabel: matches[i].value,
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(color: i == 0 ? Pa.b50 : Colors.transparent, borderRadius: BorderRadius.circular(12)),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text(matches[i].value, style: PaType.text(15, weight: FontWeight.w600, color: Pa.ink, height: 1.3)),
-                        if (matches[i].sub != null && matches[i].sub!.isNotEmpty) Text(matches[i].sub!, style: PaType.text(13, color: Pa.soft, height: 1.3)),
-                      ]),
+      ExpandableSection(
+        open: _open,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Container(
+            constraints: const BoxConstraints(maxHeight: 260),
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Pa.b100),
+                boxShadow: const [BoxShadow(color: Color(0x73172B63), blurRadius: 34, spreadRadius: -20, offset: Offset(0, 18))]),
+            child: matches.isEmpty
+                ? Padding(padding: const EdgeInsets.all(12), child: Text(widget.strict ? 'Nu există în listă.' : 'Nicio sugestie.', style: PaType.text(14, color: Pa.soft)))
+                : ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+                    for (var i = 0; i < matches.length; i++) PaPressable(
+                      onTap: () => _pick(matches[i]), semanticLabel: matches[i].value,
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(color: i == 0 ? Pa.b50 : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Text(matches[i].value, style: PaType.text(15, weight: FontWeight.w600, color: Pa.ink, height: 1.3)),
+                          if (matches[i].sub != null && matches[i].sub!.isNotEmpty) Text(matches[i].sub!, style: PaType.text(13, color: Pa.soft, height: 1.3)),
+                        ]),
+                      ),
                     ),
-                  ),
-                ]),
+                  ]),
+          ),
         ),
-      ],
+      ),
     ]);
   }
 }
@@ -1266,15 +1366,27 @@ class AkChoice extends StatelessWidget {
         child: PaPressable(
           onTap: onTap, semanticLabel: title,
           child: PixelSnap(child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: Motion.of(context, Motion.fast),
+            curve: Motion.curve,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: selected ? Pa.b50 : Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: selected ? Pa.b600 : Pa.b100, width: border)),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(
                 padding: const EdgeInsets.only(top: 3),
                 // Chrome's native radio at 18px (accent-color b600): a 1px ring; checked, a 2px white gap and a 10px dot.
-                child: Container(width: 18, height: 18, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: selected ? Pa.b600 : const Color(0xFF767676), width: 1)),
-                    child: selected ? Center(child: Container(width: 10, height: 10, decoration: const BoxDecoration(shape: BoxShape.circle, color: Pa.b600))) : null),
+                child: AnimatedContainer(
+                  duration: Motion.of(context, Motion.fast),
+                  curve: Motion.curve,
+                  width: 18, height: 18,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: selected ? Pa.b600 : const Color(0xFF767676), width: 1)),
+                  child: Center(
+                    child: MorphIcon(
+                      child: selected
+                          ? Container(key: const ValueKey('on'), width: 10, height: 10, decoration: const BoxDecoration(shape: BoxShape.circle, color: Pa.b600))
+                          : const SizedBox.shrink(key: ValueKey('off')),
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1299,7 +1411,9 @@ class AkCheckbox extends StatelessWidget {
   Widget build(BuildContext context) => PaPressable(
         onTap: () => onChanged(!value), semanticLabel: label,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(
+          AnimatedContainer(
+            duration: Motion.of(context, Motion.fast),
+            curve: Motion.curve,
             width: 18, height: 18,
             decoration: BoxDecoration(color: value ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(3), border: Border.all(color: value ? Pa.b600 : const Color(0xFF767676), width: value ? 0 : 1.5)),
             child: MorphIcon(child: value ? const Icon(Icons.check_rounded, key: ValueKey('on'), size: 14, color: Colors.white) : const SizedBox(key: ValueKey('off'))),
@@ -1323,7 +1437,7 @@ class AkBar extends StatelessWidget {
         child: Container(
           height: height, color: Pa.b100,
           child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: value.clamp(0, 1)), duration: const Duration(milliseconds: 400), curve: Curves.ease,
+            tween: Tween(begin: 0, end: value.clamp(0, 1)), duration: Motion.of(context, Motion.base), curve: Motion.curve,
             builder: (_, v, _) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: v,
                 child: Container(decoration: BoxDecoration(gradient: Pa.fillGradient, borderRadius: BorderRadius.circular(999)))),
           ),

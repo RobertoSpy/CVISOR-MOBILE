@@ -106,7 +106,7 @@ class _DossierMenuState extends State<DossierMenu> {
     final searching = (widget.search ?? '').trim().isNotEmpty;
     final label = searching ? 'Rezultate' : all.where((s) => s.key == widget.current).map((s) => s.label).firstOrNull ?? 'Secțiuni';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(alignment: Alignment.centerLeft, child: Semantics(expanded: _open, child: PaButton(label, kind: PaBtnKind.soft, icon: 'menu', trailingIcon: 'down', onTap: () => setState(() => _open = !_open)))),
+      Align(alignment: Alignment.centerLeft, child: Semantics(expanded: _open, child: PaButton(label, kind: PaBtnKind.soft, icon: 'menu', trailing: MorphChevron(open: _open, child: const PaIcon('down', size: 18, color: Pa.b700)), onTap: () => setState(() => _open = !_open)))),
       ExpandableSection(open: _open, child: Padding(padding: const EdgeInsets.only(top: 12), child: PaCard(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -344,26 +344,29 @@ class _OrgDossierState extends State<OrgDossier> {
               chips: [current == null ? const PaStatus('nu are contract', tone: PaStTone.warn) : _status(current['status'], contractStatusLabels), PaStatus(hours)],
             ),
             DossierMenu(groups: groups, current: section, onPick: (k) => _go(k), search: _query, onSearch: (v) => setState(() => _query = v)),
-            if (_query.trim().isNotEmpty) _sectionTitle('Rezultate', _results(context, contracts, docs, tasks, asList(ledger['lines']), reload))
-            else if (opened != null) opened
-            else _sectionTitle(known.firstWhere((s) => s.key == section).label, switch (section) {
-              'profile' => _profile(context, data, current),
-              'documents' => _documents(context, data, contracts, listed, requests, current, reload),
-              'hours' => PaCard(pad: true, child: RegCol([Text('Total confirmat: $hours', style: PaType.title), LedgerLines(lines: asList(ledger['lines']), excluded: asList(ledger['excluded']))])),
-              'tasks' => DossierList(empty: 'Niciun task.', children: [
-                  for (final t in tasks) DossierItem(icon: 'check', title: str(t['title']), sub: _join([str(t['department_name']), if (t['due_on'] != null) 'Termen: ${fmtDay(t['due_on'])}']), status: _status(t['status'], taskStatusLabels),
-                      onTap: () => showPaSheet<void>(context, title: 'Task', builder: (_) => TaskDetail(access: a, id: toInt(t['id']), mine: false, onChanged: reload))),
-                ]),
-              'score' => DossierList(children: [
-                  for (final e in asList(data['score'])) DossierItem(icon: 'sparkle', title: str(e['rule_name'], scoreKindLabels[e['kind']] ?? ''), sub: _join([fmtDay(e['occurred_on']), str(e['reason'])]),
-                      status: PaStatus('${toDouble(e['points']) > 0 ? '+' : ''}${fmtPoints(e['points'])}', tone: toDouble(e['points']) < 0 ? PaStTone.bad : PaStTone.ok)),
-                ]),
-              'dues' => PaCard(pad: true, child: RegCol(gap: 8, [
-                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Cotizații', style: PaType.title), _status(dues['status'], duesStatusLabels)]),
-                  if (dues['covered_until'] != null) Text('Acoperit până la ${fmtDay(dues['covered_until'])}', style: PaType.sub),
-                ])),
-              _ => _summary(context, data, contracts, current, docs, attestations, hours, dues, canDocs, reload),
-            }),
+            DirectionalSwitcher(
+              index: _query.trim().isNotEmpty ? known.length + 1 : opened != null ? known.length : known.indexWhere((s) => s.key == section),
+              child: _query.trim().isNotEmpty
+                  ? _sectionTitle('Rezultate', _results(context, contracts, docs, tasks, asList(ledger['lines']), reload))
+                  : opened ?? _sectionTitle(known.firstWhere((s) => s.key == section).label, switch (section) {
+                      'profile' => _profile(context, data, current),
+                      'documents' => _documents(context, data, contracts, listed, requests, current, reload),
+                      'hours' => PaCard(pad: true, child: RegCol([AnimatedNumberText('Total confirmat: $hours', style: PaType.title), LedgerLines(lines: asList(ledger['lines']), excluded: asList(ledger['excluded']))])),
+                      'tasks' => DossierList(empty: 'Niciun task.', children: [
+                          for (final t in tasks) DossierItem(icon: 'check', title: str(t['title']), sub: _join([str(t['department_name']), if (t['due_on'] != null) 'Termen: ${fmtDay(t['due_on'])}']), status: _status(t['status'], taskStatusLabels),
+                              onTap: () => showPaSheet<void>(context, title: 'Task', builder: (_) => TaskDetail(access: a, id: toInt(t['id']), mine: false, onChanged: reload))),
+                        ]),
+                      'score' => DossierList(children: [
+                          for (final e in asList(data['score'])) DossierItem(icon: 'sparkle', title: str(e['rule_name'], scoreKindLabels[e['kind']] ?? ''), sub: _join([fmtDay(e['occurred_on']), str(e['reason'])]),
+                              status: PaStatus('${toDouble(e['points']) > 0 ? '+' : ''}${fmtPoints(e['points'])}', tone: toDouble(e['points']) < 0 ? PaStTone.bad : PaStTone.ok)),
+                        ]),
+                      'dues' => PaCard(pad: true, child: RegCol(gap: 8, [
+                          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Cotizații', style: PaType.title), _status(dues['status'], duesStatusLabels)]),
+                          if (dues['covered_until'] != null) Text('Acoperit până la ${fmtDay(dues['covered_until'])}', style: PaType.sub),
+                        ])),
+                      _ => _summary(context, data, contracts, current, docs, attestations, hours, dues, canDocs, reload),
+                    }),
+            ),
           ]);
         },
       );
@@ -470,21 +473,28 @@ class _OrgDossierState extends State<OrgDossier> {
   Widget _documents(BuildContext context, _Map data, List<_Map> contracts, List<_Map> listed, List<_Map> requests, _Map? current, Future<void> Function() reload) {
     final kinds = {if (contracts.isNotEmpty) 'contract', for (final d in listed) str(d['kind']), if (requests.isNotEmpty) 'attestation'};
     final type = kinds.contains(_docType) ? _docType : '';
+    final items = <(String, Widget)>[
+      if (type.isEmpty || type == 'contract') for (final c in contracts)
+        ('c-${c['id']}', DossierItem(icon: 'register', title: _contractName(c),
+            sub: _join([str(c['role_name']), str(c['department_name']), _period(c), 'cu anexele', if (asList(c['amendments']).isNotEmpty) '${asList(c['amendments']).length} acte adiționale']),
+            status: _status(c['status'], contractStatusLabels), onTap: () => _go('documents', _Opened('contract', toInt(c['id']))))),
+      if (type.isEmpty || type == 'attestation') for (final r in requests)
+        ('r-${r['id']}', DossierItem(icon: 'shield', title: 'Adeverință · ${r['type'] == 'member' ? 'De membru' : 'De voluntar'}', sub: _join(['Cerere', str(r['purpose']), fmtDay(r['created_at'])]),
+            status: _status(r['status'], requestStatusLabels), onTap: () => _go('documents', _Opened('attestation', toInt(r['id']))))),
+      for (final d in listed) if (type.isEmpty || d['kind'] == type)
+        ('d-${d['id']}', DossierItem(icon: _kindIcon[d['kind']] ?? 'doc', title: _docTitle(d), sub: _join([fmtDay(d['issued_on']), if (d['total_minutes'] != null) fmtMinutes(d['total_minutes'])]),
+            status: _status(d['status'], documentStatusLabels), onTap: () => _go('documents', _Opened('document', toInt(d['id']))))),
+    ];
     return RegCol(gap: 16, [
       RegFilter('Tipul documentului', value: type, options: [('', 'Toate tipurile'), for (final k in kinds) (k, documentKindLabels[k] ?? k)], onChanged: (v) => setState(() => _docType = v)),
       if (a.has('documents_issue') || a.has('contracts_manage')) Align(alignment: Alignment.centerLeft, child: RegAction('Document nou', () => _newDocument(context, data, contracts, current, reload), kind: PaBtnKind.blue, icon: 'plus')),
-      DossierList(children: [
-        if (type.isEmpty || type == 'contract') for (final c in contracts)
-          DossierItem(icon: 'register', title: _contractName(c),
-              sub: _join([str(c['role_name']), str(c['department_name']), _period(c), 'cu anexele', if (asList(c['amendments']).isNotEmpty) '${asList(c['amendments']).length} acte adiționale']),
-              status: _status(c['status'], contractStatusLabels), onTap: () => _go('documents', _Opened('contract', toInt(c['id'])))),
-        if (type.isEmpty || type == 'attestation') for (final r in requests)
-          DossierItem(icon: 'shield', title: 'Adeverință · ${r['type'] == 'member' ? 'De membru' : 'De voluntar'}', sub: _join(['Cerere', str(r['purpose']), fmtDay(r['created_at'])]),
-              status: _status(r['status'], requestStatusLabels), onTap: () => _go('documents', _Opened('attestation', toInt(r['id'])))),
-        for (final d in listed) if (type.isEmpty || d['kind'] == type)
-          DossierItem(icon: _kindIcon[d['kind']] ?? 'doc', title: _docTitle(d), sub: _join([fmtDay(d['issued_on']), if (d['total_minutes'] != null) fmtMinutes(d['total_minutes'])]),
-              status: _status(d['status'], documentStatusLabels), onTap: () => _go('documents', _Opened('document', toInt(d['id'])))),
-      ]),
+      if (items.isEmpty) PaCard(pad: true, child: Text('Nimic aici încă.', style: PaType.sub))
+      else PaCard(child: AnimatedReorderList<(String, Widget)>(
+        items: items,
+        keyOf: (entry) => entry.$1,
+        separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+        itemBuilder: (_, entry) => entry.$2,
+      )),
     ]);
   }
 
@@ -620,25 +630,27 @@ class _MyDossierState extends State<MyDossier> {
               chips: [current == null ? const PaStatus('nu are contract', tone: PaStTone.warn) : _status(current['status'], contractStatusLabels)],
             ),
             DossierMenu(groups: groups, current: section, onPick: (k) => _go(k)),
-            if (opened != null) opened
-            else _sectionTitle(known.firstWhere((s) => s.key == section).label, switch (section) {
-              'profile' => _profile(data, current),
-              'documents' => _documents(context, contracts, listed, requests, reload),
-              // MyDossier.tsx: event staff see their tasks; a former member reads tasks and hours; a member gets MemberActivity.
-              'activity' => _orgScope(orgs, (a) {
-                final o = orgs.where((o) => toInt(o['org_id']) == a.orgId).firstOrNull ?? const <String, dynamic>{};
-                if (o['event_staff'] == true) {
-                  return RegCol(gap: 24, [Text('Ești în echipa unui eveniment al lor: aici sunt taskurile primite acolo.', style: PaType.sub), TaskList(access: a, scope: 'mine')]);
-                }
-                if (o['former'] == true) {
-                  return RegCol(gap: 24, [Text('Ai plecat din această organizație: orele și taskurile tale de aici rămân de citit, dar nu mai poți declara ore sau lua taskuri noi.', style: PaType.sub),
-                    TaskList(access: a, scope: 'mine'), HoursList(access: a, scope: 'mine')]);
-                }
-                return _MemberActivity(key: ValueKey('act-${a.orgId}'), access: a);
+            DirectionalSwitcher(
+              index: opened != null ? known.length : known.indexWhere((s) => s.key == section),
+              child: opened ?? _sectionTitle(known.firstWhere((s) => s.key == section).label, switch (section) {
+                'profile' => _profile(data, current),
+                'documents' => _documents(context, contracts, listed, requests, reload),
+                // MyDossier.tsx: event staff see their tasks; a former member reads tasks and hours; a member gets MemberActivity.
+                'activity' => _orgScope(orgs, (a) {
+                  final o = orgs.where((o) => toInt(o['org_id']) == a.orgId).firstOrNull ?? const <String, dynamic>{};
+                  if (o['event_staff'] == true) {
+                    return RegCol(gap: 24, [Text('Ești în echipa unui eveniment al lor: aici sunt taskurile primite acolo.', style: PaType.sub), TaskList(access: a, scope: 'mine')]);
+                  }
+                  if (o['former'] == true) {
+                    return RegCol(gap: 24, [Text('Ai plecat din această organizație: orele și taskurile tale de aici rămân de citit, dar nu mai poți declara ore sau lua taskuri noi.', style: PaType.sub),
+                      TaskList(access: a, scope: 'mine'), HoursList(access: a, scope: 'mine')]);
+                  }
+                  return _MemberActivity(key: ValueKey('act-${a.orgId}'), access: a);
+                }),
+                'dues' => _orgScope(duesOrgs, (a) => RegCol(gap: 24, [MyDues(access: a)])),
+                _ => _summary(context, data, contracts, docs, current, reload),
               }),
-              'dues' => _orgScope(duesOrgs, (a) => RegCol(gap: 24, [MyDues(access: a)])),
-              _ => _summary(context, data, contracts, docs, current, reload),
-            }),
+            ),
           ]);
         },
       );

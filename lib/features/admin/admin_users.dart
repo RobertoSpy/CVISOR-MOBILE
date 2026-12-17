@@ -12,6 +12,7 @@ import '../../core/theme/type.dart';
 import '../../core/ui/widgets.dart' show CssText, PaPressable;
 import '../../core/ui/overlays.dart';
 import 'admin_home.dart' show refreshSignals;
+import '../common/image_lightbox.dart' show BannerZoom, zoomablePhoto;
 import '../common/profile_previews.dart';
 import 'admin_sheets.dart';
 import 'ak_kit.dart';
@@ -25,6 +26,7 @@ const _filters = [
   ('verified_student', 'Studenți'),
   ('organization', 'Organizații'),
   ('faculty_official', 'Facultăți'),
+  ('partner', 'Parteneri'),
   ('admin', 'Admini'),
   ('pending', 'De verificat'),
 ];
@@ -34,6 +36,7 @@ const _tints = {
   'organization': Pa.e700,
   'faculty_official': Pa.b800,
   'admin': Pa.b900,
+  'partner': Pa.e700,
 };
 
 /// The status tag of a row: what matters about this account at a glance.
@@ -46,7 +49,9 @@ const _tints = {
         ? ('Verificată', AkTagKind.ok)
         : ('Neverificată', AkTagKind.am),
   'faculty_official' => truthy(u['faculty_verified']) ? ('Facultate verificată', AkTagKind.ok) : ('Neverificată', AkTagKind.am),
-  _ => ('Admin', AkTagKind.brand),
+  'partner' => ('Partener', AkTagKind.ok),
+  'admin' => ('Admin', AkTagKind.brand),
+  _ => (str(u['role']), AkTagKind.brand),
 };
 
 // ── /admin/users ──────────────────────────────────────────────────────────────
@@ -106,6 +111,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       if (_filter == 'pending') {
         params['pending'] = 'true';
       } else if (_filter == 'student' || _filter == 'verified_student') {
+        params['role'] = 'student';
         params['verifiedStudent'] = '${_filter == 'verified_student'}';
       } else if (_filter != 'all') {
         params['role'] = _filter;
@@ -119,9 +125,16 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         _load(pages);
         return;
       }
+      final rawUsers = asList(r['users']);
+      final wantVerified = _filter == 'verified_student';
+      final filteredUsers = (_filter == 'student' || _filter == 'verified_student')
+          ? rawUsers.where((u) => str(u['role']) == 'student' && truthy(u['is_verified_student']) == wantVerified).toList()
+          : rawUsers;
       setState(() {
-        _users = asList(r['users']);
-        _total = toInt(asMap(r['pagination'])['total'], _users.length);
+        _users = filteredUsers;
+        _total = filteredUsers.length != rawUsers.length
+            ? filteredUsers.length
+            : toInt(asMap(r['pagination'])['total'], rawUsers.length);
         _counts = r['counts'] is Map ? asMap(r['counts']) : null;
         _totalPages = toInt(
           asMap(r['pagination'])['totalPages'],
@@ -174,20 +187,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
           hint: 'Nume sau email',
           onChanged: _onSearch,
         ),
-        AkChips(
-          children: [
-            for (final f in _filters)
-              AkChip(
-                _label(f),
-                selected: _filter == f.$1,
-                onTap: () {
-                  if (_filter != f.$1) {
-                    setState(() => _filter = f.$1);
-                    _load(1);
-                  }
-                },
-              ),
-          ],
+        AkSlidingChips<String>(
+          value: _filter,
+          options: [for (final f in _filters) (f.$1, _label(f))],
+          onChanged: (v) {
+            setState(() => _filter = v);
+            _load(1);
+          },
         ),
         if (_filter == 'pending' && toInt(_counts?['pending']) > 0)
           Text(
@@ -246,6 +252,7 @@ const _roleLabel = {
   'organization': 'Organizație',
   'faculty_official': 'Facultate',
   'admin': 'Administrator',
+  'partner': 'Partener',
 };
 
 /// One account: who it is, its verification switches, its profile and opportunities, a warning, deleting it.
@@ -435,6 +442,7 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
         : str(user['full_name']);
     // A student's profile carries the photo as avatarUrl; an organization's and a faculty's as avatar_url (React users/[id]/page.tsx).
     final avatar = str(pd?['avatar_url']).isNotEmpty ? str(pd?['avatar_url']) : str(pd?['avatarUrl']);
+    final banner = str(pd?['banner_url']).isNotEmpty ? str(pd?['banner_url']) : str(pd?['bannerUrl']);
     final opportunities = asList(org?['opportunities']);
     final fullProfileHref = pd == null
         ? null
@@ -622,23 +630,51 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
       children: [
         _head,
         AkCard(
-          padding: const EdgeInsets.all(16),
-          child: Row(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AkAvatar(name: name, url: avatar, large: true, color: role == 'organization' ? Pa.e700 : Pa.b600),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              if (banner.isNotEmpty)
+                SizedBox(
+                  height: 120,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        mediaUrl(banner),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                      BannerZoom(src: banner, title: name, bottom: 10),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
                   children: [
-                    CssText(name, style: akDisp(28, height: .95)),
-                    const SizedBox(height: 6),
-                    CssText(str(user['email']), style: akSub),
-                    const SizedBox(height: 6),
-                    Wrap(spacing: 6, runSpacing: 6, children: [
-                      AkTag(roleLabel, kind: isOfficial ? AkTagKind.ok : personal?.$2 ?? AkTagKind.brand),
-                      if (manage && role != 'student') AkTag(verified ? 'Verificat' : 'Neverificat', kind: verified ? AkTagKind.ok : AkTagKind.am),
-                    ]),
+                    zoomablePhoto(
+                      context,
+                      src: avatar,
+                      alt: name,
+                      child: AkAvatar(name: name, url: avatar, large: true, color: role == 'organization' ? Pa.e700 : Pa.b600),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CssText(name, style: akDisp(28, height: .95)),
+                          const SizedBox(height: 6),
+                          CssText(str(user['email']), style: akSub),
+                          const SizedBox(height: 6),
+                          Wrap(spacing: 6, runSpacing: 6, children: [
+                            AkTag(roleLabel, kind: isOfficial ? AkTagKind.ok : personal?.$2 ?? AkTagKind.brand),
+                            if (manage && role != 'student' && role != 'partner') AkTag(verified ? 'Verificat' : 'Neverificat', kind: verified ? AkTagKind.ok : AkTagKind.am),
+                          ]),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -772,7 +808,7 @@ class AkPager extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(total == 0 ? 'Niciun cont' : '${roNum(from)}–${roNum(to)} din ${roNum(total)}', style: akHint, textAlign: TextAlign.center),
+        AnimatedNumberText(total == 0 ? 'Niciun cont' : '${roNum(from)}–${roNum(to)} din ${roNum(total)}', style: akHint, textAlign: TextAlign.center),
         if (totalPages > 1) ...[
           const SizedBox(height: 10),
           Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,6 +100,15 @@ class _PartnerScannerState extends ConsumerState<_PartnerScanner> with WidgetsBi
     } else {
       ctrl.dispose();
     }
+  }
+
+  /// A camera that cannot start is closed and reported under the button, as `describeCameraError` does on the web.
+  void _cameraFailed(MobileScannerController? failed, MobileScannerException error) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || failed == null || !identical(_controller, failed)) return;
+      _cameraError = _describeCameraError(error);
+      _stop();
+    });
   }
 
   void _stop() {
@@ -217,16 +227,10 @@ class _PartnerScannerState extends ConsumerState<_PartnerScanner> with WidgetsBi
                 MobileScanner(
                   controller: _controller,
                   onDetect: _onDetect,
-                  errorBuilder: (_, error) => Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        _describeCameraError(error),
-                        textAlign: TextAlign.center,
-                        style: PaType.text(14, weight: FontWeight.w500, color: Colors.white),
-                      ),
-                    ),
-                  ),
+                  errorBuilder: (_, error) {
+                    _cameraFailed(_controller, error);
+                    return const SizedBox.shrink();
+                  },
                 ),
                 IgnorePointer(
                   child: Container(
@@ -243,6 +247,8 @@ class _PartnerScannerState extends ConsumerState<_PartnerScanner> with WidgetsBi
         ),
         const SizedBox(height: 20),
       ],
+      // The web's `space-y-5` also counts the hidden video box, so the idle button keeps its 20px top margin.
+      if (!_running && outcome == null) const SizedBox(height: 20),
       if (_running)
         PaButton('Oprește camera', icon: 'close', kind: PaBtnKind.soft, block: true, onTap: _stop)
       else
@@ -258,11 +264,22 @@ class _PartnerScannerState extends ConsumerState<_PartnerScanner> with WidgetsBi
           onTap: _submitting ? null : _start,
         ),
       if (_cameraError.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        PaNote(_cameraError, tone: PaNoteTone.red),
+        const SizedBox(height: 20),
+        Semantics(
+          liveRegion: true,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF1F2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFECDD3)),
+            ),
+            child: Text(_cameraError, style: PaType.text(14, weight: FontWeight.w500, color: const Color(0xFFBE123C), height: 20 / 14)),
+          ),
+        ),
       ],
       if (!_running && outcome == null && _cameraError.isEmpty) ...[
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         Text(
           'Cere studentului cardul de reducere din aplicație și ține QR-ul în fața camerei.',
           textAlign: TextAlign.center,
@@ -276,5 +293,5 @@ class _PartnerScannerState extends ConsumerState<_PartnerScanner> with WidgetsBi
 String _describeCameraError(MobileScannerException error) => switch (error.errorCode) {
       MobileScannerErrorCode.permissionDenied => 'Accesul la cameră a fost refuzat. Permite accesul din setările dispozitivului și încearcă din nou.',
       MobileScannerErrorCode.unsupported => 'Dispozitivul sau browserul tău nu oferă suport pentru accesul direct la cameră.',
-      _ => 'Camera nu este disponibilă. Verifică permisiunea camerei și încearcă din nou.',
+      _ => 'Nu am putut porni camera. Încearcă din nou${kIsWeb ? ' sau deschide pagina în browser' : ''}.',
     };

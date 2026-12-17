@@ -11,6 +11,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/cover.dart';
 import '../../core/ui/pa_icon.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/widgets.dart';
 
 // features/student/presence/StudentPresence.tsx
@@ -104,17 +105,17 @@ class _CheckinQrState extends ConsumerState<CheckinQr> with WidgetsBindingObserv
         Row(mainAxisSize: MainAxisSize.min, children: [
           const _LiveDot(),
           const SizedBox(width: 6),
-          Text('${d.s('presence.changesAuto')} · ${d.s('presence.validFor', {'n': _left})}', style: PaType.text(13, weight: FontWeight.w600, color: Pa.e700)),
+          Text('${d.s('presence.changesAuto')} · ${d.s('presence.validFor', {'n': _left})}', style: PaType.num(PaType.text(13, weight: FontWeight.w600, color: Pa.e700))),
         ]),
         const SizedBox(height: 10),
         ConstrainedBox(constraints: BoxConstraints(maxWidth: widget.size + 28),
             child: Text(d.s('presence.scanInApp'), textAlign: TextAlign.center, style: PaType.hint)),
       ],
-      if (expired || _error.isNotEmpty) ...[
+      ExpandableSection(open: expired || _error.isNotEmpty, child: Column(children: [
         const SizedBox(height: 10),
         PaButton(d.s('presence.regenerate'), icon: 'clock', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _load),
-      ],
-      if (_error.isNotEmpty) ...[const SizedBox(height: 10), Text(_error, textAlign: TextAlign.center, style: PaType.hint)],
+        if (_error.isNotEmpty) ...[const SizedBox(height: 10), Text(_error, textAlign: TextAlign.center, style: PaType.hint)],
+      ])),
     ]);
   }
 }
@@ -195,9 +196,9 @@ class _OrganizerQrScannerState extends ConsumerState<OrganizerQrScanner> {
               ])
             : const Center(child: PaIcon('camera', size: 44, color: Color(0xBFFFFFFF))),
       )),
-      if (_message.isNotEmpty) ...[const SizedBox(height: 10), PaNote(_message, tone: PaNoteTone.blue)],
+      ExpandableSection(open: _message.isNotEmpty, child: _message.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 10), child: PaNote(_message, tone: PaNoteTone.blue))),
       const SizedBox(height: 10),
-      PaButton(running ? d.s('presence.stopCamera') : d.s('presence.startCamera'), icon: 'camera', size: PaBtnSize.lg, block: true,
+      PaButton(running ? d.s('presence.stopCamera') : d.s('presence.startCamera'), icon: running ? 'close' : 'camera', size: PaBtnSize.lg, block: true,
           kind: running ? PaBtnKind.soft : PaBtnKind.em, onTap: running ? _stop : _start),
     ]);
   }

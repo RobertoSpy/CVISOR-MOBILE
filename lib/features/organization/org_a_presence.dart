@@ -171,7 +171,8 @@ class _OaScannerState extends ConsumerState<OaScanner> {
   MobileScannerController? _camera;
   String _cameraError = '';
   Map<String, dynamic>? _outcome;
-  final List<String> _checked = [];
+  final List<(int, String)> _checked = [];
+  int _scanSeq = 0;
   bool _busy = false;
   String _lastToken = '';
   DateTime _lastAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -223,7 +224,7 @@ class _OaScannerState extends ConsumerState<OaScanner> {
           if (program) 'attended': toInt(data['attended']), if (program) 'held': toInt(data['held']),
           'interview': truthy(data['interview']), 'meeting': truthy(data['meeting']),
         };
-        if (!truthy(data['already_checked_in'])) _checked.insert(0, str(data['student_name']));
+        if (!truthy(data['already_checked_in'])) _checked.insert(0, (++_scanSeq, str(data['student_name'])));
       }); }
       _showFlash(_outcome!);
       HapticFeedback.mediumImpact();
@@ -289,11 +290,13 @@ class _OaScannerState extends ConsumerState<OaScanner> {
       )),
       if (o != null && o['ok'] == false) PaNote(str(o['message']), tone: PaNoteTone.red),
       if (_checked.isNotEmpty) PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text(d.t('$p.scannedNow', {'n': _checked.length}), style: PaType.hint.copyWith(fontWeight: FontWeight.w700, fontVariations: const [FontVariation('wght', 700)]))),
-        for (var i = 0; i < _checked.length; i++) ...[
-          if (i > 0) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
-          PaRow(leading: const PaIco('check', tone: PaIcoTone.em), title: _checked[i], chevron: false),
-        ],
+        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: AnimatedNumberText(d.t('$p.scannedNow', {'n': _checked.length}), style: PaType.hint.copyWith(fontWeight: FontWeight.w700, fontVariations: const [FontVariation('wght', 700)]))),
+        AnimatedReorderList<(int, String)>(
+          items: _checked,
+          keyOf: (entry) => entry.$1,
+          separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+          itemBuilder: (_, entry) => PaRow(leading: const PaIco('check', tone: PaIcoTone.em), title: entry.$2, chevron: false),
+        ),
       ])),
     ]);
   }
@@ -307,7 +310,7 @@ class _ScanFlash extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
         // pa-fade .25s; the tile pops in over .4s
-        tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 400), curve: Pa.ease,
+        tween: Tween(begin: 0, end: 1), duration: Motion.of(context, const Duration(milliseconds: 400)), curve: Pa.ease,
         builder: (context, t, _) => Opacity(
           opacity: (t / .625).clamp(0, 1),
           child: Container(

@@ -184,7 +184,7 @@ class _ParticipantsState extends State<_Participants> {
                       onTap: () => setState(() { _volunteers = vol; _filter = 'all'; }),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                                child: Text(vol ? 'Voluntari ($volunteerCount)' : 'Participanți (${_all.length - volunteerCount})',
+                                                child: AnimatedNumberText(vol ? 'Voluntari ($volunteerCount)' : 'Participanți (${_all.length - volunteerCount})',
                             style: PaType.text(14, weight: FontWeight.w600, color: _volunteers == vol ? const Color(0xFF1D4ED8) : _slate500, height: 20 / 14)),
                       ),
                     ),

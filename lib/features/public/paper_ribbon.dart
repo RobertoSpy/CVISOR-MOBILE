@@ -3,69 +3,103 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/ui/cover.dart' show CssRadialGradient;
+import 'landing_motion.dart' show PaperEased, paperScreenTop, reducedMotion;
 
 /// PaperRibbon.tsx with the `.sub-main` backdrop: a folded paper ribbon zig-zags down the page behind the content
 /// and unrolls with the scroll. x runs 0..1000 across the width; y is in pixels of the page's height
 /// (rounded to 50, at least 600), so the folds keep their size. Each leg is one flat face; neighbours alternate
 /// tone and meet on a white crease. A narrower, darker strip runs over it on another rhythm.
-class PaperBackdrop extends StatefulWidget {
-  const PaperBackdrop({super.key, this.height});
+class PaperBackdrop extends StatelessWidget {
+  const PaperBackdrop({super.key, this.height, this.legs = true});
+  /// The folded paper strips. Off, only the soft glow is left: nothing pokes out beside the cards of a
+  /// narrow text page and nothing is repainted while it scrolls.
+  final bool legs;
   /// The web page's <main> height when this page is still shorter than it: the ribbon is laid out for it
   /// (fold count, rhythm, the scroll reveal) and cut at the real bottom.
   final double? height;
-  @override
-  State<PaperBackdrop> createState() => _PaperBackdropState();
-}
-
-class _PaperBackdropState extends State<PaperBackdrop> {
-  ScrollPosition? _position;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final next = Scrollable.maybeOf(context)?.position;
-    if (next != _position) {
-      _position?.removeListener(_onScroll);
-      _position = next?..addListener(_onScroll);
-    }
-  }
+  Widget build(BuildContext context) => !legs
+      ? const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(.56, -.7), radius: 1.1, colors: [Color(0xFFFFFFFF), Color(0xFFEEF4FF), Color(0x00F3F6FB)], stops: [0, .48, .82]))))
+      : RepaintBoundary(child: _folded(context));
 
-  void _onScroll() => setState(() {});
-
-  @override
-  void dispose() {
-    _position?.removeListener(_onScroll);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
+  Widget _folded(BuildContext context) => IgnorePointer(
         child: LayoutBuilder(builder: (context, c) {
           final real = c.biggest;
-          final size = Size(real.width, widget.height ?? real.height);
-          final vh = MediaQuery.sizeOf(context).height;
-          final offset = _position?.hasPixels == true ? _position!.pixels : 0.0;
-          // PaperScroll: --rb = clamp((0.75 * viewport height - top of the page) / page height).
-          final rb = size.height <= 0 ? 1.0 : ((vh * .75 + offset) / size.height).clamp(0.0, 1.0);
-          return ClipRect(child: OverflowBox(alignment: Alignment.topCenter, minHeight: size.height, maxHeight: size.height, child: Stack(children: [
-            // .sub-main: radial-gradient(70% 640px at 78% 260px, #fff 0%, #eef4ff 48%, transparent 82%)
-            Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: CssRadialGradient(
-              size: size,
-              rx: .7,
-              ry: size.height == 0 ? 1 : 640 / size.height,
-              at: Alignment(.56, size.height == 0 ? 0 : 260 / size.height * 2 - 1),
-              colors: const [Color(0xFFFFFFFF), Color(0xFFEEF4FF), Color(0x00F3F6FB)],
-              stops: const [0, .48, .82],
-            )))),
-            Positioned(left: 0, right: 0, top: 0, height: size.height * rb,
-                child: ClipRect(child: OverflowBox(alignment: Alignment.topCenter, maxHeight: size.height, minHeight: size.height,
-                    child: CustomPaint(size: size, painter: _RibbonPainter())))),
-          ])));
+          final size = Size(real.width, height ?? real.height);
+          // .sub-main: radial-gradient(70% 640px at 78% 260px, #fff 0%, #eef4ff 48%, transparent 82%)
+          // Built outside PaperEased so scrolling never re-creates CssRadialGradient or repaints either layer.
+          final glowLayer = Positioned.fill(
+            child: RepaintBoundary(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: CssRadialGradient(
+                    size: size,
+                    rx: .7,
+                    ry: size.height == 0 ? 1 : 640 / size.height,
+                    at: Alignment(.56, size.height == 0 ? 0 : 260 / size.height * 2 - 1),
+                    colors: const [Color(0xFFFFFFFF), Color(0xFFEEF4FF), Color(0x00F3F6FB)],
+                    stops: const [0, .48, .82],
+                  ),
+                ),
+              ),
+            ),
+          );
+          final ribbonLayer = RepaintBoundary(
+            child: CustomPaint(size: size, painter: const _RibbonPainter()),
+          );
+          final reduced = reducedMotion(context);
+          return ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              minHeight: size.height,
+              maxHeight: size.height,
+              child: Stack(
+                children: [
+                  glowLayer,
+                  if (reduced)
+                    Positioned.fill(child: ribbonLayer)
+                  else
+                    Positioned.fill(
+                      child: PaperEased(
+                        scroll: Scrollable.maybeOf(context)?.position,
+                        // PaperScroll: --rb = clamp((0.75 * viewport height - top of the flow) / flow height).
+                        target: (context) {
+                          final top = paperScreenTop(context.findRenderObject());
+                          if (top == null) return null;
+                          final vh = MediaQuery.sizeOf(context).height;
+                          return (
+                            size.height <= 0 ? 1.0 : ((vh * .75 - top) / size.height).clamp(0.0, 1.0),
+                            top + size.height < 0 || top > vh,
+                          );
+                        },
+                        builder: (context, rb) => ClipRect(
+                          clipper: _TopFractionClipper(rb),
+                          child: ribbonLayer,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
         }),
       );
 }
 
+class _TopFractionClipper extends CustomClipper<Rect> {
+  const _TopFractionClipper(this.fraction);
+  final double fraction;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width, size.height * fraction.clamp(0.0, 1.0));
+
+  @override
+  bool shouldReclip(_TopFractionClipper oldClipper) => oldClipper.fraction != fraction;
+}
+
 class _RibbonPainter extends CustomPainter {
+  const _RibbonPainter();
   static const _hi = [790, 850, 860, 840, 850, 860, 845, 855, 850, 860];
   static const _lo = [160, 140, 150, 130, 150, 140, 160, 135, 150, 140];
   static const _hi2 = [900, 930, 910, 925, 905];

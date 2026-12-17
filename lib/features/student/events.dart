@@ -142,6 +142,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
   Future<void> _dropUnsaved(Object? id) async {
     if (!mounted || !_savedOnly) return;
     final more = _items.length < _total;
+    final req = _req;
     setState(() {
       _emptying = true;
       _items = _items.where((o) => o['id'] != id).toList();
@@ -153,7 +154,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     try {
       final res = await api.get('/api/students/opportunities', _eventQuery(_page));
       final rows = res is List ? asList(res) : asList(asMap(res)['items']);
-      if (mounted && _savedOnly) setState(() => _items = [..._items, ...rows.where((x) => x['id'] != id && !_items.any((p) => p['id'] == x['id']))]);
+      if (mounted && _savedOnly && _req == req) setState(() => _items = [..._items, ...rows.where((x) => x['id'] != id && !_items.any((p) => p['id'] == x['id']))]);
     } catch (_) {/* "see more" still brings it */}
   }
 
@@ -221,17 +222,15 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
         Row(children: [
           Expanded(child: PaSearchField(hint: d.s('$e.searchEvents'), controller: _query)),
           const SizedBox(width: 8),
-          if (_org != null) ...[
-            _BarChip(name: _org!.name, label: d.s('$e.orgRemove', {'name': _org!.name}), onTap: () { setState(() => _org = null); _load(reset: true); }),
-            const SizedBox(width: 8),
-          ],
+          AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, clipBehavior: Clip.none, child: _org == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(right: 8),
+              child: _BarChip(name: _org!.name, label: d.s('$e.orgRemove', {'name': _org!.name}), onTap: () { setState(() => _org = null); _load(reset: true); }))),
           PaIconButton('heart', iconSize: 20, fill: _savedOnly, color: _savedOnly ? Pa.b700 : Pa.ink, label: d.s('$e.savedOnly'),
               onTap: () { setState(() => _savedOnly = !_savedOnly); _load(reset: true); }),
           const SizedBox(width: 8),
           PaIconButton('filter', dot: _eventFilterCount > 0, onTap: _openFilters, label: _eventFilterCount > 0 ? d.s('$e.filtersActive', {'n': _eventFilterCount}) : d.s('$e.filters')),
         ]),
         if (!_loading && !_error && (_eventFilterCount > 0 || _debounced.isNotEmpty || _when.isNotEmpty))
-          Text(_total == 1 ? d.s('$e.resultsOne') : d.s('$e.results', {'n': _total}), style: PaType.hint),
+          AnimatedNumberText(_total == 1 ? d.s('$e.resultsOne') : d.s('$e.results', {'n': _total}), style: PaType.hint),
         if (_error)
           LoadError(message: d.s('$e.loadFailed'), onRetry: () => _load(reset: true))
         else if (_loading && _page == 1)
@@ -288,14 +287,14 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     } else if (list.isEmpty) {
       children.add(PaCard(pad: true, child: Text(d.s('$e.noOrgs'), textAlign: TextAlign.center, style: PaType.title)));
     } else {
-      children.add(Text(d.s('$e.orgResults', {'n': _orgTotal}), style: PaType.hint));
-      final cards = <Widget>[];
+      children.add(AnimatedNumberText(d.s('$e.orgResults', {'n': _orgTotal}), style: PaType.hint));
+      final cards = <String, Widget>{};
       for (final (i, org) in list.indexed) {
         final id = '${org['id']}';
         final isFollowing = _followOverride[id] ?? followed.contains(id);
         final count = (toInt(org['followerCount']) + (_followOverride[id] == null ? 0 : (isFollowing ? 1 : 0) - (followed.contains(id) ? 1 : 0))).clamp(0, 1 << 30);
         final next = asMap(org['nextEvent']);
-        cards.add(PaRise(index: i % 4, child: PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        cards[id] = PaRise(index: i % 4, child: PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PaCover(tone: CoverTone.em, seed: org['id'] ?? 0, height: 120, child: org['recognizedBy'] != null ? Positioned(left: 12, top: 12, child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(color: const Color(0xEBFFFFFF), borderRadius: BorderRadius.circular(999)),
@@ -325,7 +324,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
               const SizedBox(height: 10),
               Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.start, children: [
                 if (truthy(org['recruitingNow'])) PaStatus(d.s('$e.recruitingNow'), tone: PaStTone.isNew),
-                Text([org['location'], d.s('$e.followers', {'n': count})].where((x) => x != null && '$x'.isNotEmpty).join(' · '), style: PaType.sub),
+                AnimatedNumberText([org['location'], d.s('$e.followers', {'n': count})].where((x) => x != null && '$x'.isNotEmpty).join(' · '), style: PaType.sub),
               ]),
               const SizedBox(height: 10),
               Container(
@@ -335,18 +334,20 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
                   if (next.isNotEmpty) Expanded(child: Align(alignment: Alignment.centerLeft, child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(999)),
-                    child: Text(d.s('$e.next', {'title': next['title'], 'date': fmtDate(str(next['day']).substring(0, 10), 'd MMM', d.locale)}), style: PaType.text(12, weight: FontWeight.w600, color: Pa.b700)),
-                  ))) else const Spacer(),
-                  const SizedBox(width: 10),
+                    child: Text(d.s('$e.next', {'title': next['title'], 'date': fmtDate(str(next['day']).length >= 10 ? str(next['day']).substring(0, 10) : next['day'], 'd MMM', d.locale)}), style: PaType.text(12, weight: FontWeight.w600, color: Pa.b700)),
+                  ))),
+                  // `.between` with no next event leaves the button alone, on the left.
+                  if (next.isNotEmpty) const SizedBox(width: 10),
                   PaButton(isFollowing ? d.s('$e.following') : d.s('$e.follow'), icon: isFollowing ? 'check' : null, size: PaBtnSize.sm,
                       kind: isFollowing ? PaBtnKind.soft : PaBtnKind.blue, onTap: () => _toggleFollow(org, followed)),
                 ]),
               ),
             ]),
           ),
-        ]))));
+        ])));
       }
-      children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: 12), cards[i]]]));
+      // A filter or a search moves the cards that stay to their new place (micro-ui rule 10).
+      children.add(AnimatedReorderList<String>(items: cards.keys.toList(), keyOf: (id) => id, spacing: 12, itemBuilder: (context, id) => cards[id] ?? const SizedBox.shrink()));
       if (list.length < _orgTotal) children.add(PaButton(d.s('$e.more'), kind: PaBtnKind.soft, onTap: _orgLoading ? null : () { _orgPage++; _loadOrgs(); }));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 14), children[i]]]);
@@ -377,7 +378,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
       final cats = [('all', d.s('$e.catAll')), ('petrecere', d.s('$e.catParty')), ('autodezvoltare', d.s('$e.catDev')), ('program', d.s('$e.program')), ('recrutare', d.s('$e.catRecruit')), ('anunt', d.s('$e.catNews'))];
       final whens = [('', d.s('$e.whenAny')), ('today', d.s('$e.whenToday')), ('week', d.s('$e.whenWeek')), ('weekend', d.s('$e.whenWeekend'))];
       final orgsUnlocked = ref.read(currentProfileProvider).completion >= studentCompletionThreshold;
-      void update(VoidCallback f) { set(f); setState(() {}); _load(reset: true); }
+      void update(VoidCallback f) { set(f); setState(() {}); _load(reset: true).then((_) { if (ctx.mounted) set(() {}); }); }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PaMono(d.s('$e.category')),
         const SizedBox(height: 8),
@@ -388,7 +389,29 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
         const SizedBox(height: 14),
         PaMono(d.s('$e.when')),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [for (final (id, label) in whens) PaChip(label, selected: _when == id, onTap: () => update(() => _when = id))]),
+        SlidingGroup(
+          index: whens.indexWhere((w) => w.$1 == _when),
+          count: whens.length,
+          tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+          indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+          builder: (context, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (i, (id, label)) in whens.indexed)
+              tab(i, Semantics(selected: _when == id, child: PaPressable(
+                onTap: () => update(() => _when = id),
+                scale: .96, semanticLabel: label,
+                child: Container(
+                  height: 40, padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    AnimatedDefaultTextStyle(
+                      duration: Motion.of(context, Motion.fast),
+                      style: PaType.text(14, weight: FontWeight.w600, color: _when == id ? Colors.white : Pa.b800, height: 1),
+                      child: Text(label),
+                    ),
+                  ]),
+                ),
+              ))),
+          ]),
+        ),
         if (orgsUnlocked) ...[
           const SizedBox(height: 14),
           PaMono(d.s('$e.organization')),
@@ -548,6 +571,16 @@ class _OrgPickerState extends ConsumerState<_OrgPicker> {
   int _req = 0;
 
   @override
+  void didUpdateWidget(_OrgPicker old) {
+    super.didUpdateWidget(old);
+    if (old.org != null && widget.org == null && _ctl.text.isNotEmpty) {
+      _ctl.clear();
+      _search = '';
+      _options = null;
+    }
+  }
+
+  @override
   void dispose() { _deb?.cancel(); _ctl.dispose(); super.dispose(); }
 
   void _changed(String v) {
@@ -575,10 +608,9 @@ class _OrgPickerState extends ConsumerState<_OrgPicker> {
       PaSearchField(hint: d.s('$e.searchOrgs'), controller: _ctl, onChanged: _changed,
           trailing: picked == null ? null : PaIconButton('close', small: true, flat: true, iconSize: 16, label: d.s('$e.orgRemove', {'name': picked.name}),
               onTap: () { _ctl.clear(); setState(() { _search = ''; _options = null; }); widget.onPick(null); })),
-      if (suggestions != null) ...[
-        const SizedBox(height: 8),
-        if (suggestions.isEmpty) Text(d.s('$e.noOrgs'), style: PaType.hint)
-        else PaList(children: [
+      ExpandableSection(open: suggestions != null, child: suggestions == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 8), child:
+        suggestions.isEmpty ? Text(d.s('$e.noOrgs'), style: PaType.hint)
+        : PaList(children: [
           for (final o in suggestions) PaPressable(
             onTap: () { _ctl.text = str(o['name']); setState(() { _search = ''; _options = null; }); widget.onPick((id: '${o['id']}', name: str(o['name']))); },
             child: Container(
@@ -593,8 +625,7 @@ class _OrgPickerState extends ConsumerState<_OrgPicker> {
               ]),
             ),
           ),
-        ]),
-      ],
+        ]))),
     ]);
   }
 }

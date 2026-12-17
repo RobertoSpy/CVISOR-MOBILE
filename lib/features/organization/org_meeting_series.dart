@@ -185,7 +185,8 @@ class _MeetingSeriesPanelState extends ConsumerState<MeetingSeriesPanel> {
       key: const ValueKey('meeting-series-panel'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: Pa.shadow),
-      child: OaStack(gap: 10, children: [
+      // Rule 4: the card grows when its actions open.
+      child: AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, child: OaStack(gap: 10, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Padding(padding: EdgeInsets.only(top: 2), child: PaIcon('calendar', size: 22, color: Pa.b600)),
           const SizedBox(width: 10),
@@ -207,7 +208,7 @@ class _MeetingSeriesPanelState extends ConsumerState<MeetingSeriesPanel> {
         if (open) Row(children: [
           for (final (i, b) in (buttons.length > 2 ? buttons.sublist(1) : buttons).indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: b)],
         ]),
-      ]),
+      ])),
     );
   }
 }

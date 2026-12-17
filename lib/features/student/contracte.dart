@@ -113,7 +113,7 @@ class _StudentContractsScreenState extends ConsumerState<StudentContractsScreen>
       header,
       Text('Contractele de voluntariat cu organizațiile tale și certificatele de voluntariat, conform Legii nr. 78/2014.', style: PaType.sub),
       if (_loadError == null && toSign.isNotEmpty) PaNote(null, tone: PaNoteTone.blue,
-          child: Text('Ai ${toSign.length == 1 ? 'un contract' : '${toSign.length} contracte'} de semnat.', style: const TextStyle(fontWeight: FontWeight.w700))),
+          child: AnimatedNumberText('Ai ${toSign.length == 1 ? 'un contract' : '${toSign.length} contracte'} de semnat.', style: const TextStyle(fontWeight: FontWeight.w700))),
     ];
     if (_loading) {
       children.add(Column(children: [for (var i = 0; i < 3; i++) ...[if (i > 0) const SizedBox(height: 12), const PaSkeleton(height: 150)]]));
@@ -129,7 +129,7 @@ class _StudentContractsScreenState extends ConsumerState<StudentContractsScreen>
       ])));
     } else {
       children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (i, c) in _contracts.indexed) ...[if (i > 0) const SizedBox(height: 12), PaRise(index: i, child: _card(c))],
+        for (final (i, c) in _contracts.indexed) ...[if (i > 0) const SizedBox(height: 12), PaRise(index: i, child: AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, clipBehavior: Clip.none, child: _card(c)))],
       ]));
     }
     return PaPage(onRefresh: volunteerContractsEnabled ? _load : null, children: children);
@@ -267,23 +267,28 @@ class _SignContractState extends ConsumerState<_SignContract> {
         field('Data nașterii *', UiDatePicker(value: _birth, required: true, onChanged: (v) => setState(() => _birth = v))),
         const SizedBox(height: 16),
         field('Act de identitate *', CustomSelect(value: _doc, placeholder: '', options: const [('CI', 'Carte de identitate'), ('pasaport', 'Pașaport')], onChanged: (v) => setState(() => _doc = v))),
-        if (_doc == 'CI') ...[const SizedBox(height: 16), field('Seria', UiInput(controller: _series, maxLength: 3, hint: 'ex: IS', upper: true, padding: const EdgeInsets.all(12)))],
+        ExpandableSection(open: _doc == 'CI', child: Padding(padding: const EdgeInsets.only(top: 16), child: field('Seria', UiInput(controller: _series, maxLength: 3, hint: 'ex: IS', upper: true, padding: const EdgeInsets.all(12))))),
         const SizedBox(height: 16),
         field('Numărul *', UiInput(controller: _number, maxLength: 12, padding: const EdgeInsets.all(12))),
         const SizedBox(height: 16),
         field('Domiciliul *', UiInput(controller: _address, maxLength: 300, hint: 'Localitatea, strada, numărul', padding: const EdgeInsets.all(12))),
       ]),
-      Text('Datele rămân doar pe acest contract și le vede doar organizația. Nu apar în profilul sau în CV-ul tău.', style: PaType.text(12, color: slate500, height: 16 / 12)),
-      if (_error != null) PaNote('Completează: $_error', tone: PaNoteTone.red),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Datele rămân doar pe acest contract și le vede doar organizația. Nu apar în profilul sau în CV-ul tău.', style: PaType.text(12, color: slate500, height: 16 / 12)),
+        ExpandableSection(open: _error != null, child: _error == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 20), child: PaNote('Completează: $_error', tone: PaNoteTone.red))),
+      ]),
       PaPressable(
         onTap: () => setState(() => _accepted = !_accepted),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: slate200)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.only(top: 2), child: Container(width: 20, height: 20,
+            Padding(padding: const EdgeInsets.only(top: 2), child: AnimatedContainer(
+                duration: Motion.of(context, Motion.fast), width: 20, height: 20,
                 decoration: BoxDecoration(color: _accepted ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(4), border: Border.all(color: _accepted ? Pa.b600 : slate300)),
-                child: _accepted ? const Center(child: PaIcon('fiCheck', size: 14, color: Colors.white, strokeWidth: 3)) : null)),
+                child: MorphIcon(child: _accepted
+                    ? const Center(key: ValueKey(true), child: PaIcon('fiCheck', size: 14, color: Colors.white, strokeWidth: 3))
+                    : const SizedBox.shrink(key: ValueKey(false))))),
             const SizedBox(width: 12),
             Expanded(child: Text('Am citit contractul, fișa de voluntariat și fișa de protecție a voluntarului și sunt de acord cu ele. Semnez electronic din contul meu CVISOR.',
                 style: PaType.text(14, color: slate700, height: 20 / 14))),

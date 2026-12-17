@@ -488,8 +488,8 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
           onTap: () { if (_tab != id) { setState(() => _tab = id); _loadPeople(true); } }, scale: .96, semanticLabel: label,
           child: Container(
             height: 40, padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(color: _tab == id ? null : Colors.white, gradient: _tab == id ? Pa.chipGradient : null, borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: _tab == id ? Colors.transparent : Pa.b100)),
+            // The fill and the outline come from the SlidingGroup around the chips (rule 2).
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: Colors.transparent)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               // `.chip`: an inline-flex row with `gap: 6px` (the space after the label collapses); `font: 600 14px` resets the line height to Geist's normal.
               Text(label, style: PaType.text(14, weight: FontWeight.w600, color: _tab == id ? Colors.white : Pa.b800, height: PaType.normalGeist)),
@@ -501,11 +501,16 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
 
     final pane = !_isVol
         ? orgBStack(gap: 14, key: const ValueKey('participants'), [
-            orgBChips([
-              countChip('new', d.t('$c.new'), toInt(counts?['peopleNew'])),
-              countChip('accepted', d.t('$c.accepted'), toInt(counts?['peopleAccepted'])),
-              countChip('rejected', d.t('$c.rejected'), toInt(counts?['peopleRejected'])),
-            ]),
+            SlidingGroup(
+              index: const ['new', 'accepted', 'rejected'].indexOf(_tab), count: 3,
+              indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+              tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+              builder: (_, tab) => orgBChips([
+                tab(0, countChip('new', d.t('$c.new'), toInt(counts?['peopleNew']))),
+                tab(1, countChip('accepted', d.t('$c.accepted'), toInt(counts?['peopleAccepted']))),
+                tab(2, countChip('rejected', d.t('$c.rejected'), toInt(counts?['peopleRejected']))),
+              ]),
+            ),
             if (_tab == 'accepted' && _opp?['type'] != 'sedinta' && toInt(counts?['peopleAccepted']) > 0) PaNote(null, child: Row(children: [
               Expanded(child: Text(d.t('$c.manualNote'))),
               const SizedBox(width: 10),
@@ -579,11 +584,12 @@ class _OrgBParticipantsScreenState extends ConsumerState<OrgBParticipantsScreen>
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(str(_opp?['title']).isEmpty ? d.t('$c.title') : str(_opp?['title']), style: PaType.stitle),
-          if (spotsLeft != null) ...[const SizedBox(height: 2), Text(d.t('$c.spots', {'free': spotsLeft, 'total': spots}), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub)],
+          if (spotsLeft != null) ...[const SizedBox(height: 2), AnimatedNumberText(d.t('$c.spots', {'free': spotsLeft, 'total': spots}), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub)],
         ])),
       ]),
       if (_closed) PaNote(_opp?['status'] == 'archived' ? d.t('$c.closedArchived') : d.t('$c.closedExpired'), tone: PaNoteTone.blue),
       PaSegmented(
+        counting: true,
         items: [d.t('$c.participantsTab', {'n': toInt(counts?['peopleAll'])}), d.t('$c.volunteersTab', {'n': volunteers.length})],
         index: _isVol ? 1 : 0, onChanged: (i) => setState(() => _isVol = i == 1),
       ),
@@ -792,11 +798,12 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
       ),
       if (team == null) const PaSkeleton(height: 180)
       else if (team.isEmpty) Text(d.t('$c.teamEmpty'), style: PaType.sub)
-      else ConstrainedBox(constraints: const BoxConstraints(maxHeight: 320), child: SingleChildScrollView(child: Column(children: [
-        for (var i = 0; i < shown.length; i++) Builder(builder: (_) {
-          final v = shown[i];
+      else ConstrainedBox(constraints: const BoxConstraints(maxHeight: 320), child: SingleChildScrollView(child: AnimatedReorderList<Map<String, dynamic>>(
+        items: shown,
+        keyOf: (v) => v['student_id'] ?? v['user_id'] ?? v['id'] ?? _volEmail(v),
+        itemBuilder: (_, v) {
           final email = _volEmail(v);
-          final vid = toInt(v['student_id'] ?? v['user_id'] ?? v['id'], i);
+          final vid = toInt(v['student_id'] ?? v['user_id'] ?? v['id']);
           final ids = [v['student_id'], v['user_id'], v['id']].where((x) => x != null).map((x) => toInt(x)).toSet();
           final already = widget.participants.any((p) => (str(p['email']).isNotEmpty && str(p['email']).toLowerCase() == email) || ids.contains(toInt(p['userId'])));
           final on = _picked.contains(email);
@@ -819,8 +826,8 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
               ]),
             ),
           ))));
-        }),
-      ]))),
+        },
+      ))),
       OrgBField(
         label: d.t('$c.inviteEmail'), hint: _invalid ? d.t('$c.inviteEmailInvalid') : null, hintColor: Pa.danger,
         child: OrgBInput(controller: _email, keyboard: TextInputType.emailAddress, hint: 'nume@student.uaic.ro', invalid: _invalid, onChanged: (_) => setState(() {}),

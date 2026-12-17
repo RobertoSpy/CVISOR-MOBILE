@@ -51,6 +51,9 @@ class RoleShell extends ConsumerWidget {
         : role;
     final clean = path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
 
+    // The credits guide is a story over the whole screen: no header, no tab bar.
+    if (clean == '/app/credits/cum') return child;
+
     switch (area) {
       case Role.student:
         final locked = p.completion < studentCompletionThreshold;

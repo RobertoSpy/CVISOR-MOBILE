@@ -65,7 +65,10 @@ String _bucharestDay([Object? value]) {
 /// Presence is taken until the event's last day (a program: its end date; otherwise the event day, else the
 /// deadline), as the server does (validationCode.service isOver): after it, no QR to show or scan.
 bool _attendanceClosed(Map<String, dynamic> x) {
-  String? day(Object? d) => d == null || '$d'.isEmpty ? null : '$d'.substring(0, 10);
+  String? day(Object? d) {
+    final s = d == null ? '' : '$d';
+    return s.length < 10 ? null : s.substring(0, 10);
+  }
   final last = truthy(x['isProgram']) ? day(x['eventEndDate'])
       : day(x['eventEndDate']) ?? day(x['eventStartDate']) ?? (x['deadline'] != null ? _bucharestDay(x['deadline']) : null);
   return last != null && last.compareTo(_bucharestDay()) < 0;
@@ -225,10 +228,10 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
             Expanded(child: PaTile(value: '${counts[id]}', label: label, valueColor: color, selected: _group == id, onTap: () => _setGroup(_group == id ? null : id))),
           ],
         ])),
-        if (_group != null) Row(children: [
+        ExpandableSection(open: _group != null, child: _group == null ? const SizedBox.shrink() : Row(children: [
           Expanded(child: Text(d.s('apps.filterNote.$_group'), style: PaType.sub)),
           PaLinkButton(d.s('apps.showAll'), onTap: () => _setGroup(null)),
-        ]),
+        ])),
         if (_apps.error)
           LoadError(message: d.s('apps.loadFailed'), onRetry: _loadApps)
         else if (_apps.loading && _apps.page == 1)
@@ -247,16 +250,18 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
       ];
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 14), children[i]]]);
     } else {
-      final cards = <Widget>[
-        for (final inv in invites) _inviteCard(d, inv),
-        for (final m in team) _teamCard(d, m),
+      // An answered invitation collapses out of the list and the rest move up.
+      final cards = <(String, Map<String, dynamic>)>[
+        for (final inv in invites) ('e${inv['opportunityId']}-${inv['role']}', inv),
+        for (final m in team) ('t${m['org_id']}', m),
       ];
       final head = _inv.error ? LoadError(message: d.s('apps.loadFailed'), onRetry: () => _inv.load(reset: true))
           : _inv.loading && _inv.page == 1 && team.isEmpty ? const PaSkeleton(height: 150)
           : inviteCount == 0 ? PaCard(pad: true, child: Text(d.s('apps.noInvitations'), textAlign: TextAlign.center, style: PaType.title)) : null;
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (head != null) ...[head, const SizedBox(height: 14)],
-        for (final (i, c) in cards.indexed) ...[if (i > 0) const SizedBox(height: 12), c],
+        AnimatedReorderList<(String, Map<String, dynamic>)>(items: cards, keyOf: (x) => x.$1, spacing: 12,
+            itemBuilder: (context, x) => x.$1.startsWith('e') ? _inviteCard(d, x.$2) : _teamCard(d, x.$2)),
         if (invites.isNotEmpty && invites.length < _inv.total) ...[
           const SizedBox(height: 14),
           PaButton(d.s('events.more'), kind: PaBtnKind.soft, onTap: _inv.loading ? null : () { _inv.page++; _inv.load(); }),
@@ -271,9 +276,9 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
       children: [
         Text(d.s('apps.title'), style: PaType.h1),
         PaSegmentedRich(index: _view == 'mine' ? 0 : 1, onChanged: (i) => setState(() => _view = i == 0 ? 'mine' : 'invitations'), items: [
-          Text('${d.s('apps.mine')} · $allCount'),
+          AnimatedNumberText('${d.s('apps.mine')} · $allCount'),
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('${d.s('apps.invitations')} · $inviteCount'),
+            AnimatedNumberText('${d.s('apps.invitations')} · $inviteCount'),
             if (inviteCount > 0) ...[const SizedBox(width: 6), Container(width: 8, height: 8, decoration: const BoxDecoration(color: Pa.b600, shape: BoxShape.circle))],
           ]),
         ]),
@@ -325,7 +330,7 @@ class _StudentApplicationsScreenState extends ConsumerState<StudentApplicationsS
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: Pa.line))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (['rejected', 'cancelled'].contains(x['status']) && str(x['reviewNotes']).isNotEmpty) ...[
-            PaNote(null, tone: PaNoteTone.blue, child: Text(': ', style: PaType.text(13.5, height: 1.4))),
+            PaNote(null, tone: PaNoteTone.blue, child: Text('${d.locale == 'ro' ? 'Motiv' : 'Reason'}: ${x['reviewNotes']}', style: PaType.text(13.5, height: 1.4))),
             const SizedBox(height: 10),
           ],
           if (line != null) ...[
@@ -498,7 +503,6 @@ class PaSegmentedRich extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = items.length;
-    final reduced = MediaQuery.disableAnimationsOf(context);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
@@ -511,8 +515,8 @@ class PaSegmentedRich extends StatelessWidget {
             children: [
               if (count > 0 && slotW > 0)
                 AnimatedPositioned(
-                  duration: Duration(milliseconds: reduced ? 0 : 240),
-                  curve: const Cubic(0.2, 0.85, 0.25, 1),
+                  duration: Motion.of(context, Motion.base),
+                  curve: Motion.curve,
                   left: active * (slotW + gap),
                   top: 0,
                   bottom: 0,
@@ -533,7 +537,7 @@ class PaSegmentedRich extends StatelessWidget {
                     child: Container(
                       height: 42, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: AnimatedDefaultTextStyle(
-                        duration: Duration(milliseconds: reduced ? 0 : 180),
+                        duration: Motion.of(context, Motion.fast),
                         style: PaType.text(13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
                         child: items[i],
                       ),

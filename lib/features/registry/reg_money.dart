@@ -157,10 +157,10 @@ class OrgDues extends StatelessWidget {
             RegHead('Cotizații', actions: [if (manage) RegAction('Planul cotizației', () async { if (await _plan(context, plan)) await reload(); }, kind: PaBtnKind.blue)]),
             if (plan.isEmpty) const RegEmpty('wallet', 'Cotizația nu e configurată', text: 'Stabilești suma, perioada și scadența; membrii văd apoi cât au de plătit și anunță plata aici.')
             // DuesPanels.tsx kpis: collected, then the amount (or „Oricât”) with the period.
-            else RegCard(title: str(plan['name']), lines: [
-              'Strâns pe perioadă: ${fmtBani(d['collected_bani'])}',
-              '${toInt(plan['amount_bani']) > 0 ? fmtBani(plan['amount_bani']) : 'Oricât'} · ${duesPeriodLabels[plan['period']] ?? ''}',
-            ]),
+            else RegCard(title: str(plan['name']), child: PaKpis(items: [
+              (fmtBani(d['collected_bani']), 'Strâns pe perioadă'),
+              (toInt(plan['amount_bani']) > 0 ? fmtBani(plan['amount_bani']) : 'Oricât', duesPeriodLabels[plan['period']] ?? ''),
+            ])),
             if (asList(d['members']).isNotEmpty) RegShowMore<Map<String, dynamic>>(items: asList(d['members']), builder: (members) => RegCol([
               for (final m in members) _member(context, m, plan, manage, reload),
             ])),
@@ -274,26 +274,24 @@ class _MyScoreState extends State<MyScore> {
                 const Spacer(),
                 if (next.isNotEmpty) Text(_levels[next['level']] ?? str(next['level']), style: sub),
               ]),
-              ClipRRect(borderRadius: BorderRadius.circular(999), child: Container(height: 8, color: Pa.b100,
-                  child: FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: pct / 100,
-                      child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), gradient: Pa.fillGradient))))),
+              PaFill(pct / 100, thin: true, track: Pa.b100),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Text(next.isNotEmpty ? 'Încă ${amount(next['missing'])} până la ${_levels[next['level']] ?? next['level']}.' : 'Ești la cel mai înalt nivel.',
+                Expanded(child: AnimatedNumberText(next.isNotEmpty ? 'Încă ${amount(next['missing'])} până la ${_levels[next['level']] ?? next['level']}.' : 'Ești la cel mai înalt nivel.',
                     style: PaType.text(14, weight: FontWeight.w700, color: Pa.ink, height: 1.5))),
                 const SizedBox(width: 10),
                 // `.mono`: 11px Geist Mono, uppercase, .08em, soft.
-                Text((next.isNotEmpty ? '${amount(total)} din ${amount(next['at'])}' : amount(total)).toUpperCase(),
+                AnimatedNumberText((next.isNotEmpty ? '${amount(total)} din ${amount(next['at'])}' : amount(total)).toUpperCase(),
                     style: PaType.monoLabel(size: 11, color: Pa.soft, weight: FontWeight.w500, height: 1.5).copyWith(letterSpacing: .88)),
               ]),
-              if (minimumApart) Text('Mai ai ${amount(minimum['missing'])} până la minim (${amount(minimum['at'])}).', style: sub),
-              if (widget.access.setting('scoring_enabled') && !points) Text('Ai și ${fmtPoints(p['points'])} puncte.', style: sub),
-              if (points) Text('Ai și ${fmtPoints(p['hours'])} h lucrate.', style: sub),
+              if (minimumApart) AnimatedNumberText('Mai ai ${amount(minimum['missing'])} până la minim (${amount(minimum['at'])}).', style: sub),
+              if (widget.access.setting('scoring_enabled') && !points) AnimatedNumberText('Ai și ${fmtPoints(p['points'])} puncte.', style: sub),
+              if (points) AnimatedNumberText('Ai și ${fmtPoints(p['hours'])} h lucrate.', style: sub),
             ])),
             if (asMap(p['eligibility']).isNotEmpty) PaCard(pad: true, child: Eligibility(asMap(p['eligibility']))),
-            if (history.isNotEmpty) PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (history.isNotEmpty) PaCard(pad: true, child: AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               PaPressable(onTap: () => setState(() => _history = !_history), child: SizedBox(height: 56, child: Row(children: [
-                Expanded(child: Text('Punctele primite (${history.length})', style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink))),
-                AnimatedRotation(turns: _history ? .5 : 0, duration: const Duration(milliseconds: 250), child: const PaIcon('down', size: 20, color: Pa.ink)),
+                Expanded(child: AnimatedNumberText('Punctele primite (${history.length})', style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink))),
+                MorphChevron(open: _history, child: const PaIcon('down', size: 20, color: Pa.ink)),
               ]))),
               if (_history) ...[
                 const SizedBox(height: 12),
@@ -304,7 +302,7 @@ class _MyScoreState extends State<MyScore> {
                   }),
                 ])]),
               ],
-            ])),
+            ]))),
             Text('Cum te vede organizația, după pragurile ei, în semestrul acesta. Nu apare public.', style: PaType.hint),
           ]);
         },
@@ -356,14 +354,15 @@ class _OrgScoreState extends State<OrgScore> {
       ]),
       Text('Toți voluntarii activi, cu orele sau punctele din semestrul ales.', style: PaType.hint),
       RegLoad<Map<String, dynamic>>(
-        key: ValueKey('summary-$_semester-$_revision'),
+        key: const ValueKey('summary'),
+        reloadKey: '$_semester-$_revision',
         load: () async => asMap(await regApi.get(regPath(a.orgId, 'score/summary'), {'semester': _semester})),
         builder: (context, d, reload) {
           String amount(Object? n) { final v = toDouble(n); final t = v == v.roundToDouble() ? '${v.round()}' : '$v'; return d['measure'] == 'points' ? '$t puncte' : '$t h'; }
           return RegCol([
             if (asList(d['people']).isEmpty) const RegNone(),
             // `.cardgrid.lg` of `article.card.pad.stack`: lines in the register's pane.
-            if (asList(d['people']).isNotEmpty) RegCards([for (final p in asList(d['people'])) RegBox(children: [
+            if (asList(d['people']).isNotEmpty) RegCards([for (final p in asList(d['people'])) RegBox(key: ValueKey(p['person_id']), children: [
               Row(children: [
                 Expanded(child: Text(str(p['full_name']), style: PaType.title.copyWith(color: Pa.ink))),
                 const SizedBox(width: 10),
@@ -388,7 +387,8 @@ class _OrgScoreState extends State<OrgScore> {
     // RegistryHub.tsx: the pane is `stack lg` with `gap: 20` between a panel's top-level parts.
     return RegCol(gap: 20, [
       if (a.isOrg) PaSegmented(items: const ['Voluntarii', 'Cum măsurați'], index: _view == 'people' ? 0 : 1, onChanged: (i) => setState(() => _view = i == 0 ? 'people' : 'rules')),
-      if (a.isOrg && _view == 'rules') SimpleScoring(access: a, onSaved: _changed) else people,
+      // Rule 9: the second view comes in from the right, going back from the left.
+      DirectionalSwitcher(index: a.isOrg && _view == 'rules' ? 1 : 0, child: a.isOrg && _view == 'rules' ? SimpleScoring(access: a, onSaved: _changed) : people),
     ]);
   }
 }
@@ -424,7 +424,14 @@ class _AdvancedState extends State<_Advanced> {
   bool _open = false;
   @override
   Widget build(BuildContext context) => PaCard(pad: true, child: RegCol(gap: 8, [
-        PaPressable(onTap: () => setState(() => _open = !_open), child: Text('Avansat: barem detaliat', style: PaType.title.copyWith(color: Pa.ink))),
+        Semantics(expanded: _open, child: PaPressable(
+          onTap: () => setState(() => _open = !_open),
+          semanticLabel: 'Avansat: barem detaliat',
+          child: Row(children: [
+            Expanded(child: Text('Avansat: barem detaliat', style: PaType.title.copyWith(color: Pa.ink))),
+            MorphChevron(open: _open, child: const PaIcon('down', size: 18, color: Pa.ink)),
+          ]),
+        )),
         ExpandableSection(open: _open, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Pentru reguli speciale (proiecte, roluri, penalizări cu interval). Nu e nevoie de el dacă folosiți formularul de mai sus.', style: PaType.hint),
           widget.child,
@@ -521,7 +528,7 @@ class _SimpleScoringState extends State<SimpleScoring> {
           : PaNote('Ați ales ${word(_measure).toLowerCase()}, dar nu e salvat. Apăsați „Salvează” ca să se aplice.', tone: PaNoteTone.amber),
       Text(_measure == 'hours' ? 'Se adună orele confirmate în semestru. Voi spuneți doar de la câte ore e cineva Activ, Foarte activ etc.'
           : 'Voi spuneți câte puncte dă fiecare lucru; punctele se adună singure în semestru.', style: PaType.hint),
-      if (_measure == 'points') RegCol(gap: 8, [
+      ExpandableSection(open: _measure == 'points', child: RegCol(gap: 8, [
         Text('Câte puncte dă', style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
         for (final k in _keys) RegCol(gap: 4, [
           Text(_keyLabels[k]!, style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
@@ -529,7 +536,7 @@ class _SimpleScoringState extends State<SimpleScoring> {
           if (_keyHints[k] != null) Text(_keyHints[k]!, style: PaType.hint),
         ]),
         Text('Puneți 0 la ce nu punctați. Liderii pot da și puncte de mână, cu motiv, din fișa fiecărui voluntar.', style: PaType.hint),
-      ]),
+      ])),
       RegCol(gap: 8, [
         Text('Nivelurile', style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
         for (var i = 0; i < 3; i++) RegCol(gap: 4, [
@@ -699,8 +706,12 @@ class RulesetEditor extends StatefulWidget {
 }
 
 class _RulesetEditorState extends State<RulesetEditor> {
+  late final _undo = UndoableDelete<String>()..addListener(() { if (mounted) setState(() {}); });
   late final List<Map<String, dynamic>> _rules = asList(widget.ruleset?['rules']);
   static const _ruleKeys = ['code', 'name', 'category', 'kind', 'unit', 'points', 'min_points', 'max_points', 'auto_source', 'approver', 'cumulation', 'is_major', 'is_severe', 'notes'];
+
+  @override
+  void dispose() { _undo.dispose(); super.dispose(); }
 
   Future<void> _rule([int? index]) async {
     final r = index == null ? const <String, dynamic>{} : _rules[index];
@@ -725,22 +736,44 @@ class _RulesetEditorState extends State<RulesetEditor> {
   @override
   Widget build(BuildContext context) {
     final s = widget.ruleset ?? const <String, dynamic>{}, e = asMap(s['eligibility']);
+    final visibleRules = _undo.visible(_rules, (r) => str(r['code']));
     return Scaffold(body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [RegCol([
       Row(children: [PaIconButton('back', label: 'Înapoi', onTap: () => Navigator.of(context).pop(false)), const SizedBox(width: 12), Expanded(child: Text('Barem', style: PaType.stitle))]),
       PaSectionHead('Reguli', action: 'Adaugă regulă', onAction: _rule),
-      if (_rules.isNotEmpty) PaList(children: [for (final (i, r) in _rules.indexed) PaRow(title: '${r['code']} · ${r['name']}', sub: '${rulePoints(r)} / ${unitLabels[r['unit']] ?? ''}', onTap: () => _rule(i),
-          trailing: PaIconButton('trash', small: true, flat: true, label: 'Șterge regula ${r['code']}', onTap: () => setState(() => _rules.removeAt(i))))]),
+      if (visibleRules.isNotEmpty) PaCard(child: AnimatedReorderList<Map<String, dynamic>>(
+        items: visibleRules,
+        keyOf: (r) => str(r['code']),
+        separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+        itemBuilder: (_, r) {
+          final code = str(r['code']);
+          return PaRow(
+            title: '$code · ${r['name']}',
+            sub: '${rulePoints(r)} / ${unitLabels[r['unit']] ?? ''}',
+            onTap: () {
+              final idx = _rules.indexWhere((x) => str(x['code']) == code);
+              if (idx >= 0) _rule(idx);
+            },
+            trailing: PaIconButton('trash', small: true, flat: true, label: 'Șterge regula $code', onTap: () => _undo.remove(
+              context,
+              code,
+              message: 'Regula $code a fost ștearsă.',
+              commit: () async { if (mounted) setState(() => _rules.removeWhere((x) => str(x['code']) == code)); },
+            )),
+          );
+        },
+      )),
       RegForm(submit: 'Salvează', onDone: () => Navigator.of(context).pop(true), fields: [
         RegField('starts_on', 'Valabil din', type: RegType.date, required: true, initial: s['starts_on'] ?? todayIso()), RegField('ends_on', 'Valabil până la', type: RegType.date, initial: s['ends_on']),
         RegField('rounding', 'Rotunjire', type: RegType.select, required: true, options: optionsOf(roundingLabels), initial: s['rounding'] ?? 'half_up'),
         RegField('min_points', 'Punctaj minim pe semestru', type: RegType.decimal, initial: e['min_points']), RegField('min_major_activities', 'Activități de amploare', type: RegType.number, initial: e['min_major_activities']),
         RegField('dues_required', 'Cotizație la zi', type: RegType.toggle, initial: e['dues_required']), RegField('no_severe_penalties', 'Fără penalizări grave', type: RegType.toggle, initial: e['no_severe_penalties']),
       ], onSubmit: (v) async {
-        if (_rules.isEmpty) throw 'Adaugă cel puțin o regulă.';
+        final active = _undo.visible(_rules, (r) => str(r['code']));
+        if (active.isEmpty) throw 'Adaugă cel puțin o regulă.';
         final body = {
           'starts_on': v['starts_on'], 'ends_on': v['ends_on'], 'rounding': v['rounding'],
           'eligibility': {'min_points': ?v['min_points'], 'min_major_activities': ?v['min_major_activities'], 'dues_required': v['dues_required'], 'no_severe_penalties': v['no_severe_penalties']},
-          'rules': [for (final r in _rules) {for (final k in _ruleKeys) if (r[k] != null) k: r[k]}],
+          'rules': [for (final r in active) {for (final k in _ruleKeys) if (r[k] != null) k: r[k]}],
         };
         final path = regPath(widget.access.orgId, 'score/rulesets');
         if (widget.saved) { await regApi.put<dynamic>('$path/${s['id']}', body); } else { await regApi.post<dynamic>(path, body); }

@@ -95,7 +95,8 @@ class AdminShell extends ConsumerWidget {
             ),
             Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
           ]),
-          Positioned(
+          // With the keyboard up the bar stays where it was, under it, instead of riding on top of the keys.
+          if (MediaQuery.viewInsetsOf(context).bottom == 0) Positioned(
             left: 12, right: 12, bottom: 14 + bottom,
             child: Center(child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),

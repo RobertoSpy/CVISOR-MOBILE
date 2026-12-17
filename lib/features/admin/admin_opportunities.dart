@@ -168,15 +168,22 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
         : 'Tot ce s-a publicat pe platformă: organizații, facultăți și asociația CVISOR';
     return AkPage(onRefresh: () => _load(1), children: [
       AkHead(title: 'Oportunități', lead: lead, back: const AkBack(href: '/admin/platform', label: 'Înapoi la platformă')),
-      Row(children: [
-        for (var i = 0; i < _tiles.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: AkTile(
-            value: _tileCounts != null ? roNum(toInt(_tileCounts![_tiles[i].$1])) : '–', label: _tiles[i].$2, color: _tiles[i].$3,
-            selected: _status == _tiles[i].$1, onTap: () { setState(() => _status = _tiles[i].$1); _load(1); },
-          )),
-        ],
-      ]),
+      SlidingGroup(
+        index: _tiles.indexWhere((t) => t.$1 == _status),
+        count: _tiles.length,
+        indicator: BoxDecoration(gradient: Ak.grad, borderRadius: BorderRadius.circular(16)),
+        tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Pa.b100)),
+        builder: (context, tab) => Row(children: [
+          for (var i = 0; i < _tiles.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(child: tab(i, AkTile(
+              value: _tileCounts != null ? roNum(toInt(_tileCounts![_tiles[i].$1])) : '–', label: _tiles[i].$2, color: _tiles[i].$3,
+              selected: _status == _tiles[i].$1, transparent: true,
+              onTap: () { setState(() => _status = _tiles[i].$1); _load(1); },
+            ))),
+          ],
+        ]),
+      ),
       Row(children: [
         Expanded(child: AkSearch(controller: _search, hint: 'Titlu sau organizator', onChanged: (v) {
           _debounce?.cancel();
@@ -187,7 +194,7 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
       ]),
       if (count > 0)
         Row(children: [
-          Expanded(child: Text('${roNum(_total)} oportunități', style: akSub)),
+          Expanded(child: AnimatedNumberText('${roNum(_total)} oportunități', style: akSub)),
           const SizedBox(width: 12),
           AkButton('Șterge filtrele', small: true, kind: AkBtnKind.soft, onTap: () { setState(() => _filters = const _Filters()); _load(1); }),
         ]),

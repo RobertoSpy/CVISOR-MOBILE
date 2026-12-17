@@ -54,7 +54,7 @@ class PublicAboutScreen extends ConsumerWidget {
         const SizedBox(height: 24),
         CssText(a('hero.subtitle'), textAlign: TextAlign.center, style: PaType.text(17, color: const Color(0xFF475673), height: 1.6)),
         const SizedBox(height: 34),
-        Align(alignment: Alignment.centerLeft, child: PaPressable(
+        Align(alignment: Alignment.centerLeft, child: Magnetic(child: PaPressable(
           onTap: () => context.push('/register'),
           child: Container(
             height: 52,
@@ -67,7 +67,7 @@ class PublicAboutScreen extends ConsumerWidget {
               paperIcon('<path d="M5 12h14M13 6l6 6-6 6"/>', color: Colors.white),
             ]),
           ),
-        )),
+        ))),
         const SizedBox(height: 40),
         AspectRatio(aspectRatio: 4 / 3, child: Stack(clipBehavior: Clip.none, children: [
           for (final (bg, angle, dx, dy) in const [(Color(0xFFC4D9FF), 3.0, 14.0, 14.0), (Color(0xFFDDE8FF), -4.0, -12.0, 10.0)])
@@ -314,12 +314,12 @@ class PublicCallToAction extends StatelessWidget {
           style: PaType.text(16.5, height: 1.6, color: const Color(0xFFDBE7FF)),
         ),
         const SizedBox(height: 26),
-        PaButton(
+        Magnetic(child: PaButton(
           button,
           kind: PaBtnKind.white,
           trailingIcon: 'arrowRight',
           onTap: () => context.push('/register'),
-        ),
+        )),
       ],
     ),
   );

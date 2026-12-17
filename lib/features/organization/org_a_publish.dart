@@ -562,6 +562,8 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
   final Map<String, TextEditingController> _ctl = {};
   final List<(TextEditingController, TextEditingController)> _agenda = [];
   final List<(TextEditingController, TextEditingController)> _faq = [];
+  // Rule 13: a removed agenda line or question is only hidden (and left out of the form), so undo puts it back.
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() { _pushAgenda(); _pushFaq(); }); });
 
   OaForm get f => widget.form;
   bool get _create => widget.mode == 'create';
@@ -593,6 +595,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     f.removeListener(_onForm);
     widget.busy.removeListener(_onForm);
     _scroll.dispose();
+    _undo.dispose();
     for (final c in _ctl.values) { c.dispose(); }
     for (final (a, b) in [..._agenda, ..._faq]) { a.dispose(); b.dispose(); }
     super.dispose();
@@ -606,8 +609,14 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     _faq..clear()..addAll(f.faq.map((x) => (TextEditingController(text: x.$1), TextEditingController(text: x.$2))));
   }
 
-  void _pushAgenda() => f.agenda = [for (final (a, b) in _agenda) (a.text, b.text)];
-  void _pushFaq() => f.faq = [for (final (a, b) in _faq) (a.text, b.text)];
+  List<(TextEditingController, TextEditingController)> get _agendaRows => _undo.visible(_agenda, (r) => r);
+  List<(TextEditingController, TextEditingController)> get _faqRows => _undo.visible(_faq, (r) => r);
+  void _pushAgenda() => f.agenda = [for (final (a, b) in _agendaRows) (a.text, b.text)];
+  void _pushFaq() => f.faq = [for (final (a, b) in _faqRows) (a.text, b.text)];
+
+  // The hidden row keeps its controllers; the form disposes them all together.
+  void _removeRow(Object row) => _undo.remove(context, row,
+      message: ref.read(dictProvider).isEn ? 'Removed' : 'Șters', undoLabel: ref.read(dictProvider).isEn ? 'Undo' : 'Anulează', commit: () async {});
 
   /// A text controller bound to one form field.
   TextEditingController _c(String name, String Function() get, void Function(String) set) {
@@ -707,10 +716,10 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
           items: [d.t('$msCopy.endNever'), d.t('$msCopy.endDate'), d.t('$msCopy.endCount')], index: ends.indexOf(f.repeatEnd).clamp(0, 2),
           onChanged: (i) { if (submitting) return; f.repeatEnd = ends[i]; f.changed(); },
         )),
-        if (f.repeatEnd == 'date') labelled(d.t('$msCopy.until'), _DateField(value: f.repeatUntil, min: f.deadline.isNotEmpty ? oaDay(f.deadline) : todayIso, required: true,
-            title: d.t('$msCopy.until'), enabled: !submitting, onChanged: (v) { f.repeatUntil = v; f.changed(); })),
-        if (f.repeatEnd == 'count') labelled(d.t('$msCopy.count'), _Ctl(controller: _c('repeatCount', () => f.repeatCount, (v) => f.repeatCount = v),
-            keyboard: TextInputType.number, maxLength: 3, enabled: !submitting)),
+        ExpandableSection(open: f.repeatEnd == 'date', child: labelled(d.t('$msCopy.until'), _DateField(value: f.repeatUntil, min: f.deadline.isNotEmpty ? oaDay(f.deadline) : todayIso, required: true,
+            title: d.t('$msCopy.until'), enabled: !submitting, onChanged: (v) { f.repeatUntil = v; f.changed(); }))),
+        ExpandableSection(open: f.repeatEnd == 'count', child: labelled(d.t('$msCopy.count'), _Ctl(controller: _c('repeatCount', () => f.repeatCount, (v) => f.repeatCount = v),
+            keyboard: TextInputType.number, maxLength: 3, enabled: !submitting))),
       ])),
     ]);
   }
@@ -828,32 +837,28 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
 
     final agendaEditor = OaStack(children: [
       OaLbl(d.t('$p.agenda')),
-      for (var i = 0; i < _agenda.length; i++) _Panel(child: Row(children: [
+      AnimatedReorderList<(TextEditingController, TextEditingController)>(items: _agendaRows, keyOf: (r) => r.$1, spacing: 8, itemBuilder: (_, row) => _Panel(child: Row(children: [
         // A program's agenda names a day or a span ("Ziua 1"); a one-day event's an hour, picked on the round clock.
         f.isProgram
-            ? SizedBox(width: 110, child: _Ctl(controller: _agenda[i].$1, hint: d.t('$p.agendaTime'), maxLength: 50, enabled: !submitting, onChanged: (_) => _pushAgenda()))
-            : SizedBox(width: 120, child: OrgBTimeField(value: _agenda[i].$1.text, title: d.t('$p.agendaTime'), onChanged: (v) => setState(() { _agenda[i].$1.text = v; _pushAgenda(); }))),
+            ? SizedBox(width: 110, child: _Ctl(controller: row.$1, hint: d.t('$p.agendaTime'), maxLength: 50, enabled: !submitting, onChanged: (_) => _pushAgenda()))
+            : SizedBox(width: 120, child: OrgBTimeField(value: row.$1.text, title: d.t('$p.agendaTime'), onChanged: (v) => setState(() { row.$1.text = v; _pushAgenda(); }))),
         const SizedBox(width: 8),
-        Expanded(child: _Ctl(controller: _agenda[i].$2, hint: d.t('$p.agendaWhat'), maxLength: 255, enabled: !submitting, onChanged: (_) => _pushAgenda())),
-        if (_agenda.length > 1) ...[const SizedBox(width: 8), removeButton(() => setState(() {
-          final r = _agenda.removeAt(i); r.$1.dispose(); r.$2.dispose(); _pushAgenda();
-        }))],
-      ])),
+        Expanded(child: _Ctl(controller: row.$2, hint: d.t('$p.agendaWhat'), maxLength: 255, enabled: !submitting, onChanged: (_) => _pushAgenda())),
+        if (_agendaRows.length > 1) ...[const SizedBox(width: 8), removeButton(() => _removeRow(row))],
+      ]))),
       PaButton(d.t('$p.agendaAdd'), icon: 'plus', kind: PaBtnKind.soft, block: true, onTap: submitting ? null : () => setState(() {
         _agenda.add((TextEditingController(), TextEditingController())); _pushAgenda();
       })),
     ]);
     final faqEditor = OaStack(children: [
       OaLbl(d.t('$p.faq')),
-      for (var i = 0; i < _faq.length; i++) _Panel(child: OaStack(children: [
+      AnimatedReorderList<(TextEditingController, TextEditingController)>(items: _faqRows, keyOf: (r) => r.$1, spacing: 8, itemBuilder: (_, row) => _Panel(child: OaStack(children: [
         Row(children: [
-          Expanded(child: _Ctl(controller: _faq[i].$1, hint: d.t('$p.faqQuestion'), maxLength: 255, enabled: !submitting, onChanged: (_) => _pushFaq())),
-          if (_faq.length > 1) ...[const SizedBox(width: 8), removeButton(() => setState(() {
-            final r = _faq.removeAt(i); r.$1.dispose(); r.$2.dispose(); _pushFaq();
-          }))],
+          Expanded(child: _Ctl(controller: row.$1, hint: d.t('$p.faqQuestion'), maxLength: 255, enabled: !submitting, onChanged: (_) => _pushFaq())),
+          if (_faqRows.length > 1) ...[const SizedBox(width: 8), removeButton(() => _removeRow(row))],
         ]),
-        _Ctl(controller: _faq[i].$2, hint: d.t('$p.faqAnswer'), maxLength: 1000, area: true, minHeight: 70, enabled: !submitting, onChanged: (_) => _pushFaq()),
-      ])),
+        _Ctl(controller: row.$2, hint: d.t('$p.faqAnswer'), maxLength: 1000, area: true, minHeight: 70, enabled: !submitting, onChanged: (_) => _pushFaq()),
+      ]))),
       PaButton(d.t('$p.faqAdd'), icon: 'plus', kind: PaBtnKind.soft, block: true, onTap: submitting ? null : () => setState(() {
         _faq.add((TextEditingController(), TextEditingController())); _pushFaq();
       })),
@@ -903,11 +908,11 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
               PaSwitch(value: f.isProgram, onChanged: submitting ? null : (v) { f.isProgram = v; f.changed(); }),
             ])),
           ),
-          if (f.isProgram && type == 'autodezvoltare') Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ExpandableSection(open: f.isProgram && type == 'autodezvoltare', child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: field(d.t('$p.programStart'), _DateField(value: f.eventStart, title: d.t('$p.programStart'), enabled: !submitting, onChanged: (v) { f.eventStart = v; f.changed(); }))),
             const SizedBox(width: 10),
             Expanded(child: field(d.t('$p.programEnd'), _DateField(value: f.eventEnd, min: f.eventStart.isEmpty ? null : f.eventStart, title: d.t('$p.programEnd'), enabled: !submitting, onChanged: (v) { f.eventEnd = v; f.changed(); }))),
-          ]),
+          ])),
           if (oneDay) eventDayField,
           deadlineField,
           locationField,
@@ -950,7 +955,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
             setState(() => _ticketLink = i == 1);
             if (i == 0) { f.ctaUrl = ''; f.changed(); }
           })),
-          if (_ticketLink) field(d.t('$p.ticketUrl'), input('ticket', () => f.ctaUrl, (v) => f.ctaUrl = v, hint: 'https://…', keyboard: TextInputType.url, maxLength: 500), d.t('$p.ticketHint')),
+          ExpandableSection(open: _ticketLink, child: field(d.t('$p.ticketUrl'), input('ticket', () => f.ctaUrl, (v) => f.ctaUrl = v, hint: 'https://…', keyboard: TextInputType.url, maxLength: 500), d.t('$p.ticketHint'))),
           priceField,
           audienceField,
           OaStack(children: [OaLbl(d.t('$p.roles')), roleRow('participant', '$p.roleGuest'), roleRow('volunteer', '$p.roleVolunteer'), Text(d.t('$p.rolesHint'), style: PaType.hint)]),
@@ -1221,30 +1226,33 @@ class _CalendarState extends State<_Calendar> {
         nav('right', en ? 'Next month' : 'Luna următoare', 1),
       ]),
       const SizedBox(height: 10),
-      GridView.count(
-        crossAxisCount: 7, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 4, crossAxisSpacing: 4,
-        children: [
-          for (final w in weekdays) Center(child: Text(w, style: PaType.text(12, weight: FontWeight.w600, color: Pa.soft))),
-          for (var i = 0; i < cells.length; i++) cells[i] == 0 ? const SizedBox() : Builder(builder: (ctx) {
-            final c = _iso(_view.year, _view.month, cells[i]);
-            final chosen = c == oaDay(widget.value);
-            final disabled = _outside(c);
-            return Opacity(
-              opacity: disabled ? .35 : 1,
-              child: PaPressable(
-                onTap: disabled ? null : () => Navigator.of(context).pop(c), scale: .92,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: chosen ? Pa.brandGradient : null, borderRadius: BorderRadius.circular(14),
-                    border: !chosen && c == _today ? Border.all(color: Pa.b200, width: 2) : null,
+      DirectionalSwitcher(
+        index: _view.year * 12 + _view.month,
+        child: GridView.count(
+          crossAxisCount: 7, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 4, crossAxisSpacing: 4,
+          children: [
+            for (final w in weekdays) Center(child: Text(w, style: PaType.text(12, weight: FontWeight.w600, color: Pa.soft))),
+            for (var i = 0; i < cells.length; i++) cells[i] == 0 ? const SizedBox() : Builder(builder: (ctx) {
+              final c = _iso(_view.year, _view.month, cells[i]);
+              final chosen = c == oaDay(widget.value);
+              final disabled = _outside(c);
+              return Opacity(
+                opacity: disabled ? .35 : 1,
+                child: PaPressable(
+                  onTap: disabled ? null : () => Navigator.of(context).pop(c), scale: .92,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: chosen ? Pa.brandGradient : null, borderRadius: BorderRadius.circular(14),
+                      border: !chosen && c == _today ? Border.all(color: Pa.b200, width: 2) : null,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text('${cells[i]}', style: PaType.text(15, weight: FontWeight.w600, color: chosen ? Colors.white : disabled ? Pa.soft : Pa.ink)),
                   ),
-                  alignment: Alignment.center,
-                  child: Text('${cells[i]}', style: PaType.text(15, weight: FontWeight.w600, color: chosen ? Colors.white : disabled ? Pa.soft : Pa.ink)),
                 ),
-              ),
-            );
-          }),
-        ],
+              );
+            }),
+          ],
+        ),
       ),
       const SizedBox(height: 14),
       Row(mainAxisAlignment: MainAxisAlignment.end, children: [

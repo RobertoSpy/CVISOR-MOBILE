@@ -112,20 +112,25 @@ class _RoleSheetsState extends State<RoleSheets> {
       load: () async => asList(asMap(await regApi.get(path))['sheets']),
       builder: (context, rows, reload) => RegCol([
         Align(alignment: Alignment.centerLeft, child: RegAction('Adaugă fișă', () async { if (await _edit(context)) { await reload(); } })),
-        for (final sheet in undo.visible(rows, (r) => r['id'] as Object)) RegCol(gap: 8, [
-          Text([sheet['department_name'], sheet['role_name']].whereType<String>().join(' · '), style: PaType.text(15, color: Pa.ink)),
-          RegActions([
-            RegAction('Editează', () async { if (await _edit(context, sheet)) { await reload(); } }),
-            RegAction('Șterge', () async {
-              if (await confirmSheet(context, title: 'Ștergi fișa din bibliotecă?', message: 'Fișa va fi eliminată din biblioteca organizației. Contractele și actele trimise își păstrează conținutul.', confirm: 'Șterge', danger: true)) {
-                if (!context.mounted) return;
-                undo.remove(context, sheet['id'] as Object, message: 'Fișa a fost ștearsă.',
-                    onError: (e) => toast(regError(e), error: true),
-                    commit: () async { await regApi.delete<dynamic>('$path/${sheet['id']}'); if (context.mounted) await reload(); });
-              }
-            }, kind: PaBtnKind.red),
+        AnimatedReorderList<Map<String, dynamic>>(
+          items: undo.visible(rows, (r) => r['id'] as Object),
+          keyOf: (sheet) => sheet['id'] as Object,
+          spacing: 12,
+          itemBuilder: (_, sheet) => RegCol(gap: 8, [
+            Text([sheet['department_name'], sheet['role_name']].whereType<String>().join(' · '), style: PaType.text(15, color: Pa.ink)),
+            RegActions([
+              RegAction('Editează', () async { if (await _edit(context, sheet)) { await reload(); } }),
+              RegAction('Șterge', () async {
+                if (await confirmSheet(context, title: 'Ștergi fișa din bibliotecă?', message: 'Fișa va fi eliminată din biblioteca organizației. Contractele și actele trimise își păstrează conținutul.', confirm: 'Șterge', danger: true)) {
+                  if (!context.mounted) return;
+                  undo.remove(context, sheet['id'] as Object, message: 'Fișa a fost ștearsă.',
+                      onError: (e) => toast(regError(e), error: true),
+                      commit: () async { await regApi.delete<dynamic>('$path/${sheet['id']}'); if (context.mounted) await reload(); });
+                }
+              }, kind: PaBtnKind.red),
+            ]),
           ]),
-        ]),
+        ),
       ]),
     )))),
   ]));
@@ -249,11 +254,17 @@ class _OrgContractsState extends State<OrgContracts> {
               ]),
             ])),
             // Said before the first contract is sent, not when sending is refused.
-            if (widget.access.isOrg) const _LegalMissing(),
-            RegFilter('Stare', field: true, value: _filter, options: [('', 'Toate'), ...optionsOf(contractStatusLabels)], onChanged: (v) => setState(() => _filter = v)),
+            // One child, so a note that has nothing to say takes no gap of the column.
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (widget.access.isOrg) const _LegalMissing(),
+              RegFilter('Stare', field: true, value: _filter, options: [('', 'Toate'), ...optionsOf(contractStatusLabels)], onChanged: (v) => setState(() => _filter = v)),
+            ]),
             if (shown.isEmpty) PaCard(pad: true, child: Text('Nimic aici încă.', style: PaType.sub))
-            else RegShowMore<Map<String, dynamic>>(key: ValueKey('register-$_filter'), items: shown, builder: (page) => PaList(children: [
-              for (final c in page) RegRow(
+            else RegShowMore<Map<String, dynamic>>(resetKey: _filter, items: shown, builder: (page) => PaCard(child: AnimatedReorderList<Map<String, dynamic>>(
+              items: page,
+              keyOf: (c) => toInt(c['id']),
+              separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+              itemBuilder: (_, c) => RegRow(
                 number: c['register_number'] == null ? '—' : numberOf(c),
                 numberSub: c['register_number'] == null ? 'Ciornă' : fmtDay(c['registered_at']),
                 title: contractName(c),
@@ -265,7 +276,7 @@ class _OrgContractsState extends State<OrgContracts> {
                 ],
                 onTap: () => open(c),
               ),
-            ])),
+            ))),
           ]);
         },
       );
@@ -300,7 +311,7 @@ class _LegalMissingState extends State<_LegalMissing> {
   late final Future<bool> _missing = regApi.get('/api/volunteer-contracts/org/legal').then((r) => !truthy(asMap(r)['complete'])).catchError((Object _) => false);
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(future: _missing, builder: (context, s) =>
-      s.data == true ? const PaNote('Completează datele legale ale organizației înainte să trimiți contracte.', tone: PaNoteTone.amber) : const SizedBox.shrink());
+      s.data == true ? const Padding(padding: EdgeInsets.only(bottom: 14), child: PaNote('Completează datele legale ale organizației înainte să trimiți contracte.', tone: PaNoteTone.amber)) : const SizedBox.shrink());
 }
 
 class OrgContractCard extends StatelessWidget {
@@ -703,7 +714,10 @@ class _SignSheetState extends State<SignSheet> {
   Widget build(BuildContext context) => FutureBuilder<void>(
         future: _loaded,
         builder: (context, snap) => snap.connectionState == ConnectionState.done
-          ? (_sendingBack ? _sendBackForm(context) : _packetSha == null ? _identityStep() : _signatureForm(context))
+          ? DirectionalSwitcher(
+              index: _sendingBack ? 2 : _packetSha == null ? 0 : 1,
+              child: _sendingBack ? _sendBackForm(context) : _packetSha == null ? _identityStep() : _signatureForm(context),
+            )
           : const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Column(children: [
               PaSkeleton(height: 54, radius: 14),
               SizedBox(height: 10),
@@ -787,20 +801,22 @@ class _SignSheetState extends State<SignSheet> {
       ]),
       Text('Cum semnezi', style: PaType.title),
       RadioGroup<String>(groupValue: _method, onChanged: (v) => setState(() => _method = v ?? _method), child: Column(children: [
-        for (final e in methods.entries) RadioListTile<String>(contentPadding: EdgeInsets.zero, value: e.key, title: Text(e.value)),
+        for (final e in methods.entries) PressScale(child: RadioListTile<String>(contentPadding: EdgeInsets.zero, value: e.key, title: Text(e.value))),
       ])),
-      if (_method == 'external_upload') ...[
+      ExpandableSection(open: _method == 'external_upload', child: RegCol([
         const PaNote('Descarcă PDF-ul, semnează-l în afara aplicației și încarcă-l.', tone: PaNoteTone.blue),
         RegActions([
           RegAction('Încarcă documentul semnat', () async { if (await pickAndUpload('$_path/signed-copy?packet_sha256=$_packetSha') && mounted) setState(() => _uploaded = true); }, icon: 'plus'),
           if (_uploaded) const PaStatus('Încărcat', tone: PaStTone.ok),
         ]),
-      ],
-      if (_method == 'paper') const PaNote('Printează, semnează și predă documentul. Organizația confirmă primirea.', tone: PaNoteTone.blue),
-      if (_method == 'in_app') SignaturePad(controller: _pad, label: 'Semnătura ta',
-          hint: 'Semnează cu degetul, cu stylusul sau cu mouse-ul. Semnătura apare pe contract, sub numele tău.'),
+      ])),
+      ExpandableSection(open: _method == 'paper', child: const PaNote('Printează, semnează și predă documentul. Organizația confirmă primirea.', tone: PaNoteTone.blue)),
+      ExpandableSection(open: _method == 'in_app', child: RegCol([
+        SignaturePad(controller: _pad, label: 'Semnătura ta',
+            hint: 'Semnează cu degetul, cu stylusul sau cu mouse-ul. Semnătura apare pe contract, sub numele tău.'),
+        Text('Semnătura desenată apare pe contract și pe fiecare anexă bifată.', style: PaType.hint),
+      ])),
       if (_paperOnly) const PaNote('Ai sub 16 ani după data nașterii de pe contract, așa că îl semnezi doar pe hârtie, împreună cu un părinte. Dacă data e greșită, apasă „Editează datele” și corecteaz-o, sau trimite contractul înapoi.', tone: PaNoteTone.amber),
-      if (_method == 'in_app') Text('Semnătura desenată apare pe contract și pe fiecare anexă bifată.', style: PaType.hint),
       RegCheck('Am citit contractul și Anexa 1 (fișa de voluntariat) și le semnez.', value: _acceptContract, onChanged: (v) => setState(() => _acceptContract = v)),
       RegCheck('Am citit fișa de protecție (Anexa 2) și semnez declarația din ea.', value: _acceptProtection, onChanged: (v) => setState(() => _acceptProtection = v)),
       RegCheck('Sunt de acord cu prelucrarea datelor mele (Anexa 3, GDPR) și semnez consimțământul.', value: _acceptGdpr, onChanged: (v) => setState(() => _acceptGdpr = v)),

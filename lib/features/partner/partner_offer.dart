@@ -62,8 +62,10 @@ class _Ladder extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(children: [
-                  Text('Nv $level', style: PaType.text(11, weight: FontWeight.w600, color: active ? Pa.b800 : const Color(0xFF94A3B8), height: 1.2)),
-                  AnimatedNumberText('$percent%', style: PaType.disp(16, height: 1.2, color: active ? Pa.b800 : const Color(0xFF94A3B8), tracking: -.01)),
+                  Text('Nv $level', style: PaType.text(11, weight: FontWeight.w600, color: active ? Pa.b800 : const Color(0xFF94A3B8), height: 1.5)),
+                  // The `<b>` sets no font-stretch: the display face at its normal width, on a 24px line.
+                  AnimatedNumberText('$percent%',
+                      style: paDisplayWide(16, height: 24 / 16, color: active ? Pa.b800 : const Color(0xFF94A3B8), weight: 700)),
                 ]),
               );
             }(),
@@ -197,12 +199,15 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
           Row(children: [
             Expanded(child: Text('Recompensele tale', style: PaType.h3)),
             const SizedBox(width: 12),
-            PaButton(
-              'Propune una nouă',
-              icon: 'plus',
-              kind: PaBtnKind.soft,
-              size: PaBtnSize.sm,
-              onTap: (!loaded || pendingByReward.containsKey(0)) ? null : () => _openProposal('new', null),
+            // `.btn` at the page's `min-height: 40px`.
+            SizedBox(
+              height: 40,
+              child: PaButton(
+                'Propune una nouă',
+                icon: 'plus',
+                kind: PaBtnKind.soft,
+                onTap: (!loaded || pendingByReward.containsKey(0)) ? null : () => _openProposal('new', null),
+              ),
             ),
           ]),
           const SizedBox(height: 12),
@@ -238,10 +243,12 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Propunerile tale', style: PaType.h3),
               const SizedBox(height: 12),
-              for (var i = 0; i < proposals.length; i++) ...[
-                if (i > 0) const Divider(height: 24, thickness: 1, color: Color(0xFFF1F5F9)),
-                _buildProposalItem(proposals[i]),
-              ],
+              AnimatedReorderList<Map<String, dynamic>>(
+                items: proposals,
+                keyOf: (p) => p['id'] as Object,
+                separator: const Divider(height: 24, thickness: 1, color: Color(0xFFF1F5F9)),
+                itemBuilder: (_, p) => _buildProposalItem(p),
+              ),
             ]),
           ),
         Text(
@@ -272,9 +279,8 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(str(reward['title']), style: PaType.text(15, weight: FontWeight.w600, color: const Color(0xFF0F172A), height: 1.35)),
-              const SizedBox(height: 2),
-              Text(meta, style: PaType.text(12, color: const Color(0xFF64748B), height: 1.4)),
+              Text(str(reward['title']), style: PaType.disp(16, height: 24 / 16, weight: FontWeight.w600, color: const Color(0xFF0F172A))), // h3
+              Text(meta, style: PaType.text(12, color: const Color(0xFF64748B), height: 16 / 12)),
             ]),
           ),
           const SizedBox(width: 12),
@@ -285,7 +291,7 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
         const SizedBox(height: 12),
         Text(
           '${toInt(reward['cards_sold'])} carduri cumpărate · ${toInt(reward['cards_usable'])} încă de folosit · ${toInt(reward['xp_cost'])} credite (prețul îl stabilește CVISOR)',
-          style: PaType.text(12, color: const Color(0xFF64748B), height: 1.4),
+          style: PaType.text(12, color: const Color(0xFF64748B), height: 16 / 12),
         ),
         const SizedBox(height: 12),
         if (openProposal != null)
@@ -300,13 +306,13 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              PaButton('Retrage', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => _withdraw(openProposal)),
+              SizedBox(height: 36, child: PaButton('Retrage', kind: PaBtnKind.soft, onTap: () => _withdraw(openProposal))),
             ]),
           )
         else
           Wrap(spacing: 8, runSpacing: 8, children: [
-            PaButton('Propune alte condiții', icon: 'edit', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => _openProposal('change', reward)),
-            PaButton('Cere oprirea', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => _openProposal('stop', reward)),
+            SizedBox(height: 40, child: PaButton('Propune alte condiții', icon: 'edit', kind: PaBtnKind.soft, onTap: () => _openProposal('change', reward))),
+            SizedBox(height: 40, child: PaButton('Cere oprirea', kind: PaBtnKind.soft, onTap: () => _openProposal('stop', reward))),
           ]),
       ]),
     );
@@ -343,7 +349,7 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
       ],
       if (status == 'pending' && kind == 'new') ...[
         const SizedBox(height: 8),
-        PaButton('Retrage', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => _withdraw(p)),
+        SizedBox(height: 36, child: PaButton('Retrage', kind: PaBtnKind.soft, onTap: () => _withdraw(p))),
       ],
     ]);
   }

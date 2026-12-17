@@ -194,7 +194,7 @@ class PublicFacultyScreen extends ConsumerWidget {
                       Text(str(st['headline'], 'Student'), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(12, color: _slate500, height: 16 / 12)),
                     ])),
                     const SizedBox(width: 12),
-                    Text('${st['points'] ?? 0} pct', style: PaType.text(12, weight: FontWeight.w900, color: const Color(0xFF6D28D9), height: 16 / 12)),
+                    AnimatedNumberText('${st['points'] ?? 0} pct', style: PaType.text(12, weight: FontWeight.w900, color: const Color(0xFF6D28D9), height: 16 / 12)),
                   ]),
                 ),
               ),
@@ -289,10 +289,16 @@ class _UniversitiesState extends ConsumerState<UniversityDirectoryScreen> {
                 ]),
                 child: Text(u(query.isEmpty ? 'emptyAll' : 'emptySearch'), textAlign: TextAlign.center, style: PaType.text(16, color: const Color(0xFF475673), height: 1.5)),
               ),
-            for (final (i, university) in universities.indexed) ...[
-              if (i > 0) const SizedBox(height: 16),
-              _UniCard(university: university, students: (n) => u(n == 1 ? 'studentOne' : 'studentMany')),
-            ],
+            if (universities.isNotEmpty)
+              AnimatedReorderList<Map<String, dynamic>>(
+                items: universities,
+                spacing: 16,
+                keyOf: (u) => '${u['domain'] ?? u['id'] ?? u['university_name']}',
+                itemBuilder: (_, university) => _UniCard(
+                  university: university,
+                  students: (n) => u(n == 1 ? 'studentOne' : 'studentMany'),
+                ),
+              ),
             const SizedBox(height: 72),
             const FacultyRanking(),
           ],
@@ -347,25 +353,28 @@ class _RankingState extends ConsumerState<FacultyRanking> {
           Text((season.isEmpty ? r('noSeason') : r(truthy(season['is_current']) ? 'seasonCurrent' : 'seasonLast', {'name': season['name']})).toUpperCase(),
               style: PaType.monoLabel(size: 12, color: muted, weight: FontWeight.w400, height: 1.5).copyWith(letterSpacing: .96)),
           const SizedBox(height: 16),
-          Wrap(
+          SlidingGroup(
+            index: _hours ? 1 : 0, count: 2,
+            indicator: BoxDecoration(color: Pa.b600, borderRadius: BorderRadius.circular(999)),
+            tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+            builder: (_, tab) => Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               for (final hours in [false, true])
-                Semantics(selected: _hours == hours, button: true, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
+                tab(hours ? 1 : 0, Semantics(selected: _hours == hours, button: true, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
                   onTap: () => setState(() => _hours = hours),
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 44),
                     padding: const EdgeInsets.symmetric(horizontal: 18),
-                    decoration: BoxDecoration(color: _hours == hours ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: _hours == hours ? Pa.b600 : Pa.b100)),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: Colors.transparent)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Text(r(hours ? 'byHours' : 'byEngagement'), style: PaType.text(15, weight: FontWeight.w600, color: _hours == hours ? Colors.white : const Color(0xFF2A3754))),
                     ]),
                   ),
-                ))),
+                )))),
             ],
-          ),
+          )),
           if (rows.isEmpty) Padding(padding: const EdgeInsets.only(top: 20), child: Text(r('empty', {'count': data['min_students'] ?? 0}), style: PaType.text(16, color: muted, height: 1.5)))
           else const SizedBox(height: 24),
           AnimatedReorderList<Map<String, dynamic>>(items: rows, keyOf: (row) => '${row['faculty_id'] ?? row['id'] ?? '${row['faculty_name']}-${row['university_name']}'}', itemBuilder: (context, row) {
@@ -480,10 +489,63 @@ class _UniversityFeedState extends ConsumerState<UniversityFeedScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(u('filterLabel').toUpperCase(), style: PaType.monoLabel(size: 11.5, color: muted, weight: FontWeight.w400, height: 1.5).copyWith(letterSpacing: .92)),
                 const SizedBox(height: 10),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final category in ['all', ...labels.keys])
-                    _Pill(label: u(labels[category] ?? 'filterAll'), on: _category == category, onTap: () => setState(() => _category = category)),
-                ]),
+                Builder(builder: (context) {
+                  final cats = ['all', ...labels.keys];
+                  final selectedIdx = cats.indexOf(_category);
+                  return SlidingGroup(
+                    index: selectedIdx,
+                    count: cats.length,
+                    indicator: BoxDecoration(
+                      color: Pa.b600,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: const [BoxShadow(color: Color(0xB32563EB), blurRadius: 22, spreadRadius: -10, offset: Offset(0, 10))],
+                    ),
+                    tabBackground: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: Pa.b100),
+                    ),
+                    builder: (_, tab) => Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (idx, category) in cats.indexed)
+                          tab(
+                            idx,
+                            Semantics(
+                              selected: _category == category,
+                              button: true,
+                              child: PaPressable(
+                                onTap: () => setState(() => _category = category),
+                                child: Container(
+                                  height: 44,
+                                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: Colors.transparent),
+                                  ),
+                                  child: Center(
+                                    widthFactor: 1,
+                                    child: AnimatedDefaultTextStyle(
+                                      duration: Motion.of(context, Motion.fast),
+                                      curve: Motion.curve,
+                                      style: PaType.text(
+                                        15,
+                                        weight: FontWeight.w600,
+                                        color: _category == category ? Colors.white : const Color(0xFF2A3754),
+                                        height: 1.2,
+                                      ),
+                                      child: Text(u(labels[category] ?? 'filterAll')),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                }),
               ]),
             ),
             const SizedBox(height: 40 + 24 + 24),
@@ -498,40 +560,26 @@ class _UniversityFeedState extends ConsumerState<UniversityFeedScreen> {
                     PaperBtn(u('viewAll'), onTap: () => setState(() => _category = 'all')),
                   ],
                 ]),
+              )
+            else
+              AnimatedReorderList<Map<String, dynamic>>(
+                items: posts,
+                spacing: 16,
+                keyOf: (post) => '${post['id'] ?? '${post['title']}-${post['created_at']}'}',
+                itemBuilder: (_, post) => _UniPost(
+                  post: post,
+                  label: u(labels[post['category']] ?? 'categoryAnnouncement'),
+                  u: u,
+                  day: day,
+                  contact: contact,
+                ),
               ),
-            for (final (i, post) in posts.indexed) ...[
-              if (i > 0) const SizedBox(height: 16),
-              _UniPost(post: post, label: u(labels[post['category']] ?? 'categoryAnnouncement'), u: u, day: day, contact: contact),
-            ],
           ],
         );
       },
     );
   }
   static final _crumb = PaType.monoLabel(size: 12, color: const Color(0xFF475673), weight: FontWeight.w400, height: 1.5).copyWith(letterSpacing: .96);
-}
-
-/// `.fpill`: white with a b100 hairline; `.on` is solid blue-600.
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.on, required this.onTap});
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => PaPressable(
-        onTap: onTap,
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(
-            color: on ? Pa.b600 : Colors.white,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: on ? Pa.b600 : Pa.b100),
-            boxShadow: on ? const [BoxShadow(color: Color(0xB32563EB), blurRadius: 22, spreadRadius: -10, offset: Offset(0, 10))] : null,
-          ),
-          child: Center(widthFactor: 1, child: Text(label, style: PaType.text(15, weight: FontWeight.w600, color: on ? Colors.white : const Color(0xFF2A3754), height: 1.2))),
-        ),
-      );
 }
 
 /// `.paper.uni-post`: the category tag (and "pinned"), the date at the right, the title, the text, then the deadline and the links.
@@ -697,19 +745,30 @@ class _UniCard extends StatelessWidget {
         child: LayoutBuilder(builder: (context, box) {
           const icon = SizedBox(width: 52, height: 52, child: DecoratedBox(decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.all(Radius.circular(16))),
               child: Center(child: PaIcon('school', size: 24, color: Pa.b700))));
+          final nameStyle = PaType.text(18, weight: FontWeight.w600, color: const Color(0xFF0B1630), height: 1.25);
           final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             // the mono sits in the card's 24px line box
             Text(tag.toUpperCase(), style: PaType.monoLabel(size: 11.5, color: const Color(0xFF475673), weight: FontWeight.w400, height: 24 / 11.5).copyWith(letterSpacing: .92, leadingDistribution: TextLeadingDistribution.even)),
             const SizedBox(height: 3),
-            Text(str(university['university_name']), style: PaType.text(18, weight: FontWeight.w600, color: const Color(0xFF0B1630), height: 1.25)),
+            Text(str(university['university_name']), style: nameStyle),
           ]);
-          final number = Text(count > 0 ? '$count' : '—', style: PaType.disp(30, height: 1, color: Pa.b600));
+          final number = AnimatedNumberText(count > 0 ? '$count' : '—', style: PaType.disp(30, height: 1, color: Pa.b600));
           final label = Text(students(count), style: PaType.text(12.5, color: const Color(0xFF475673), height: 24 / 12.5).copyWith(leadingDistribution: TextLeadingDistribution.even));
           const arrow = SizedBox(width: 40, height: 40, child: DecoratedBox(decoration: BoxDecoration(color: Pa.b50, shape: BoxShape.circle),
               child: Center(child: PaIcon('arrowRight', size: 18, color: Pa.b700, strokeWidth: 2))));
-          // On a phone the web keeps one row and the name's column shrinks to a few letters, so the name breaks inside
-          // its words ("Universi-tatea „Alexan-dru…"). Here the name gets the card's width and the count goes under it.
-          if (box.maxWidth < 360) {
+          // The web keeps one row. On a narrow phone its name column shrinks until words break inside
+          // ("Universi-tatea"), so only there the name gets the card's width and the count goes under it.
+          double widthOf(String value, TextStyle style) {
+            final painter = TextPainter(text: TextSpan(text: value, style: DefaultTextStyle.of(context).style.merge(style)),
+                textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))..layout();
+            final width = painter.width;
+            painter.dispose();
+            return width;
+          }
+          final countWidth = math.max(widthOf(number.text, number.style!), widthOf(label.data!, label.style!));
+          final nameWidth = box.maxWidth - 52 - 16 - 16 - countWidth - 22 - 40;
+          final longestWord = str(university['university_name']).split(' ').map((word) => widthOf(word, nameStyle)).fold(0.0, math.max);
+          if (longestWord > nameWidth) {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [icon, const SizedBox(width: 16), Expanded(child: title)]),
               const SizedBox(height: 12),
@@ -796,8 +855,9 @@ class _PartnerCardState extends ConsumerState<_PartnerCard> {
           Container(
             width: 44, height: 44,
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: [
-              const BoxShadow(color: Colors.white, spreadRadius: 3),
+              // CSS paints its first shadow on top, Flutter its last: the white ring goes over the colored one.
               BoxShadow(color: partner ? const Color(0xFFA7F3D0) : Pa.b200, spreadRadius: 4),
+              const BoxShadow(color: Colors.white, spreadRadius: 3),
             ]),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
@@ -813,7 +873,7 @@ class _PartnerCardState extends ConsumerState<_PartnerCard> {
           const SizedBox(height: 10),
           if (mono.isNotEmpty || !partner)
             Text((mono.isEmpty ? d.t('pages.partners.organization') : mono).toUpperCase(),
-                style: PaType.monoLabel(size: 11.5, color: muted, weight: FontWeight.w400, height: 1.5).copyWith(letterSpacing: .92)),
+                style: PaType.monoLabel(size: 11.5, color: muted, weight: FontWeight.w400, height: 24 / 11.5).copyWith(letterSpacing: .92, leadingDistribution: TextLeadingDistribution.even)),
           const SizedBox(height: 3),
           Text(name, style: PaType.text(15, weight: FontWeight.w600, color: Pa.ink, height: 1.25)),
           if (sub.isNotEmpty && !_open) ...[
@@ -821,25 +881,22 @@ class _PartnerCardState extends ConsumerState<_PartnerCard> {
             Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: PaType.text(14, color: muted, height: 1.45)),
           ],
           if (partner)
-            AnimatedSize(
-              duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 280),
-              curve: const Cubic(.2, .8, .2, 1),
+            ExpandableSection(
+              open: _open,
               alignment: Alignment.topLeft,
-              child: _open
-                  ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const SizedBox(height: 12),
-                      if (sub.isNotEmpty) ...[Text(sub, style: PaType.text(15.5, color: muted, height: 1.55)), const SizedBox(height: 12)],
-                      if (str(row['address']).isNotEmpty) ...[
-                        PaPressable(
-                          onTap: () => openExternal('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(str(row['address']))}'),
-                          child: Text(d.t('pages.partners.map'), style: PaType.text(15.5, weight: FontWeight.w600, color: Pa.b700).copyWith(
-                              decoration: TextDecoration.underline, decorationColor: Pa.b700)),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      PaButton(d.t('pages.partners.useDiscount'), onTap: () => context.push('/login?redirect=/app/rewards')),
-                    ])
-                  : const SizedBox.shrink(),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const SizedBox(height: 12),
+                if (sub.isNotEmpty) ...[Text(sub, style: PaType.text(15.5, color: muted, height: 1.55)), const SizedBox(height: 12)],
+                if (str(row['address']).isNotEmpty) ...[
+                  PaPressable(
+                    onTap: () => openExternal('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(str(row['address']))}'),
+                    child: Text(d.t('pages.partners.map'), style: PaType.text(15.5, weight: FontWeight.w600, color: Pa.b700).copyWith(
+                        decoration: TextDecoration.underline, decorationColor: Pa.b700)),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                PaButton(d.t('pages.partners.useDiscount'), onTap: () => context.push('/login?redirect=/app/rewards')),
+              ]),
             ),
         ]),
       ),

@@ -143,7 +143,7 @@ class _SettingsHomeState extends ConsumerState<SettingsHomeScreen> {
         PaRow(subBlock: true, leading: const PaIco('doc'), title: d.s('settings.privacyPolicy'), onTap: () => context.push('/gdpr')),
       ]),
       group(d.s('settings.legal'), [
-        PaRow(subBlock: true, leading: const PaIco('doc'), title: d.s('settings.terms'), onTap: () => context.push('/settings/terms')),
+        PaRow(subBlock: true, leading: const PaIco('doc'), title: d.s('settings.terms'), onTap: () => context.push('/termeni')),
         PaRow(subBlock: true, leading: const PaIco('doc'), title: d.s('settings.cookiePolicy'), onTap: () => context.push('/cookies')),
       ]),
       PaList(snap: true, children: [

@@ -127,8 +127,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
               const SizedBox(width: 12),
               status,
               const SizedBox(width: 12),
-              AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 300), curve: Pa.ease,
-                  child: const PaIcon('down', size: 18, color: Pa.b300)),
+              MorphChevron(open: open, child: const PaIcon('down', size: 18, color: Pa.b300)),
             ]),
           ),
         ),
@@ -193,7 +192,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
             if (active && asMap(x['engagement']).isNotEmpty) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               mono(c('engagementTitle')),
               const SizedBox(height: 4),
-              Text('${c('engagement.${asMap(x['engagement'])['level']}')} · ${engagementLine(asMap(x['engagement']))}', style: PaType.sub),
+              AnimatedNumberText('${c('engagement.${asMap(x['engagement'])['level']}')} · ${engagementLine(asMap(x['engagement']))}', style: PaType.sub),
               const SizedBox(height: 4),
               Text(c('engagementHint'), style: PaType.hint),
             ]),
@@ -369,6 +368,7 @@ class _StudentParcursScreenState extends ConsumerState<StudentParcursScreen> {
         ]),
         verif,
         PaSegmented(
+          counting: true,
           items: [c('tabOrgs', {'n': memberships.length + pastOrgs.length}), c('tabEvents', {'n': eventRoles.length})],
           index: _tab == 'orgs' ? 0 : 1,
           onChanged: (i) => setState(() => _tab = i == 0 ? 'orgs' : 'events'),
@@ -431,9 +431,29 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
         const SizedBox(height: 14),
         PaMono(c('reason')),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (id, label) in reasons) PaChip(label, selected: _category == id, onTap: () => setState(() => _category = id)),
-        ]),
+        SlidingGroup(
+          index: reasons.indexWhere((r) => r.$1 == _category),
+          count: reasons.length,
+          tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+          indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+          builder: (context, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (i, (id, label)) in reasons.indexed)
+              tab(i, Semantics(selected: _category == id, child: PaPressable(
+                onTap: () => setState(() => _category = id),
+                scale: .96, semanticLabel: label,
+                child: Container(
+                  height: 40, padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    AnimatedDefaultTextStyle(
+                      duration: Motion.of(context, Motion.fast),
+                      style: PaType.text(14, weight: FontWeight.w600, color: _category == id ? Colors.white : Pa.b800, height: 1),
+                      child: Text(label),
+                    ),
+                  ]),
+                ),
+              ))),
+          ]),
+        ),
         const SizedBox(height: 14),
         _MaxLen(controller: _note, max: 500, child: PaTextField(label: c('note'), hint: c('notePh'), controller: _note, maxLines: 4)),
         const SizedBox(height: 14),

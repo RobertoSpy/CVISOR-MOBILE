@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n.dart';
 import '../common/organization_editors.dart';
+import '../common/profile_editor.dart' show paFieldDecoration, paFieldStyle, paLabeled;
 
 import '../../core/api/api.dart';
 import '../../core/exports/files.dart';
 import '../../core/exports/markup.dart';
 import '../../core/exports/pdf_document.dart';
 import '../../core/exports/preview.dart';
+import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/ui/select_field.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../student/contract_docs.dart';
@@ -98,6 +101,10 @@ class OrganizationRegisterScreen extends StatefulWidget {
 }
 
 class _RegisterState extends State<OrganizationRegisterScreen> {
+  late final _undo = UndoableDelete<int>()
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
   Map<String, dynamic> _legal = {};
   List<Map<String, dynamic>> _contracts = [], _volunteers = [];
   bool _loading = true, _acting = false;
@@ -107,6 +114,12 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
   void initState() {
     super.initState();
     if (volunteerContractsEnabled) _load();
+  }
+
+  @override
+  void dispose() {
+    _undo.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -157,25 +170,12 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
     }
   }
 
-  Future<bool> _confirm(String title, String description) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(title),
-          content: Text(description),
-          actions: [
-            PressScale(child: TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Anulează'),
-            )),
-            PressScale(child: FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Confirmă'),
-            )),
-          ],
-        ),
-      ) ??
-      false;
+  Future<bool> _confirm(String title, String description) => confirmSheet(
+    context,
+    title: title,
+    message: description,
+    confirm: 'Confirmă',
+  );
   List<Map<String, dynamic>> get _candidates {
     final open = _contracts
         .where((c) => c['status'] != 'terminated')
@@ -218,15 +218,17 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
   @override
   Widget build(BuildContext context) {
     if (!volunteerContractsEnabled) return const OrgBRegisterScreen();
-    final visible = _contracts
-        .where(
-          (c) =>
-              (_filter == 'all' || c['status'] == _filter) &&
-              '${_name(c)} ${c['student_email']} ${c['register_number']}'
-                  .toLowerCase()
-                  .contains(_query.toLowerCase()),
-        )
-        .toList();
+    final statuses = ['all', ...statusLabels.keys];
+    final visible = _undo.visible(
+      _contracts.where(
+        (c) =>
+            (_filter == 'all' || c['status'] == _filter) &&
+            '${_name(c)} ${c['student_email']} ${c['register_number']}'
+                .toLowerCase()
+                .contains(_query.toLowerCase()),
+      ),
+      (c) => toInt(c['id']),
+    );
     return PaPage(
       onRefresh: _load,
       children: [
@@ -276,7 +278,7 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
           if (_contracts.any((c) => c['certificate_requested_at'] != null))
             PaCard(
               pad: true,
-              child: Text(
+              child: AnimatedNumberText(
                 '${_contracts.where((c) => c['certificate_requested_at'] != null).length} cereri de certificat așteaptă eliberarea.',
               ),
             ),
@@ -332,140 +334,205 @@ class _RegisterState extends State<OrganizationRegisterScreen> {
             ],
           ),
           TextField(
-            decoration: const InputDecoration(
-              labelText: 'Caută voluntar sau număr',
-            ),
+            style: paFieldStyle,
+            decoration: paFieldDecoration(hint: 'Caută voluntar sau număr'),
             onChanged: (v) => setState(() => _query = v),
           ),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final value in ['all', ...statusLabels.keys])
-                ChoiceChip(
-                  label: Text(value == 'all' ? 'Toate' : statusLabels[value]!),
-                  selected: _filter == value,
-                  onSelected: (_) => setState(() => _filter = value),
-                ),
-            ],
+          SlidingGroup(
+            index: statuses.indexOf(_filter),
+            count: statuses.length,
+            indicator: BoxDecoration(
+              gradient: Pa.chipGradient,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            tabBackground: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: Pa.b100),
+            ),
+            builder: (_, tab) => Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (var i = 0; i < statuses.length; i++)
+                  tab(
+                    i,
+                    Semantics(
+                      selected: _filter == statuses[i],
+                      child: PaPressable(
+                        onTap: () => setState(() => _filter = statuses[i]),
+                        scale: 0.96,
+                        semanticLabel: statuses[i] == 'all'
+                            ? 'Toate'
+                            : statusLabels[statuses[i]]!,
+                        child: Container(
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          alignment: Alignment.center,
+                          child: Text(
+                            statuses[i] == 'all'
+                                ? 'Toate'
+                                : statusLabels[statuses[i]]!,
+                            style: PaType.text(
+                              14,
+                              weight: FontWeight.w600,
+                              color: _filter == statuses[i]
+                                  ? Colors.white
+                                  : Pa.b800,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           if (visible.isEmpty)
             const PaCard(
               pad: true,
               child: Text('Niciun contract la filtrele alese.'),
-            ),
-          for (final c in visible)
-            PaCard(
-              pad: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${c['register_number'] != null ? 'Nr. ${c['register_number']} · ' : ''}${_name(c)}',
-                    style: PaType.title,
-                  ),
-                  Text(statusLabels[c['status']] ?? str(c['status'])),
-                  Text(
-                    '${str(c['role_name'], 'Voluntar')} · ${docDay(c['start_date'])} – ${docDay(c['terminated_at'] ?? c['end_date'])}',
-                  ),
-                  if (c['certificate_requested_at'] != null)
-                    const Text('Certificat solicitat'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      PressScale(child: TextButton(
-                        onPressed: _acting
-                            ? null
-                            : () => _action(() async {
-                                final data = asMap(
-                                  await api.get('$_base/${c['id']}'),
-                                );
-                                if (context.mounted) {
-                                  await previewPdf(context, contractPdf(data));
-                                }
-                              }),
-                        child: const Text('Contract PDF'),
-                      )),
-                      if (c['status'] == 'draft') ...[
-                        PressScale(child: TextButton(
-                          onPressed: _acting
-                              ? null
-                              : () => _form('draft', contract: c),
-                          child: const Text('Editează'),
-                        )),
-                        PressScale(child: TextButton(
-                          onPressed: _acting || !truthy(_legal['complete'])
-                              ? null
-                              : () => _action(() async {
-                                  if (await _confirm(
-                                    'Semnezi și trimiți contractul?',
-                                    'Primește număr în registru și nu mai poate fi modificat.',
-                                  )) {
-                                    await api.post(
-                                      '$_base/org/${c['id']}/send',
-                                      {},
-                                    );
-                                    await _load();
-                                  }
-                                }),
-                          child: const Text('Semnează și trimite'),
-                        )),
-                        PressScale(child: TextButton(
-                          onPressed: _acting
-                              ? null
-                              : () => _action(() async {
-                                  if (await _confirm(
-                                    'Ștergi ciorna?',
-                                    'Ciorna neînregistrată se șterge definitiv.',
-                                  )) {
-                                    await api.delete('$_base/org/${c['id']}');
-                                    await _load();
-                                  }
-                                }),
-                          child: const Text('Șterge'),
-                        )),
-                      ],
-                      if (['active', 'terminated'].contains(c['status']) &&
-                          (c['volunteer_signed_at'] != null ||
-                              c['source'] == 'paper'))
-                        PressScale(child: TextButton(
-                          onPressed: _acting
-                              ? null
-                              : () => _form('certificate', contract: c),
-                          child: const Text('Certificat de voluntariat'),
-                        )),
-                      if ([
-                        'active',
-                        'awaiting_volunteer',
-                      ].contains(c['status']))
-                        PressScale(child: TextButton(
-                          onPressed: _acting
-                              ? null
-                              : () => _form('terminate', contract: c),
-                          child: const Text('Încetează'),
-                        )),
-                      for (final cert in asList(c['certificate_list']))
-                        PressScale(child: TextButton(
-                          onPressed: _acting
+            )
+          else
+            AnimatedReorderList<Map<String, dynamic>>(
+              items: visible,
+              keyOf: (c) => toInt(c['id']),
+              spacing: 12,
+              itemBuilder: (_, c) => PaCard(
+                pad: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${c['register_number'] != null ? 'Nr. ${c['register_number']} · ' : ''}${_name(c)}',
+                      style: PaType.title,
+                    ),
+                    Text(statusLabels[c['status']] ?? str(c['status'])),
+                    Text(
+                      '${str(c['role_name'], 'Voluntar')} · ${docDay(c['start_date'])} – ${docDay(c['terminated_at'] ?? c['end_date'])}',
+                    ),
+                    if (c['certificate_requested_at'] != null)
+                      const Text('Certificat solicitat'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        PaButton(
+                          'Contract PDF',
+                          kind: PaBtnKind.soft,
+                          size: PaBtnSize.sm,
+                          onTap: _acting
                               ? null
                               : () => _action(() async {
                                   final data = asMap(
-                                    await api.get(
-                                      '$_base/certificates/${cert['id']}',
-                                    ),
+                                    await api.get('$_base/${c['id']}'),
                                   );
                                   if (context.mounted) {
                                     await previewPdf(
                                       context,
-                                      certificatePdf(data),
+                                      contractPdf(data),
                                     );
                                   }
                                 }),
-                          child: Text('Certificat nr. ${cert['number']}'),
-                        )),
-                    ],
-                  ),
-                ],
+                        ),
+                        if (c['status'] == 'draft') ...[
+                          PaButton(
+                            'Editează',
+                            kind: PaBtnKind.soft,
+                            size: PaBtnSize.sm,
+                            onTap: _acting
+                                ? null
+                                : () => _form('draft', contract: c),
+                          ),
+                          PaButton(
+                            'Semnează și trimite',
+                            kind: PaBtnKind.soft,
+                            size: PaBtnSize.sm,
+                            onTap: _acting || !truthy(_legal['complete'])
+                                ? null
+                                : () => _action(() async {
+                                    if (await _confirm(
+                                      'Semnezi și trimiți contractul?',
+                                      'Primește număr în registru și nu mai poate fi modificat.',
+                                    )) {
+                                      await api.post(
+                                        '$_base/org/${c['id']}/send',
+                                        {},
+                                      );
+                                      await _load();
+                                    }
+                                  }),
+                          ),
+                          PaButton(
+                            'Șterge',
+                            kind: PaBtnKind.red,
+                            size: PaBtnSize.sm,
+                            onTap: _acting
+                                ? null
+                                : () => _undo.remove(
+                                    context,
+                                    toInt(c['id']),
+                                    message: 'Ciorna a fost ștearsă.',
+                                    commit: () async {
+                                      await api.delete('$_base/org/${c['id']}');
+                                      if (mounted) await _load();
+                                    },
+                                    onError: (e) => toast(
+                                      e is ApiError ? e.message : '$e',
+                                      error: true,
+                                    ),
+                                  ),
+                          ),
+                        ],
+                        if (['active', 'terminated'].contains(c['status']) &&
+                            (c['volunteer_signed_at'] != null ||
+                                c['source'] == 'paper'))
+                          PaButton(
+                            'Certificat de voluntariat',
+                            kind: PaBtnKind.soft,
+                            size: PaBtnSize.sm,
+                            onTap: _acting
+                                ? null
+                                : () => _form('certificate', contract: c),
+                          ),
+                        if ([
+                          'active',
+                          'awaiting_volunteer',
+                        ].contains(c['status']))
+                          PaButton(
+                            'Încetează',
+                            kind: PaBtnKind.soft,
+                            size: PaBtnSize.sm,
+                            onTap: _acting
+                                ? null
+                                : () => _form('terminate', contract: c),
+                          ),
+                        for (final cert in asList(c['certificate_list']))
+                          PaButton(
+                            'Certificat nr. ${cert['number']}',
+                            kind: PaBtnKind.soft,
+                            size: PaBtnSize.sm,
+                            onTap: _acting
+                                ? null
+                                : () => _action(() async {
+                                    final data = asMap(
+                                      await api.get(
+                                        '$_base/certificates/${cert['id']}',
+                                      ),
+                                    );
+                                    if (context.mounted) {
+                                      await previewPdf(
+                                        context,
+                                        certificatePdf(data),
+                                      );
+                                    }
+                                  }),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
         ],
@@ -694,47 +761,58 @@ class _ContractFormState extends State<_ContractForm> {
   };
   Widget _date(String name, String label, {bool required = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
-    child: TextFormField(
-      key: ValueKey(name),
-      controller: _c(name),
-      readOnly: true,
-      decoration: InputDecoration(
-        labelText: label,
-        suffixIcon: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!required && _c(name).text.isNotEmpty)
-              PressScale(child: TextButton(
-                onPressed: _busy
+    child: paLabeled(
+      label,
+      required: required,
+      TextFormField(
+        key: ValueKey(name),
+        controller: _c(name),
+        readOnly: true,
+        style: paFieldStyle,
+        decoration: paFieldDecoration().copyWith(
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!required && _c(name).text.isNotEmpty)
+                PaLinkButton(
+                  'Șterge data',
+                  onTap: _busy
+                      ? null
+                      : () => setState(() => _c(name).clear()),
+                ),
+              PaIconButton(
+                'calendar',
+                flat: true,
+                small: true,
+                iconSize: 18,
+                color: Pa.b700,
+                label: 'Alege data',
+                onTap: _busy
                     ? null
-                    : () => setState(() => _c(name).clear()),
-                child: const Text('Șterge data'),
-              )),
-            PressScale(child: IconButton(
-              icon: const Icon(Icons.calendar_month),
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      final value = await showDatePicker(
-                        context: context,
-                        initialDate:
-                            DateTime.tryParse(_c(name).text) ?? DateTime.now(),
-                        firstDate: DateTime(1900),
-                        lastDate: DateTime(2200),
-                      );
-                      if (value != null && mounted) {
-                        setState(
-                          () => _c(name).text = value
-                              .toIso8601String()
-                              .substring(0, 10),
+                    : () async {
+                        final value = await showDatePicker(
+                          context: context,
+                          initialDate:
+                              DateTime.tryParse(_c(name).text) ??
+                              DateTime.now(),
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime(2200),
                         );
-                      }
-                    },
-            )),
-          ],
+                        if (value != null && mounted) {
+                          setState(
+                            () => _c(name).text = value
+                                .toIso8601String()
+                                .substring(0, 10),
+                          );
+                        }
+                      },
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
         ),
+        validator: (v) => required && (v ?? '').isEmpty ? 'Alege data' : null,
       ),
-      validator: (v) => required && (v ?? '').isEmpty ? 'Alege data' : null,
     ),
   );
   Future<void> _save() async {
@@ -868,26 +946,39 @@ class _ContractFormState extends State<_ContractForm> {
             if (widget.contract != null)
               Text(_name(widget.contract!), style: PaType.title),
             if (['draft', 'paper'].contains(_mode) && widget.contract == null)
-              DropdownButtonFormField<int>(
-                initialValue: _student,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Voluntar'),
-                items: [
-                  for (final v in widget.volunteers)
-                    DropdownMenuItem(
-                      value: toInt(v['student_id']),
-                      child: Text(_name(v), overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (v) => setState(() => _selectStudent(v)),
-                validator: (v) => v == null ? 'Alege voluntarul' : null,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: paLabeled(
+                  'Voluntar',
+                  required: true,
+                  PaSelectField(
+                    initialValue: _student?.toString(),
+                    title: 'Voluntar',
+                    decoration: paFieldDecoration(),
+                    style: paFieldStyle,
+                    options: [
+                      for (final v in widget.volunteers)
+                        ('${toInt(v['student_id'])}', _name(v)),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(
+                            () => _selectStudent(
+                              v == null ? null : int.tryParse(v),
+                            ),
+                          ),
+                    validator: (v) =>
+                        v == null || v.isEmpty ? 'Alege voluntarul' : null,
+                  ),
+                ),
               ),
             if (_mode == 'bulk') ...[
-              Text('${_selected.length} selectați (maximum 200)'),
-              PressScale(child: TextButton(
-                onPressed: _busy
+              AnimatedNumberText('${_selected.length} selectați (maximum 200)'),
+              PaButton(
+                'Selectează / deselectează tot',
+                kind: PaBtnKind.soft,
+                size: PaBtnSize.sm,
+                onTap: _busy
                     ? null
                     : () => setState(() {
                         if (_selected.isNotEmpty) {
@@ -900,12 +991,16 @@ class _ContractFormState extends State<_ContractForm> {
                           );
                         }
                       }),
-                child: const Text('Selectează / deselectează tot'),
-              )),
+              ),
               for (final v in widget.volunteers)
                 PressScale(child: CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(_name(v)),
+                  activeColor: Pa.b600,
+                  checkboxShape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  side: const BorderSide(color: Pa.b200, width: 1.5),
+                  title: Text(_name(v), style: paFieldStyle),
                   value: _selected.contains(toInt(v['student_id'])),
                   onChanged: _busy
                       ? null
@@ -918,59 +1013,104 @@ class _ContractFormState extends State<_ContractForm> {
                           }
                         }),
                 )),
-              PressScale(child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Semnează și trimite imediat'),
-                subtitle: const Text(
-                  'Contractele primesc numere în registru și nu mai pot fi editate.',
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Semnează și trimite imediat',
+                            style: PaType.text(
+                              14,
+                              weight: FontWeight.w600,
+                              color: Pa.ink,
+                            ),
+                          ),
+                          Text(
+                            'Contractele primesc numere în registru și nu mai pot fi editate.',
+                            style: PaType.text(
+                              13,
+                              color: Pa.muted,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    PaSwitch(
+                      value: _send,
+                      label: 'Semnează și trimite imediat',
+                      onChanged: _busy || !truthy(widget.legal['complete'])
+                          ? null
+                          : (v) => setState(() => _send = v),
+                    ),
+                  ],
                 ),
-                value: _send,
-                onChanged: _busy || !truthy(widget.legal['complete'])
-                    ? null
-                    : (v) => setState(() => _send = v),
-              )),
+              ),
             ],
             if (_mode == 'paper') ...[
               const Text(
                 'Originalul semnat rămâne la organizație. Păstrează numărul și data din registrul vechi.',
               ),
-              TextFormField(
-                controller: _c('register_number'),
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Număr în registru',
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: paLabeled(
+                  'Număr în registru',
+                  required: true,
+                  TextFormField(
+                    controller: _c('register_number'),
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    style: paFieldStyle,
+                    decoration: paFieldDecoration(),
+                    validator: (v) {
+                      final n = int.tryParse(v ?? '');
+                      return n == null || n < 1 || n > 1000000
+                          ? 'Număr între 1 și 1000000'
+                          : null;
+                    },
+                  ),
                 ),
-                validator: (v) {
-                  final n = int.tryParse(v ?? '');
-                  return n == null || n < 1 || n > 1000000
-                      ? 'Număr între 1 și 1000000'
-                      : null;
-                },
               ),
               _date('registered_on', 'Data înregistrării'),
             ],
             if (_mode == 'terminate' || _mode == 'paper')
-              DropdownButtonFormField<String>(
-                initialValue: _endType,
-                isExpanded: true,
-                items: [
-                  for (final e in endLabels.entries)
-                    DropdownMenuItem(
-                      value: e.key,
-                      child: Text(e.value, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: _busy ? null : (v) => setState(() => _endType = v!),
-                decoration: const InputDecoration(labelText: 'Motiv legal'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: paLabeled(
+                  'Motiv legal',
+                  PaSelectField(
+                    initialValue: _endType,
+                    title: 'Motiv legal',
+                    style: paFieldStyle,
+                    options: [
+                      for (final e in endLabels.entries) (e.key, e.value),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) {
+                            if (v != null) setState(() => _endType = v);
+                          },
+                    decoration: paFieldDecoration(),
+                  ),
+                ),
               ),
             if (_mode == 'terminate') ...[
-              if (_endType == 'denunciation')
-                const Text(
+              ExpandableSection(
+                open: _endType == 'denunciation',
+                child: const Text(
                   'Denunțarea este motivată în scris. Preavizul de 15 zile este calculat de server.',
-                )
-              else
-                _date('ends_on', 'Data încetării (gol = azi)'),
+                ),
+              ),
+              ExpandableSection(
+                open: _endType != 'denunciation',
+                child: _date('ends_on', 'Data încetării (gol = azi)'),
+              ),
             ] else ...[
               _date(
                 _mode == 'certificate' ? 'period_start' : 'start_date',
@@ -986,37 +1126,48 @@ class _ContractFormState extends State<_ContractForm> {
             if (_mode == 'paper')
               _date('terminated_at', 'Data încetării (opțional)'),
             if (_mode == 'certificate')
-              TextFormField(
-                controller: _c('hours'),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: paLabeled(
+                  'Ore de voluntariat',
+                  required: true,
+                  TextFormField(
+                    controller: _c('hours'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    textInputAction: TextInputAction.next,
+                    style: paFieldStyle,
+                    decoration: paFieldDecoration(),
+                    validator: (v) {
+                      final n = _enteredHours;
+                      return n == null || !n.isFinite || n < 0 || n > 100000
+                          ? 'Ore între 0 și 100000'
+                          : null;
+                    },
+                  ),
                 ),
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Ore de voluntariat',
-                ),
-                validator: (v) {
-                  final n = _enteredHours;
-                  return n == null || !n.isFinite || n < 0 || n > 100000
-                      ? 'Ore între 0 și 100000'
-                      : null;
-                },
               ),
             for (final field in _fields)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: TextFormField(
-                  key: ValueKey(field.key),
-                  controller: _c(field.key),
-                  enabled: !_busy,
-                  maxLines: field.lines,
-                  maxLength: field.max,
-                  textInputAction: field.lines > 1 ? null : field == _fields.last ? TextInputAction.done : TextInputAction.next,
-                  onFieldSubmitted: field.lines == 1 && field == _fields.last ? (_) { if (!_busy) _save(); } : null,
-                  decoration: InputDecoration(labelText: field.label),
-                  validator: (v) => (v ?? '').trim().length < field.min
-                      ? 'Minimum ${field.min} caractere'
-                      : null,
+                child: paLabeled(
+                  field.label,
+                  required: field.min > 0,
+                  TextFormField(
+                    key: ValueKey(field.key),
+                    controller: _c(field.key),
+                    enabled: !_busy,
+                    maxLines: field.lines,
+                    maxLength: field.max,
+                    textInputAction: field.lines > 1 ? null : field == _fields.last ? TextInputAction.done : TextInputAction.next,
+                    onFieldSubmitted: field.lines == 1 && field == _fields.last ? (_) { if (!_busy) _save(); } : null,
+                    style: paFieldStyle,
+                    decoration: paFieldDecoration(counter: field.lines > 1),
+                    validator: (v) => (v ?? '').trim().length < field.min
+                        ? 'Minimum ${field.min} caractere'
+                        : null,
+                  ),
                 ),
               ),
             const SizedBox(height: 12),

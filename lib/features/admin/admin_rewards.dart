@@ -134,13 +134,16 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(color: s.on ? null : Pa.b50, gradient: s.on ? Ak.tagGrad : null, borderRadius: BorderRadius.circular(12)),
                       child: Column(children: [
-                        Text('Nv ${s.level}', style: PaType.text(11, weight: FontWeight.w600, color: s.on ? Pa.b800 : Pa.soft)),
-                        Text(s.label, style: PaType.disp(17, height: 1.3, color: s.on ? Pa.b800 : Pa.soft, tracking: 0)),
+                        Text('Nv ${s.level}', style: PaType.text(11, weight: FontWeight.w600, color: s.on ? Pa.b800 : Pa.soft, height: 1.5)),
+                        // The `<b>` sets no font-stretch: the display face at its normal width, on a 26px line.
+                        Text(s.label, style: PaType.disp(17, height: 26 / 17, color: s.on ? Pa.b800 : Pa.soft, tracking: 0).copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontVariations: const [FontVariation('wght', 700), FontVariation('wdth', 100), FontVariation('opsz', 17)])),
                       ]),
                     )),
                   ],
                 ]),
-                Text('${r['cards_sold']} carduri · ${r['redemptions_count']} folosiri${r['daily_limit_per_student'] != null ? ' · limită ${r['daily_limit_per_student']} / zi de student' : ' · fără limită zilnică'}${r['ends_at'] != null ? ' · până pe ${roDate(r['ends_at'], 'dd.MM.y')}' : ''}', style: akHint),
+                AnimatedNumberText('${r['cards_sold']} carduri · ${r['redemptions_count']} folosiri${r['daily_limit_per_student'] != null ? ' · limită ${r['daily_limit_per_student']} / zi de student' : ' · fără limită zilnică'}${r['ends_at'] != null ? ' · până pe ${roDate(r['ends_at'], 'dd.MM.y')}' : ''}', style: akHint),
                 Row(children: [
                   AkButton('Editează', small: true, kind: AkBtnKind.soft, icon: 'EditLine', onTap: () => _rewardSheet(r)),
                   const SizedBox(width: 8),
@@ -151,8 +154,11 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
     } else {
       content = _partners.isEmpty
           ? AkEmpty('Niciun partener încă. Adaugă o cafenea, un magazin sau un organizator.', action: AkButton('Partener nou', onTap: () => _partnerSheet(null)))
-          : Gap(gap: 12, children: [
-              for (final p in _partners) Opacity(opacity: truthy(p['is_active']) ? 1 : .6, child: AkCard(pad: true, child: Gap(gap: 12, children: [
+          : AnimatedReorderList<Map<String, dynamic>>(
+              items: _partners,
+              keyOf: (p) => '${p['id']}',
+              spacing: 12,
+              itemBuilder: (context, p) => Opacity(opacity: truthy(p['is_active']) ? 1 : .6, child: AkCard(pad: true, child: Gap(gap: 12, children: [
                 Row(children: [
                   AkAvatar(name: str(p['name']), url: str(p['logo_url'])),
                   const SizedBox(width: 12),
@@ -174,16 +180,17 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
                           const TextSpan(text: ' Editează partenerul și scrie e-mailul lui: primește contul și își alege parola.'),
                         ])),
                 ),
-                Text('${p['rewards_count']} recompense · ${p['redemptions_count']} folosiri', style: akHint),
+                AnimatedNumberText('${p['rewards_count']} recompense · ${p['redemptions_count']} folosiri', style: akHint),
                 Row(children: [
                   AkButton('Editează', small: true, kind: AkBtnKind.soft, icon: 'EditLine', onTap: () => _partnerSheet(p)),
                 ]),
               ]))),
-            ]);
+            );
     }
     return AkPage(onRefresh: _load, children: [
       AkHead(title: 'Recompense', back: const AkBack(href: '/admin/platform', label: 'Înapoi la platformă'), trailing: AkButton('Adaugă', small: true, icon: 'AddLine', onTap: _addChoice)),
       AkSeg<String>(
+        fit: true,
         value: _tab,
         options: [
           ('rewards', 'Recompense'),
@@ -365,7 +372,9 @@ class _RewardSheetState extends State<_RewardSheet> {
             for (var i = 0; i < _levels.length; i++) () {
               final l = _levels[i];
               final t = _tiers[l]!;
-              return Container(
+              return AnimatedContainer(
+                duration: Motion.of(context, Motion.fast),
+                curve: Motion.curve,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), border: Border.all(color: t.on ? Pa.b600 : Pa.line, width: cssBorder(context, 1.5))),
                 child: Gap(gap: 6, children: [
@@ -375,7 +384,7 @@ class _RewardSheetState extends State<_RewardSheet> {
                     Expanded(child: AkInput(controller: t.add, compact: true, enabled: t.on, hint: '0', keyboard: TextInputType.number, semanticLabel: 'Procent adăugat la nivelul $l', onChanged: (_) => setState(() {}))),
                     const SizedBox(width: 6), Text('%', style: akSub),
                   ]),
-                  Text(totals[i].total > 0 ? 'Total: ${totals[i].total}%' : 'Blocată', style: akHint),
+                  AnimatedNumberText(totals[i].total > 0 ? 'Total: ${totals[i].total}%' : 'Blocată', style: akHint),
                 ]),
               );
             }(),
@@ -716,8 +725,11 @@ class _PartnerProposalsState extends State<_PartnerProposals> {
         if (pending.isEmpty)
           const AkEmpty('Nicio propunere nouă de la parteneri.')
         else
-          Gap(gap: 12, children: [
-            for (final p in pending) () {
+          AnimatedReorderList<Map<String, dynamic>>(
+            items: pending,
+            keyOf: (p) => '${p['id']}',
+            spacing: 12,
+            itemBuilder: (context, p) {
               final kind = str(p['kind']);
               final terms = p['terms'] is Map ? asMap(p['terms']) : null;
               final reward = p['reward'] is Map ? asMap(p['reward']) : null;
@@ -760,8 +772,8 @@ class _PartnerProposalsState extends State<_PartnerProposals> {
                   AkButton('Respinge', small: true, kind: AkBtnKind.ghost, icon: 'CloseLine', onTap: () => _openReject(p)),
                 ]),
               ]));
-            }(),
-          ]),
+            },
+          ),
       ]),
       Gap(gap: 10, children: [
         Text('Ce au schimbat partenerii pe pagina lor', style: akLbl.copyWith(fontSize: 16)),
@@ -931,7 +943,11 @@ class _RewardStatsState extends State<_RewardStats> {
           title: 'Perioadă',
           footer: [AkButton('Gata', onTap: () => Navigator.of(ctx).pop())],
           children: [
-            AkChips(children: [for (final p in _presets) AkChip(p.$2, selected: _preset == p.$1, onTap: () => upd(() { _preset = p.$1; _r = _range(p.$1); }))]),
+            AkSlidingChips<String>(
+              value: _preset == 'custom' ? null : _preset,
+              options: _presets,
+              onChanged: (v) => upd(() { _preset = v; _r = _range(v); }),
+            ),
             Row(children: [
               Expanded(child: AkField(label: 'De la', child: AkDateField(title: 'De la', required: true, value: _r.from, max: _r.to, onChanged: (v) { if (v.isNotEmpty) upd(() { _preset = 'custom'; _r = (from: v, to: _r.to); }); }))),
               const SizedBox(width: 10),
@@ -963,7 +979,7 @@ class _RewardStatsState extends State<_RewardStats> {
       ]),
       if (_error.isNotEmpty) AkLoadFailed(message: _error, onRetry: _load)
       else if (s == null || t == null) const AkSkeletons(count: 3, height: 90)
-      else AnimatedOpacity(opacity: _loading ? .6 : 1, duration: const Duration(milliseconds: 200), child: Gap(children: [
+      else AnimatedOpacity(opacity: _loading ? .6 : 1, duration: Motion.of(context, const Duration(milliseconds: 200)), child: Gap(children: [
         AkGrid(children: [
           AkStat(n(t['redemptions']), 'folosiri la casă', color: Pa.b700),
           AkStat(n(t['cards_sold']), 'carduri vândute'),
@@ -977,13 +993,29 @@ class _RewardStatsState extends State<_RewardStats> {
           AkSeg<String>(small: true, value: _measure, options: const [('redemptions', 'Folosiri la casă'), ('cards_sold', 'Carduri vândute')], onChanged: (v) => setState(() => _measure = v)),
           ActivityChart(labels: [for (final b in buckets) b.label],
               series: [(label: _measure == 'redemptions' ? 'Folosiri' : 'Carduri', values: [for (final b in buckets) _measure == 'redemptions' ? b.redemptions : b.cards], b: _measure != 'redemptions')]),
-          PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => setState(() => _table = !_table), child: Text('Vezi ca tabel', style: akLbl.copyWith(color: Pa.b700)))),
-          if (_table) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 280), child: AkCard(flat: true, child: SingleChildScrollView(child: Column(children: [
-            for (var i = 0; i < buckets.length; i++) ...[
-              if (i > 0) const AkSep(),
-              AkRow(minHeight: 44, title: buckets[i].label, trailing: Text('${n(buckets[i].redemptions)} folosiri · ${n(buckets[i].cards)} carduri', style: akSub)),
-            ],
-          ])))),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            PressScale(child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _table = !_table),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Vezi ca tabel', style: akLbl.copyWith(color: Pa.b700)),
+                const SizedBox(width: 4),
+                MorphChevron(open: _table, child: const AkChevronDown(color: Pa.b700)),
+              ]),
+            )),
+            ExpandableSection(
+              open: _table,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 280), child: AkCard(flat: true, child: SingleChildScrollView(child: Column(children: [
+                  for (var i = 0; i < buckets.length; i++) ...[
+                    if (i > 0) const AkSep(),
+                    AkRow(minHeight: 44, title: buckets[i].label, trailing: Text('${n(buckets[i].redemptions)} folosiri · ${n(buckets[i].cards)} carduri', style: akSub)),
+                  ],
+                ])))),
+              ),
+            ),
+          ]),
         ])),
         AkSec(kicker: 'Pe parteneri', children: [
           AkList(children: asList(s['partners']).isEmpty ? [const AkEmpty('Niciun partener încă.', card: false)] : [

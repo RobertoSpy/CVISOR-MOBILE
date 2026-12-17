@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart' show CssText;
 import 'admin_home.dart' show refreshSignals;
@@ -50,12 +51,17 @@ class _AdminUniversitiesScreenState extends ConsumerState<AdminUniversitiesScree
       else if (list == null) const AkSkeletons(count: 4, height: 64)
       else if (list.isEmpty) const AkEmpty('Nicio universitate încă.')
       else AkList(children: [
-        for (final u in list) AkRow(
-          onTap: () => _open(u),
-          leading: AkAvatar(name: str(u['short_name']).isNotEmpty ? str(u['short_name']) : str(u['university_name']), color: truthy(u['is_active']) ? Pa.b600 : Pa.b300),
-          title: str(u['short_name']).isNotEmpty ? str(u['short_name']) : str(u['university_name']), bold: true, clipTitle: true, clipSub: true,
-          sub: '${_domains(u).join(', ')} · ${toInt(u['faculty_count'])} facultăți · ${toInt(u['verified_students'])} verificați',
-          trailing: AkTag(truthy(u['is_active']) ? 'Activă' : 'Inactivă', kind: truthy(u['is_active']) ? AkTagKind.ok : AkTagKind.plain),
+        AnimatedReorderList<Map<String, dynamic>>(
+          items: list,
+          keyOf: (u) => '${u['id']}',
+          separator: const AkSep(),
+          itemBuilder: (context, u) => AkRow(
+            onTap: () => _open(u),
+            leading: AkAvatar(name: str(u['short_name']).isNotEmpty ? str(u['short_name']) : str(u['university_name']), color: truthy(u['is_active']) ? Pa.b600 : Pa.b300),
+            title: str(u['short_name']).isNotEmpty ? str(u['short_name']) : str(u['university_name']), bold: true, clipTitle: true, clipSub: true,
+            sub: '${_domains(u).join(', ')} · ${toInt(u['faculty_count'])} facultăți · ${toInt(u['verified_students'])} verificați',
+            trailing: AkTag(truthy(u['is_active']) ? 'Activă' : 'Inactivă', kind: truthy(u['is_active']) ? AkTagKind.ok : AkTagKind.plain),
+          ),
         ),
       ]),
     ]);
@@ -71,6 +77,9 @@ class _UniversitySheet extends StatefulWidget {
 }
 
 class _UniversitySheetState extends State<_UniversitySheet> {
+  // A removed draft row can be put back for a few seconds (rule 13).
+  final _undo = UndoableDelete<Object>();
+
   late String _name = str(widget.university?['university_name']), _short = str(widget.university?['short_name']), _city = str(widget.university?['city']);
   late final List<TextEditingController> _domainsC = [
     for (final d in (widget.university != null ? _domains(widget.university!) : <String>[])) TextEditingController(text: d),
@@ -89,7 +98,7 @@ class _UniversitySheetState extends State<_UniversitySheet> {
   }
 
   @override
-  void dispose() { for (final c in _domainsC) { c.dispose(); } super.dispose(); }
+  void dispose() { _undo.dispose(); for (final c in _domainsC) { c.dispose(); } super.dispose(); }
 
   void _fill(Map<String, dynamic>? e) {
     if (e == null) return;
@@ -143,7 +152,7 @@ class _UniversitySheetState extends State<_UniversitySheet> {
           Expanded(child: AkField(label: 'Oraș', child: AkCombobox(strict: true, value: _city, maxLength: 100, hint: 'Iași',
               options: [for (final c in _cities) (value: c, sub: null)], onChanged: (v) => setState(() => _city = v)))),
         ]),
-        AkField(label: 'Domenii de email pentru studenți', child: Gap(gap: 6, children: [
+        AkField(label: 'Domenii de email pentru studenți', child: AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, clipBehavior: Clip.none, child: Gap(gap: 6, children: [
           for (var i = 0; i < _domainsC.length; i++) Row(children: [
             Text('@', style: akSub),
             const SizedBox(width: 8),
@@ -154,13 +163,19 @@ class _UniversitySheetState extends State<_UniversitySheet> {
                 })),
             const SizedBox(width: 8),
             AkIconButton('DeleteBin6Line', label: 'Șterge domeniul ${i + 1}', enabled: _domainsC.length > 1,
-                onTap: () => setState(() => _domainsC.removeAt(i).dispose())),
+                onTap: () {
+                  final domain = _domainsC[i];
+                  setState(() => _domainsC.removeAt(i));
+                  _undo.remove(context, domain, message: 'Domeniu șters', commit: () async => WidgetsBinding.instance.addPostFrameCallback((_) => domain.dispose()), restore: () {
+                    if (mounted) setState(() => _domainsC.insert(i.clamp(0, _domainsC.length), domain));
+                  });
+                }),
           ]),
           Align(alignment: Alignment.centerLeft, child: AkButton('Încă un domeniu', small: true, kind: AkBtnKind.soft, icon: 'AddLine', enabled: _domainsC.length < 50,
               onTap: () => setState(() => _domainsC.add(TextEditingController())))),
           Text('Doar partea de după @, câte unul pe rând.', style: akHint),
           if (removed.isNotEmpty) AkAlert('Scoți ${removed.map((d) => '@$d').join(', ')}. Studenții deja verificați își păstrează statutul.', amber: true),
-        ])),
+        ]))),
         AkCheck(title: 'Activă', hint: 'Acceptă verificări noi de studenți', value: _active, onChanged: (v) => setState(() => _active = v)),
       ],
     );

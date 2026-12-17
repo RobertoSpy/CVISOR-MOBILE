@@ -53,3 +53,6 @@ app.*.map.json
 # Build produced while checking iOS
 /verification/ios-ci/build/
 /android/build/
+
+# Google OAuth client secrets never go into the repository
+client_secret*.json

@@ -141,7 +141,9 @@ class RegAccess {
 
 /// Loads with [load] and draws [builder]; keeps the last data while it is read again.
 class RegLoad<T> extends StatefulWidget {
-  const RegLoad({super.key, required this.load, required this.builder, this.waiting});
+  const RegLoad({super.key, required this.load, required this.builder, this.waiting, this.reloadKey});
+  /// A change of it (a filter) reads again over the data on screen, so the rows move instead of being replaced.
+  final Object? reloadKey;
   /// Frames the skeleton and the error, for a page that has nothing else to show until the data is read.
   final Widget Function(Widget child)? waiting;
   final Future<T> Function() load;
@@ -157,6 +159,12 @@ class _RegLoadState<T> extends State<RegLoad<T>> {
   int _run = 0;
   @override
   void initState() { super.initState(); _load(); }
+  @override
+  void didUpdateWidget(RegLoad<T> old) {
+    super.didUpdateWidget(old);
+    if (old.reloadKey != widget.reloadKey) _load();
+  }
+
   Future<void> _load() async {
     final run = ++_run;
     try {
@@ -167,8 +175,11 @@ class _RegLoadState<T> extends State<RegLoad<T>> {
     }
   }
 
+  // Rule 4: what arrives grows out of the skeleton instead of jumping in.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, clipBehavior: Clip.none, child: _content(context));
+
+  Widget _content(BuildContext context) {
     final frame = widget.waiting ?? (Widget child) => child;
     if (_error != null) return frame(PaError(message: regError(_error!, 'Nu am putut încărca datele.'), onRetry: () { setState(() { _error = null; _has = false; _data = null; }); _load(); }));
     if (!_has) return frame(const Column(children: [PaSkeleton(height: 84), SizedBox(height: 12), PaSkeleton(height: 84)]));
@@ -236,16 +247,24 @@ class RegCards extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) {
-    if (children.isEmpty) return const SizedBox.shrink();
-    if (!RegLines.on(context)) return RegCol(children);
+    // Rules 10 and 13: keyed cards move to their new place, and one that leaves collapses.
+    if (!RegLines.on(context)) return _moving(children, spacing: 12);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: Pa.shadow),
-      child: _InLines(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        for (final (i, c) in children.indexed) ...[if (i > 0) const Divider(height: 1, thickness: 1, color: Pa.line), c],
-      ])),
+      child: _InLines(child: _moving(children, separator: const Divider(height: 1, thickness: 1, color: Pa.line))),
     );
   }
+}
+
+/// A column of keyed widgets that moves them when their order changes; a child without a key keeps its position,
+/// and a key met twice is told apart, so two rows never share one state.
+Widget _moving(List<Widget> children, {double spacing = 0, Widget? separator}) {
+  final seen = <Object>{};
+  final items = <(Object, Widget)>[
+    for (final (i, c) in children.indexed) (seen.add(c.key ?? i) ? c.key ?? i : (c.key, i), c),
+  ];
+  return AnimatedReorderList<(Object, Widget)>(items: items, keyOf: (e) => e.$1, spacing: spacing, separator: separator, itemBuilder: (_, e) => e.$2);
 }
 
 /// The cards of a [RegCards] block in [RegLines]: drawn as lines, not as cards of their own.
@@ -337,7 +356,9 @@ class RegFilter extends StatelessWidget {
 
 /// ShowMore (kit.tsx): the first [step] items, then „Vezi mai multe (încă n din total)” adds [step] more.
 class RegShowMore<T> extends StatefulWidget {
-  const RegShowMore({super.key, required this.items, required this.builder, this.step = 20});
+  const RegShowMore({super.key, required this.items, required this.builder, this.step = 20, this.resetKey});
+  /// A change of it (a filter) goes back to the first [step] items.
+  final Object? resetKey;
   final List<T> items;
   final int step;
   final Widget Function(List<T> shown) builder;
@@ -348,7 +369,15 @@ class RegShowMore<T> extends StatefulWidget {
 class _RegShowMoreState<T> extends State<RegShowMore<T>> {
   late int _count = widget.step;
   @override
-  Widget build(BuildContext context) {
+  void didUpdateWidget(RegShowMore<T> old) {
+    super.didUpdateWidget(old);
+    if (old.resetKey != widget.resetKey) _count = widget.step;
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, clipBehavior: Clip.none, child: _list());
+
+  Widget _list() {
     final items = widget.items;
     final left = items.length - _count;
     final shown = left > 0 ? items.sublist(0, _count) : items;
@@ -378,12 +407,14 @@ class RegCheck extends StatelessWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: minHeight),
               child: Row(children: [
-                Container(
-                  width: 13, height: 13, margin: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(color: value ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(2.5), border: Border.all(color: value ? Pa.b600 : const Color(0xFF767676))),
-                  child: value ? const Center(child: PaIcon('check', size: 11, color: Colors.white)) : null,
+                // hub.css: the app's own box, 22 with a 7 radius, b200 outline, filled b600 with a white tick.
+                AnimatedContainer(
+                  duration: Motion.of(context, Motion.fast), curve: Motion.curve,
+                  width: 22, height: 22,
+                  decoration: BoxDecoration(color: value ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(7), border: Border.all(color: value ? Pa.b600 : const Color(0xFFBFDBFE), width: 1.5)),
+                  child: Center(child: MorphIcon(child: value ? const PaIcon('check', key: ValueKey('on'), size: 16, color: Colors.white) : const SizedBox(key: ValueKey('off')))),
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 12),
                 Expanded(child: Text(label, style: PaType.text(16, color: Pa.ink, height: 1.5))),
               ]),
             ),
@@ -422,9 +453,27 @@ class RegChips extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final e in items) PaChip(e.$2, selected: e.$1 == value, onTap: () => onChanged(e.$1)),
-      ]);
+  Widget build(BuildContext context) => SlidingGroup(
+        index: items.indexWhere((e) => e.$1 == value),
+        count: items.length,
+        indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+        tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+        builder: (_, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+          for (var i = 0; i < items.length; i++)
+            tab(i, Semantics(
+              selected: items[i].$1 == value,
+              child: PaPressable(
+                onTap: () => onChanged(items[i].$1),
+                scale: 0.96,
+                semanticLabel: items[i].$2,
+                child: Container(
+                  height: 40, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center,
+                  child: Text(items[i].$2, style: PaType.text(14, weight: FontWeight.w600, color: items[i].$1 == value ? Colors.white : Pa.b800, height: 1)),
+                ),
+              ),
+            )),
+        ]),
+      );
 }
 
 // ── Forms ───────────────────────────────────────────────────────────────────
@@ -581,6 +630,8 @@ class _RegFormState extends State<RegForm> {
   Widget _field(RegField f) {
     Widget labelled(Widget child) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text.rich(TextSpan(text: f.label, style: PaType.text(14, weight: FontWeight.w600), children: [
+            // A field that must be filled says so with a red asterisk.
+            if (f.required) TextSpan(text: ' *', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFFDC2626))),
             if (!f.required && !f.label.contains('opțional')) TextSpan(text: ' (opțional)', style: PaType.hint),
           ])), const SizedBox(height: 6), child,
           if (f.hint != null) ...[const SizedBox(height: 4), Text(f.hint!, style: PaType.hint)],
@@ -621,17 +672,29 @@ class _RegFormState extends State<RegForm> {
       ?widget.header,
       if (widget.note != null) PaNote(widget.note, tone: PaNoteTone.blue),
       for (final f in widget.fields)
-        if (f.visible == null || f.visible!(loose))
+        if (f.visible == null)
           Column(key: _fieldKeys[f.key], crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _field(f),
             if (_invalidField == f.key && _error != null)
               Padding(padding: const EdgeInsets.only(top: 6), child: PaNote(_error, tone: PaNoteTone.red)),
-          ]),
+          ])
+        else
+          ExpandableSection(
+            open: f.visible!(loose),
+            child: f.visible!(loose)
+                ? Column(key: _fieldKeys[f.key], crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    _field(f),
+                    if (_invalidField == f.key && _error != null)
+                      Padding(padding: const EdgeInsets.only(top: 6), child: PaNote(_error, tone: PaNoteTone.red)),
+                  ])
+                : const SizedBox.shrink(),
+          ),
       if (!widget.pinAction && _invalidField == null && _error != null) PaNote(_error, tone: PaNoteTone.red),
       if (!widget.pinAction) action,
     ]);
-    if (!widget.pinAction) return body;
-    return PaSheetFormBody(child: body, action: RegCol([
+    final grown = AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, clipBehavior: Clip.none, child: body);
+    if (!widget.pinAction) return grown;
+    return PaSheetFormBody(child: grown, action: RegCol([
       if (_invalidField == null && _error != null) PaNote(_error, tone: PaNoteTone.red),
       action,
     ]));

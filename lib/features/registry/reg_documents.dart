@@ -7,6 +7,7 @@ import '../../core/files.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/custom_select.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart';
@@ -14,7 +15,8 @@ import 'reg_kit.dart';
 import 'reg_nav.dart';
 import 'reg_report.dart';
 import 'reg_text_sheet.dart';
-import 'sheet/sheet_editors.dart' show openCertificateSheet;
+import 'sheet/document_sheet.dart';
+import 'sheet/sheet_editors.dart' show ActivityReport, openCertificateSheet;
 import 'signature_pad.dart';
 
 // Issued documents, attestations, the letterhead and the templates.
@@ -124,10 +126,14 @@ class _OrgDocumentsState extends State<OrgDocuments> {
       Text('Tot ce s-a emis, pentru control și export. Un document nou îl emiți din dosarul voluntarului (Documente → Document nou); un rând de aici te duce acolo.', style: PaType.hint.copyWith(height: 1.4)),
       RegFilter('Tipul documentului', field: true, controlWidth: 200, value: _kind, options: [('', 'Toate'), ...optionsOf(documentKindLabels)], onChanged: (v) => setState(() => _kind = v)),
       RegLoad<List<Map<String, dynamic>>>(
-        key: ValueKey('docs-$_kind-$_refresh'),
+        key: ValueKey('docs-$_refresh'),
+        reloadKey: _kind,
         load: () async => asList(asMap(await regApi.get(regPath(widget.access.orgId, 'documents'), {'kind': _kind.isEmpty ? null : _kind}))['documents']),
-        builder: (context, rows, reload) => rows.isEmpty ? PaCard(pad: true, child: Text('Nimic aici încă.', style: PaType.sub)) : PaList(children: [
-          for (final d in rows) RegRow(
+        builder: (context, rows, reload) => rows.isEmpty ? PaCard(pad: true, child: Text('Nimic aici încă.', style: PaType.sub)) : PaCard(child: AnimatedReorderList<Map<String, dynamic>>(
+          items: rows,
+          keyOf: (d) => toInt(d['id']),
+          separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+          itemBuilder: (_, d) => RegRow(
             number: '${d['number'] ?? '—'}', numberSub: fmtDay(d['issued_on']), title: documentKindLabels[d['kind']] ?? str(d['kind']),
             sub: d['total_minutes'] == null ? '' : fmtMinutes(d['total_minutes']),
             period: str(d['person_name'], d['kind'] == 'org_report' ? 'Toată organizația' : ''),
@@ -140,7 +146,7 @@ class _OrgDocumentsState extends State<OrgDocuments> {
               }
             },
           ),
-        ]),
+        )),
       ),
     ]);
   }
@@ -492,13 +498,27 @@ class _OrgTemplatesState extends State<OrgTemplates> {
     return ctrl;
   }
 
-  Future<({Map<String, dynamic> templates, Map<String, dynamic> texts, Map<String, dynamic>? form})> _load(_TemplateDocSpec doc) async {
+  /// Where each document's sheet comes from (a key of `loadSheets`, the part of the volunteer form).
+  static const _sheetOf = <String, (String, int?)>{
+    'contract': ('contract', null), 'annex1': ('fisa', 0), 'annex2': ('fisa', 1), 'annex3': ('fisa', 2),
+    'certificate': ('certificat', null), 'report': ('raport', null), 'amendment': ('amendment', null),
+  };
+  /// The sheet's blocks that are the organization's text (React ON_SHEET).
+  static const _onSheet = {'contract_rights': 'rights_obligations', 'contract_protection': 'protection'};
+
+  Future<({Map<String, dynamic> templates, Map<String, dynamic> texts, Map<String, dynamic>? form, Map<String, dynamic> legal, Map<String, SheetTemplate> sheets})> _load(_TemplateDocSpec doc) async {
+    final sheets = await loadSheets();
     final res = await Future.wait<dynamic>([
       regApi.get(regPath(widget.access.orgId, 'templates')),
       regApi.get(regPath(widget.access.orgId, 'texts')),
       if (doc.formKind != null) regApi.get(regPath(widget.access.orgId, 'forms/${doc.formKind}/text')).catchError((Object _) => null),
     ]);
+    final legal = widget.access.isOrg
+        ? asMap(await regApi.get('/api/volunteer-contracts/org/legal').catchError((Object _) => null))
+        : const <String, dynamic>{};
     return (
+      legal: legal,
+      sheets: sheets,
       templates: asMap(res[0]),
       texts: asMap(res[1]),
       form: res.length > 2 && res[2] != null ? asMap(res[2]) : null,
@@ -509,7 +529,7 @@ class _OrgTemplatesState extends State<OrgTemplates> {
   Widget build(BuildContext context) {
     final doc = _doc;
     final formKind = doc.formKind;
-    return RegLoad<({Map<String, dynamic> templates, Map<String, dynamic> texts, Map<String, dynamic>? form})>(
+    return RegLoad<({Map<String, dynamic> templates, Map<String, dynamic> texts, Map<String, dynamic>? form, Map<String, dynamic> legal, Map<String, SheetTemplate> sheets})>(
       key: ValueKey('tpl-${doc.id}-$_refresh'),
       load: () => _load(doc),
       builder: (context, data, reload) {
@@ -526,6 +546,30 @@ class _OrgTemplatesState extends State<OrgTemplates> {
         final formFields = form != null ? asList(form['fields']) : const <Map<String, dynamic>>[];
         final blocks = formKind != null ? (_formDrafts[formKind] ?? ownBlocks) : null;
         final hasFormDraft = formKind != null && _formDrafts.containsKey(formKind);
+        final sheetRef = _sheetOf[doc.id];
+        final sheet = sheetRef == null ? null : sheetRef.$2 == null ? data.sheets[sheetRef.$1] : data.sheets[sheetRef.$1]?.parts[sheetRef.$2!];
+        String textOf(String key) => _textDirty[key] ?? str(ownTexts[key]?['body']);
+        final legal = data.legal, orgSettings = widget.access.settings;
+        final sheetValues = <String, String>{
+          'org_name': str(legal['legal_name']), 'org_office': str(legal['registered_office']), 'org_fiscal_code': str(legal['fiscal_code']),
+          'legal_rep_name': str(legal['legal_rep_name']), 'legal_rep_title': str(legal['legal_rep_title']),
+          'org_signing_label': str(legal['name'] ?? legal['legal_name']),
+          'coordinator_name': str(legal['volunteer_coordinator']), 'coordinator_title': str(legal['volunteer_coordinator_title'] ?? 'Coordonator'),
+          'org_iban': str(orgSettings['iban']), 'org_bank': str(orgSettings['bank_name']), 'org_email': str(orgSettings['contact_email']),
+          'contract_rights': textOf('rights_obligations'), 'contract_protection': textOf('protection'),
+        };
+        const fromLegal = {'org_name', 'org_office', 'org_fiscal_code', 'legal_rep_name', 'legal_rep_title', 'org_signing_label', 'coordinator_name', 'coordinator_title'};
+        const fromSettings = {'org_iban', 'org_bank', 'org_email'};
+        SlotDef slotFor(String key) {
+          final text = _onSheet[key];
+          if (text != null && canEdit) {
+            final max = ownTexts[text]?['max'];
+            return SlotDef(_textKeyLabels[text] ?? text, edit: 'rich', required: true, maxLength: max == null ? null : toInt(max));
+          }
+          return SlotDef(key, source: fromLegal.contains(key)
+              ? 'Datele legale ale organizației (Date → Organizația)'
+              : fromSettings.contains(key) ? 'Setările registrului' : 'Se completează pe fiecare document');
+        }
 
         Future<void> seePdf() async {
           if (formKind != null && blocks != null) {
@@ -612,7 +656,7 @@ class _OrgTemplatesState extends State<OrgTemplates> {
               ),
             ]),
             RegActions([
-              RegAction('Vezi PDF-ul', seePdf, icon: 'eye'),
+              RegAction('Vezi PDF-ul', seePdf),
               if (canEdit && changedTexts.isNotEmpty) RegAction('Salvează', saveTexts, kind: PaBtnKind.blue),
               if (canEdit && form != null && blocks == null && formKind != null)
                 PaButton(
@@ -664,7 +708,8 @@ class _OrgTemplatesState extends State<OrgTemplates> {
                   ]),
                   if (custom && str(x?['updated_by_name']).isNotEmpty && x?['updated_at'] != null)
                     Text('Modificat de ${x!['updated_by_name']}, ${fmtDay(x['updated_at'])}', style: PaType.hint),
-                  if (canEdit)
+                  // A text with its line on the paper is written there, on the sheet below.
+                  if (canEdit && !_onSheet.containsValue(k))
                     PaTextField(
                       label: 'Textul vostru',
                       controller: ctrl,
@@ -685,6 +730,26 @@ class _OrgTemplatesState extends State<OrgTemplates> {
               fields: formFields,
               editable: canEdit,
               onChange: (next) => setState(() => _formDrafts[formKind] = next),
+            )
+          else if (sheet != null)
+            DocumentSheet(
+              key: ValueKey('tpl-sheet-${doc.id}'),
+              template: sheet,
+              slots: {for (final key in sheet.slots) key: slotFor(key)},
+              values: sheetValues,
+              label: doc.label,
+              onChanged: canEdit && doc.texts.any(_onSheet.containsValue)
+                  ? (key, value) {
+                      final text = _onSheet[key];
+                      if (text != null) setState(() => _textDirty[text] = value);
+                    }
+                  : null,
+              after: doc.id == 'report'
+                  ? ActivityReport(
+                      grid: sheet.paper.first.table!, rows: const [], total: 0,
+                      skills: textOf('skills').isEmpty ? 'Necompletat: se propune din activități' : textOf('skills'),
+                      evaluation: textOf('evaluation'), values: sheetValues)
+                  : null,
             )
           else if (doc.id == 'attestation')
             PaCard(pad: true, child: Text('Adeverința se scrie la emitere, după scopul ei. Apăsați „Vezi PDF-ul” ca să vedeți cum arată.', style: PaType.sub)),
@@ -768,7 +833,7 @@ class VerifyDocumentScreen extends StatelessWidget {
                   ]),
                   child: Column(children: [
                     // `ui-heading`: text-3xl, font-black, leading-tight.
-                    Text(title, textAlign: TextAlign.center, style: PaType.disp(30, weight: FontWeight.w900, height: 1.25, color: Colors.white, tracking: -.025)),
+                    Text(title, textAlign: TextAlign.center, style: PaType.text(30, weight: FontWeight.w900, height: 1.25, color: Colors.white, tracking: -.75)),
                     const SizedBox(height: 8),
                     Text(text, textAlign: TextAlign.center, style: PaType.text(14, color: Colors.white, height: 20 / 14)),
                   ]),

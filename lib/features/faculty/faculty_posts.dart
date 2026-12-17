@@ -116,6 +116,7 @@ class _FacultyPostsScreenState extends ConsumerState<FacultyPostsScreen> {
         PaButton(fe('newPost'), icon: 'plus', size: PaBtnSize.sm, onTap: _openCreate),
       ]),
       PaSegmented(
+        counting: true,
         items: [for (final s in ['active', 'archived']) '${s == 'active' ? ev('active') : ev('archived')}${_status == s && !_loading ? ' · ${_posts.length}' : ''}'],
         index: _status == 'active' ? 0 : 1,
         onChanged: (i) { setState(() => _status = i == 0 ? 'active' : 'archived'); _load(); },

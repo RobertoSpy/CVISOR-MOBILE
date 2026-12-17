@@ -8,7 +8,7 @@ import '../../core/ui/custom_select.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart';
-import '../student/form_kit.dart' show UiDatePicker;
+import '../organization/org_b_common.dart' show OrgBDateField;
 import 'reg_kit.dart';
 import 'reg_import_preview.dart';
 import '../../core/ui/motion.dart';
@@ -45,13 +45,18 @@ class OrgDelegations extends StatelessWidget {
         builder: (context, rows, reload) => RegCol([
           RegHead('Delegări', actions: [RegAction('Delegare nouă', () async { if (await _new(context)) await reload(); }, kind: PaBtnKind.blue)]),
           const PaNote('Rolurile au permisiuni implicite. Aici adaugi sau scoți excepții. Se pierd la schimbarea rolului sau la plecare.', tone: PaNoteTone.blue),
-          if (rows.isEmpty) const RegEmpty('lock', 'Nicio excepție'),
-          for (final d in rows) RegCard(
-            title: str(d['student_name']), status: d['revoked_at'] != null ? ('Revocată', PaStTone.off) : d['effect'] == 'deny' ? ('Interzice', PaStTone.bad) : ('Permite', PaStTone.ok),
-            lines: ['${permissionLabels[d['permission']] ?? d['permission']} · ${str(d['department_name'], str(d['opportunity_title'], 'Toată organizația'))}', str(d['org_role'])],
-            actions: [if (d['revoked_at'] == null) RegAction('Revocă', () async {
-              if (await confirmSheet(context, title: 'Revoci delegarea?', confirm: 'Revocă', danger: true)) { await regApi.delete<dynamic>(regPath(access.orgId, 'delegations/${d['id']}')); await reload(); }
-            }, kind: PaBtnKind.red)],
+          if (rows.isEmpty) const RegEmpty('lock', 'Nicio excepție')
+          else AnimatedReorderList<Map<String, dynamic>>(
+            items: rows,
+            keyOf: (d) => d['id'] ?? '${d['student_id']}-${d['permission']}',
+            spacing: 12,
+            itemBuilder: (_, d) => RegCard(
+              title: str(d['student_name']), status: d['revoked_at'] != null ? ('Revocată', PaStTone.off) : d['effect'] == 'deny' ? ('Interzice', PaStTone.bad) : ('Permite', PaStTone.ok),
+              lines: ['${permissionLabels[d['permission']] ?? d['permission']} · ${str(d['department_name'], str(d['opportunity_title'], 'Toată organizația'))}', str(d['org_role'])],
+              actions: [if (d['revoked_at'] == null) RegAction('Revocă', () async {
+                if (await confirmSheet(context, title: 'Revoci delegarea?', confirm: 'Revocă', danger: true)) { await regApi.delete<dynamic>(regPath(access.orgId, 'delegations/${d['id']}')); await reload(); }
+              }, kind: PaBtnKind.red)],
+            ),
           ),
         ]),
       );
@@ -104,10 +109,9 @@ String _actorLine(Map<String, dynamic> e) {
 
 String _auditLabel(Map<String, dynamic> e) {
   final action = str(e['action']);
-  // The server sends the Romanian label of every action; the local table covers an older server.
+  // The site's wording (copy/ro.json auditActions) wins; the server's label covers an action the table lacks.
   final label = str(e['action_label']);
-  if (label.isNotEmpty) return label;
-  return _auditActions[action] ?? '${_auditResources[e['resource_type']] ?? str(e['resource_type'])} · ${action.split('.').last.replaceAll('_', ' ')}';
+  return _auditActions[action] ?? (label.isNotEmpty ? label : '${_auditResources[e['resource_type']] ?? str(e['resource_type'])} · ${action.split('.').last.replaceAll('_', ' ')}');
 }
 
 class _AuditLogState extends State<AuditLog> {
@@ -115,47 +119,50 @@ class _AuditLogState extends State<AuditLog> {
   int _page = 1;
 
   @override
-  Widget build(BuildContext context) => RegLoad<Map<String, dynamic>>(
-        key: ValueKey('audit-$_page'),
-        load: () async => asMap(await regApi.get(regPath(widget.access.orgId, 'audit'), {'limit': _limit, 'page': _page})),
-        builder: (context, data, _) {
-          final rows = asList(data['entries']);
-          final total = data['total'] == null ? rows.length : toInt(data['total']);
-          final pages = (total / _limit).ceil().clamp(1, 9999);
-          return RegCol([
-            const RegHead('Jurnal'),
-            if (rows.isEmpty && _page == 1)
-              const RegEmpty('clock', 'Jurnalul este gol')
-            else
-              PaList(children: [
-                // AdminPanels.tsx AuditPanel: `.row.static`, a block title (#id), the actor line · reason, the day on the right.
-                for (final e in rows)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 60),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      child: Row(children: [
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${_auditLabel(e)}${e['resource_id'] != null ? ' #${e['resource_id']}' : ''}', style: PaType.title.copyWith(color: Pa.ink)),
-                          // An inline `span.sub` in the row: its lines take the parent's 24px strut (1.5 × 16), not .sub's 18.2.
-                          Text([_actorLine(e), str(e['reason'])].where((x) => x.isNotEmpty).join(' · '), style: PaType.sub.copyWith(height: 24 / 13)),
-                        ])),
-                        const SizedBox(width: 12),
-                        Text(fmtDay(e['created_at']), style: PaType.hint),
-                      ]),
+  Widget build(BuildContext context) => DirectionalSwitcher(
+        index: _page,
+        child: RegLoad<Map<String, dynamic>>(
+          key: ValueKey('audit-$_page'),
+          load: () async => asMap(await regApi.get(regPath(widget.access.orgId, 'audit'), {'limit': _limit, 'page': _page})),
+          builder: (context, data, _) {
+            final rows = asList(data['entries']);
+            final total = data['total'] == null ? rows.length : toInt(data['total']);
+            final pages = (total / _limit).ceil().clamp(1, 9999);
+            return RegCol([
+              const RegHead('Jurnal'),
+              if (rows.isEmpty && _page == 1)
+                const RegEmpty('clock', 'Jurnalul este gol')
+              else
+                PaList(children: [
+                  // AdminPanels.tsx AuditPanel: `.row.static`, a block title (#id), the actor line · reason, the day on the right.
+                  for (final e in rows)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 60),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        child: Row(children: [
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${_auditLabel(e)}${e['resource_id'] != null ? ' #${e['resource_id']}' : ''}', style: PaType.title.copyWith(color: Pa.ink)),
+                            // An inline `span.sub` in the row: its lines take the parent's 24px strut (1.5 × 16), not .sub's 18.2.
+                            Text([_actorLine(e), str(e['reason'])].where((x) => x.isNotEmpty).join(' · '), style: PaType.sub.copyWith(height: 24 / 13)),
+                          ])),
+                          const SizedBox(width: 12),
+                          Text(fmtDay(e['created_at']), style: PaType.hint),
+                        ]),
+                      ),
                     ),
-                  ),
-              ]),
-            if (pages > 1)
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                PaButton('Anterior', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _page > 1 ? () => setState(() => _page--) : null),
-                const SizedBox(width: 12),
-                Text('$_page / $pages', style: PaType.num(PaType.text(13, weight: FontWeight.w600, color: Pa.muted))),
-                const SizedBox(width: 12),
-                PaButton('Următor', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _page < pages ? () => setState(() => _page++) : null),
-              ]),
-          ]);
-        },
+                ]),
+              if (pages > 1)
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  PaButton('Anterior', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _page > 1 ? () => setState(() => _page--) : null),
+                  const SizedBox(width: 12),
+                  AnimatedNumberText('$_page / $pages', style: PaType.num(PaType.text(13, weight: FontWeight.w600, color: Pa.muted))),
+                  const SizedBox(width: 12),
+                  PaButton('Următor', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _page < pages ? () => setState(() => _page++) : null),
+                ]),
+            ]);
+          },
+        ),
       );
 }
 
@@ -256,6 +263,10 @@ class _OrgSettingsFormState extends State<_OrgSettingsForm> {
     _initCtrl('bank_name', str(s['bank_name']), isLegal: false);
     _initCtrl('contact_email', str(s['contact_email']), isLegal: false);
     _initCtrl('contract_months', str(s['contract_months'], '12'), isLegal: false);
+    // What CVISOR already knows is written in where nothing was saved yet (the profile's address, the account's
+    // e-mail); it is saved when the field is left, like anything typed.
+    if (_ctrls['registered_office']!.text.isEmpty) _ctrls['registered_office']!.text = str(l['profile_address']);
+    if (_ctrls['contact_email']!.text.isEmpty) _ctrls['contact_email']!.text = str(l['account_email']);
   }
 
   @override
@@ -358,6 +369,7 @@ class _OrgSettingsFormState extends State<_OrgSettingsForm> {
     OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c, width: w));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text.rich(TextSpan(text: label, style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink, height: 1.4), children: [
+        if (required) TextSpan(text: ' *', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFFDC2626))),
         if (!required) TextSpan(text: ' (opțional)', style: PaType.hint),
       ])),
       const SizedBox(height: 6),
@@ -374,7 +386,8 @@ class _OrgSettingsFormState extends State<_OrgSettingsForm> {
           filled: true,
           fillColor: const Color(0xFFFBFDFF),
           isDense: true,
-          // `.pa .ctl`: min-height 48, padding 12px 14px.
+          // `.pa .ctl`: min-height 48, padding 12px 14px. The desktop web's compact density would take 8 px off.
+          visualDensity: VisualDensity.standard,
           constraints: const BoxConstraints(minHeight: 48),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: b(Pa.b100),
@@ -424,14 +437,16 @@ class _OrgSettingsFormState extends State<_OrgSettingsForm> {
           const SizedBox(height: 4),
           Text('Cine semnează în numele asociației, de obicei președintele', style: PaType.hint),
         ]),
-      if (_president == null || _repChoice == 'other')
-        _field(
+      ExpandableSection(
+        open: _president == null || _repChoice == 'other',
+        child: _field(
           'legal_rep_name',
           _president != null ? 'Numele reprezentantului legal' : 'Reprezentantul legal',
           hint: _president != null ? null : 'Cine semnează în numele asociației. Când cineva are rolul de Președinte în echipă, îl poți alege direct.',
           required: true,
           maxLength: 255,
         ),
+      ),
       _field('legal_rep_title', 'Funcția reprezentantului', hint: 'Apare sub semnătură, de exemplu Președinte', maxLength: 255),
       _field('volunteer_coordinator', 'Coordonatorul voluntarilor (implicit)', hint: 'Se pune pe contractele care nu au coordonator.', maxLength: 255),
       _field('volunteer_coordinator_title', 'Funcția coordonatorului', hint: 'Apare pe certificat și raport, de exemplu Director. Gol: Coordonator.', maxLength: 100),
@@ -541,7 +556,7 @@ class _OrgExcelState extends State<OrgExcel> {
             Text('Importul nu trimite e-mailuri, notificări sau credite.', style: PaType.sub),
             RegCol(gap: 6, [
               Text('Doar contractele în vigoare după (opțional)', style: PaType.text(14, weight: FontWeight.w600)),
-              UiDatePicker(value: _since, onChanged: (v) => setState(() => _since = v)),
+              OrgBDateField(value: _since, title: 'Doar contractele în vigoare după', onChanged: (v) => setState(() => _since = v)),
               Text('Opțional. Contractele încheiate înainte de această dată și rândurile lor nu se importă; cele încă în vigoare rămân.', style: PaType.hint),
             ]),
             RegActions([
@@ -593,7 +608,7 @@ class _ExportState extends State<_Export> {
   @override
   Widget build(BuildContext context) => PaCard(pad: true, textColor: Pa.ink, child: Padding(padding: const EdgeInsets.only(top: 3), child: RegCol(gap: 16, [
         for (final (label, value, set) in [('De la', _from, (String v) => _from = v), ('Până la', _to, (String v) => _to = v)])
-          RegCol(gap: 6, [Text(label, style: PaType.text(14, weight: FontWeight.w600)), UiDatePicker(value: value, onChanged: (v) => setState(() => set(v)))]),
+          RegCol(gap: 6, [Text(label, style: PaType.text(14, weight: FontWeight.w600)), OrgBDateField(value: value, title: label, onChanged: (v) => setState(() => set(v)))]),
         if (widget.canPersonal) RegCol(gap: 4, [
           RegCheck('Include datele personale (CNP, domiciliu)', value: _personal, minHeight: 44, onChanged: (v) => setState(() => _personal = v)),
           Text('Doar pentru registrul oficial sau un control. Fișierul conține date sensibile: nu-l trimite pe e-mail sau WhatsApp și șterge-l după folosire.', style: PaType.sub),
@@ -725,7 +740,7 @@ class _ImportWizardState extends State<ImportWizard> {
         _entity[name] = v;
         _columns[name] = v == str(s['suggested_entity']) ? {for (final e in asMap(s['suggested_mapping']).entries) e.key: toInt(e.value)} : {};
       })),
-      if (_entity[name]!.isNotEmpty) ...[
+      ExpandableSection(open: _entity[name]!.isNotEmpty, child: _entity[name]!.isEmpty ? const SizedBox.shrink() : RegCol(gap: 10, [
         PaTextField(label: 'Rândul cu antete', controller: _header[name], keyboard: TextInputType.number),
         Text('Coloană pentru identificarea rândului la reimport', style: PaType.sub),
         CustomSelect(value: '${_keys[name] ?? 0}', placeholder: 'Cheie automată', options: [('0', 'Automată'), for (final c in columns) ('${c['index']}', str(c['label'], 'Coloana ${c['index']}'))],
@@ -741,7 +756,7 @@ class _ImportWizardState extends State<ImportWizard> {
           final kept = [for (final c in columns) if (!used.contains(toInt(c['index']))) str(c['label'], 'Coloana ${c['index']}')];
           return [if (kept.isNotEmpty) Text('Coloanele fără rubrică în CVISOR se păstrează ca „Date suplimentare din registru” la fiecare persoană (le vede doar organizația): ${kept.take(30).join(', ')}.', style: PaType.hint)];
         }(),
-      ],
+      ])),
     ]));
   }
 
@@ -751,39 +766,43 @@ class _ImportWizardState extends State<ImportWizard> {
     return Scaffold(body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: RegCol([
       Row(children: [PaIconButton('back', label: 'Înapoi', onTap: () => Navigator.of(context).pop()), const SizedBox(width: 12), Expanded(child: Text('Import Excel', style: PaType.stitle))]),
       if (_error != null) PaError(message: _error, onRetry: _read)
-      else if (p != null) ...[
-        ImportPreviewStep(access: widget.access, id: _id, leftOut: _leftOut, onBack: () => setState(() => _preview = null),
-            canGoBack: _sheets.isNotEmpty && asMap(p['import'])['status'] != 'committed' && asMap(p['import'])['status'] != 'reverted'),
-      ] else if (widget.importId != null) const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          PaSkeleton(height: 88, radius: 18),
-          SizedBox(height: 10),
-          PaSkeleton(height: 140, radius: 18),
-        ])
-      else ...() {
-        final asked = [for (final s in _sheets) if (_missing(str(s['name'])).isNotEmpty
-            || (str(s['suggested_entity']).isNotEmpty && _entity[str(s['name'])]!.isEmpty && _missing(str(s['name']), str(s['suggested_entity'])).isNotEmpty)) s];
-        final nothing = !_entity.values.any((e) => e.isNotEmpty);
-        final blocked = nothing || _sheets.any((s) => _missing(str(s['name'])).isNotEmpty);
-        return <Widget>[
-          Text('Câteva întrebări despre fișier', style: PaType.h3),
-          if (nothing) Semantics(liveRegion: true, child: Text('N-am găsit în fișier nicio foaie de registru. Un registru are pe primul rând titluri precum „Nr. contract”, „Nume și prenume”, „Data începerii”. Verifică fișierul sau alege singur în Setări avansate.', style: PaType.sub))
-          else if (asked.isNotEmpty) Text('Am citit fișierul, dar la unele foi nu știm sigur ce e în coloane. Răspunde mai jos, apoi vezi ce se importă.', style: PaType.sub),
-          for (final s in asked) _question(s),
-          ?importLeftOutNote(importLeftOut(widget.uploaded ?? const {}, _entity)),
-          PaCard(pad: true, textColor: Pa.ink, child: RegCol([
-            Semantics(button: true, expanded: _advanced, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => setState(() => _advanced = !_advanced), child: Row(children: [
-              MorphIcon(child: PaIcon(_advanced ? 'down' : 'chevron', key: ValueKey(_advanced), size: 14, color: Pa.b600)), const SizedBox(width: 8),
-              Expanded(child: Text('Setări avansate (pentru cine vrea să aleagă singur foile și coloanele)', style: PaType.text(14, weight: FontWeight.w600, color: Pa.b600))),
-            ])))),
-            ExpandableSection(open: _advanced, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (_mappings.isNotEmpty) CustomSelect(value: null, placeholder: 'Folosește maparea salvată', options: [for (final m in _mappings) (str(m['name']), str(m['name']))], onChanged: _use),
-              for (final s in _sheets) _sheet(s),
-              PaTextField(label: 'Salvează maparea ca', controller: _saveAs, maxLength: 100),
-            ])),
-          ])),
-          RegAction('Continuă', blocked ? null : _map, kind: PaBtnKind.blue, size: PaBtnSize.lg, block: true),
-        ];
-      }(),
+      else DirectionalSwitcher(
+        index: p != null ? 1 : 0,
+        child: p != null
+            ? ImportPreviewStep(access: widget.access, id: _id, leftOut: _leftOut, onBack: () => setState(() => _preview = null),
+                canGoBack: _sheets.isNotEmpty && asMap(p['import'])['status'] != 'committed' && asMap(p['import'])['status'] != 'reverted')
+            : widget.importId != null
+                ? const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    PaSkeleton(height: 88, radius: 18),
+                    SizedBox(height: 10),
+                    PaSkeleton(height: 140, radius: 18),
+                  ])
+                : RegCol(() {
+                    final asked = [for (final s in _sheets) if (_missing(str(s['name'])).isNotEmpty
+                        || (str(s['suggested_entity']).isNotEmpty && _entity[str(s['name'])]!.isEmpty && _missing(str(s['name']), str(s['suggested_entity'])).isNotEmpty)) s];
+                    final nothing = !_entity.values.any((e) => e.isNotEmpty);
+                    final blocked = nothing || _sheets.any((s) => _missing(str(s['name'])).isNotEmpty);
+                    return <Widget>[
+                      Text('Câteva întrebări despre fișier', style: PaType.h3),
+                      if (nothing) Semantics(liveRegion: true, child: Text('N-am găsit în fișier nicio foaie de registru. Un registru are pe primul rând titluri precum „Nr. contract”, „Nume și prenume”, „Data începerii”. Verifică fișierul sau alege singur în Setări avansate.', style: PaType.sub))
+                      else if (asked.isNotEmpty) Text('Am citit fișierul, dar la unele foi nu știm sigur ce e în coloane. Răspunde mai jos, apoi vezi ce se importă.', style: PaType.sub),
+                      for (final s in asked) _question(s),
+                      ?importLeftOutNote(importLeftOut(widget.uploaded ?? const {}, _entity)),
+                      PaCard(pad: true, textColor: Pa.ink, child: RegCol([
+                        Semantics(button: true, expanded: _advanced, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => setState(() => _advanced = !_advanced), child: Row(children: [
+                          MorphIcon(child: PaIcon(_advanced ? 'down' : 'chevron', key: ValueKey(_advanced), size: 14, color: Pa.b600)), const SizedBox(width: 8),
+                          Expanded(child: Text('Setări avansate (pentru cine vrea să aleagă singur foile și coloanele)', style: PaType.text(14, weight: FontWeight.w600, color: Pa.b600))),
+                        ])))),
+                        ExpandableSection(open: _advanced, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          if (_mappings.isNotEmpty) CustomSelect(value: null, placeholder: 'Folosește maparea salvată', options: [for (final m in _mappings) (str(m['name']), str(m['name']))], onChanged: _use),
+                          for (final s in _sheets) _sheet(s),
+                          PaTextField(label: 'Salvează maparea ca', controller: _saveAs, maxLength: 100),
+                        ])),
+                      ])),
+                      RegAction('Continuă', blocked ? null : _map, kind: PaBtnKind.blue, size: PaBtnSize.lg, block: true),
+                    ];
+                  }()),
+      ),
     ])))])));
   }
 }

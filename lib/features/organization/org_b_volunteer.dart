@@ -180,9 +180,27 @@ class _EndSheetState extends ConsumerState<_EndSheet> {
     final joined = str(widget.member['joined_at']);
     return orgBSheetBody([
       Text(d.t('$c.endBody', {'name': widget.name}), style: PaType.text(14, color: Pa.muted, height: 1.5)),
-      OrgBField(label: d.t('$c.reason'), child: orgBChips([
-        for (final (v, k) in orgBExitCategories) PaChip(d.t('volunteerExit.$k'), selected: _reason == v, onTap: () => setState(() => _reason = v)),
-      ])),
+      OrgBField(label: d.t('$c.reason'), child: SlidingGroup(
+        index: orgBExitCategories.indexWhere((e) => e.$1 == _reason),
+        count: orgBExitCategories.length,
+        indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+        tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+        builder: (_, tab) => orgBChips([
+          for (var i = 0; i < orgBExitCategories.length; i++)
+            tab(i, Semantics(
+              selected: _reason == orgBExitCategories[i].$1,
+              child: PaPressable(
+                onTap: () => setState(() => _reason = orgBExitCategories[i].$1),
+                scale: 0.96,
+                semanticLabel: d.t('volunteerExit.${orgBExitCategories[i].$2}'),
+                child: Container(
+                  height: 40, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center,
+                  child: Text(d.t('volunteerExit.${orgBExitCategories[i].$2}'), style: PaType.text(14, weight: FontWeight.w600, color: _reason == orgBExitCategories[i].$1 ? Colors.white : Pa.b800, height: 1)),
+                ),
+              ),
+            )),
+        ]),
+      )),
       OrgBField(label: d.t('$c.who'), child: PaSegmented(
         items: [d.t('$c.byOrg'), d.t('$c.byStudent')], index: _by == 'org' ? 0 : 1, onChanged: (i) => setState(() => _by = i == 0 ? 'org' : 'student'),
       )),
@@ -539,7 +557,7 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
         Row(children: [
           Expanded(child: _sectionTitle('fiCheckCircle', d.t('$sp.verifiedSkills'), _em50, _em600)),
           Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), decoration: BoxDecoration(color: _em100, borderRadius: BorderRadius.circular(999)),
-              child: Text('${skills.length}', style: PaType.text(12, weight: FontWeight.w700, color: _em800, height: 16 / 12))),
+              child: AnimatedNumberText('${skills.length}', style: PaType.text(12, weight: FontWeight.w700, color: _em800, height: 16 / 12))),
         ]),
         const SizedBox(height: 16),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -723,7 +741,7 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
         const SizedBox(height: 10),
         Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
             decoration: BoxDecoration(color: const Color(0xE6FEF3C7), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xB3FDE68A))),
-            child: Text('${badges.length} ${d.t('$sp.badgesUnlockedCount')}', style: PaType.text(12, weight: FontWeight.w700, color: const Color(0xFF78350F), height: 16 / 12))),
+            child: AnimatedNumberText('${badges.length} ${d.t('$sp.badgesUnlockedCount')}', style: PaType.text(12, weight: FontWeight.w700, color: const Color(0xFF78350F), height: 16 / 12))),
         const SizedBox(height: 20),
         LayoutBuilder(builder: (context, box) => Wrap(spacing: 8, runSpacing: 8, children: [
           for (final code in badges) SizedBox(width: (box.maxWidth - 16) / 3, child: badgeCard(code)),

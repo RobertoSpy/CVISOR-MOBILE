@@ -95,7 +95,7 @@ class PartnerCounters extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: PaType.text(12, color: const Color(0xFF64748B), height: 16 / 12)),
-              AnimatedNumberText(value == null ? '–' : '$value', style: PaType.disp(30, height: 1.2, color: Pa.foreground, tracking: -.02)),
+              AnimatedNumberText(value == null ? '–' : '$value', style: paDisplayWide(30, height: 1.2, color: Pa.foreground)),
             ]),
           ),
         );
@@ -176,4 +176,32 @@ class PartnerHomeScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// `font-[family-name:var(--font-display)]` outside a heading: no font-stretch, so the display face at its normal width.
+TextStyle paDisplayWide(double size, {required double height, required Color color, int weight = 800}) =>
+    PaType.disp(size, height: height, color: color, tracking: 0).copyWith(
+      fontWeight: weight == 700 ? FontWeight.w700 : FontWeight.w800,
+      fontVariations: [FontVariation('wght', weight.toDouble()), const FontVariation('wdth', 100), FontVariation('opsz', size.clamp(12, 96).toDouble())],
+    );
+
+/// `.ui-card.p-5`: white, 1px slate-200, radius 20, a hairline plus a soft lift.
+class PartnerUiCard extends StatelessWidget {
+  const PartnerUiCard({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: const [
+            BoxShadow(color: Color(0x0A0F172A), blurRadius: 2, offset: Offset(0, 1)),
+            BoxShadow(color: Color(0x470F172A), blurRadius: 24, spreadRadius: -20, offset: Offset(0, 8)),
+          ],
+        ),
+        child: child,
+      );
 }

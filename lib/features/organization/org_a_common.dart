@@ -220,8 +220,8 @@ class OaSmallIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PaPressable(
         onTap: onTap, semanticLabel: label,
-        child: Container(width: 38, height: 38, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-            child: Center(child: PaIcon(icon, size: size, color: color))),
+        child: Container(height: 38, constraints: const BoxConstraints(minWidth: 38), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+            child: RevealLabel(label: label, size: 38, onTap: onTap, color: color, icon: MorphIcon(child: PaIcon(icon, key: ValueKey(icon), size: size, color: color)))),
       );
 }
 
@@ -400,7 +400,7 @@ class _OaFaqState extends ConsumerState<OaFaq> {
               child: Row(children: [
                 Expanded(child: Text(q, style: PaType.title.copyWith(color: Pa.ink))),
                 const SizedBox(width: 12),
-                AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 200), child: const PaIcon('down', size: 20, color: Pa.b300)),
+                MorphChevron(open: open, child: const PaIcon('down', size: 20, color: Pa.b300)),
               ]),
             ),
           ))),
@@ -417,7 +417,7 @@ class _Pane extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 380), curve: Pa.ease,
+        tween: Tween(begin: 0, end: 1), duration: Motion.of(context, const Duration(milliseconds: 380)), curve: Pa.ease,
         builder: (_, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(18 * (1 - v), 0), child: c)),
         child: child,
       );

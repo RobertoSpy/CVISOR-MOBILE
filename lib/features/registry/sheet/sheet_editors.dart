@@ -155,6 +155,8 @@ class _ContractSheetEditorState extends State<ContractSheetEditor> {
       'known': await _optional(student != null && student > 0, regPath(a.orgId, 'contracts/volunteer/$student')),
       'sheets': await loadSheets(),
       'letterhead': await _letterhead(a),
+      // The number the register would give it; confirmed, or changed, when the contract is sent.
+      'next': await _optional(true, regPath(a.orgId, 'next-numbers')),
     };
   }
 
@@ -234,9 +236,16 @@ class _ContractFormState extends State<_ContractForm> {
     return draft;
   }
 
+  // What the organization's settings do not have yet (IBAN, bank, e-mail) is written on the sheet and kept in the settings.
+  static const _org = {'org_iban': 'iban', 'org_bank': 'bank_name', 'org_email': 'contact_email'};
+  late final _orgMissing = {for (final e in _org.entries) if (a.isOrg && str(a.settings[e.value]).trim().isEmpty) e.key};
+  final _orgWritten = <String, String>{};
+
   void _set(String key, String value) => setState(() {
         _dirty = true;
-        if (_who.containsKey(key)) {
+        if (_orgMissing.contains(key)) {
+          _orgWritten[key] = key == 'org_iban' ? value.toUpperCase().replaceAll(RegExp(r'\s+'), '') : value;
+        } else if (_who.containsKey(key)) {
           _details[_who[key]!] = key == 'volunteer_cnp' ? value.replaceAll(RegExp(r'\D'), '') : value;
         } else if (key == 'contract_months') {
           final n = int.tryParse(value) ?? 0;
@@ -264,6 +273,11 @@ class _ContractFormState extends State<_ContractForm> {
     final details = {for (final e in _details.entries) if (e.value.trim().isNotEmpty && (e.key != 'cnp' || collect)) e.key: e.value.trim()};
     if (details.isNotEmpty) body['volunteer'] = details;
     try {
+      final settings = {for (final e in _orgWritten.entries) if (e.value.trim().isNotEmpty) _org[e.key]!: e.value.trim()};
+      if (settings.isNotEmpty) {
+        await regApi.patch<dynamic>(regPath(a.orgId, 'settings'), settings);
+        a.settings.addAll(settings);
+      }
       final contract = widget.contract;
       if (contract != null) {
         await regApi.patch<dynamic>(regPath(a.orgId, 'contracts/${contract['id']}'), body);
@@ -294,17 +308,18 @@ class _ContractFormState extends State<_ContractForm> {
     final person = (widget.data['people'] as List<Map<String, dynamic>>).where((p) => toInt(p['student_id']) == widget.studentId).firstOrNull;
     final contract = widget.contract ?? const <String, dynamic>{};
     final collect = _collectCnp;
-    const legalSource = 'Datele legale ale organizației', settingsSource = 'Setările registrului', register = 'Registru, la trimiterea contractului';
+    const legalSource = 'Datele legale ale organizației', settingsSource = 'Setările registrului', register = 'registru; se confirmă la trimitere, unde îl poți schimba';
     final months = _months ?? contractMonths(_draft['start_date']!, _draft['end_date']!);
     final values = <String, String>{
       'department_name': _draft['department_name']!, 'contract_months': months,
       'org_name': str(legal['legal_name']), 'org_office': str(legal['registered_office']), 'org_fiscal_code': str(legal['fiscal_code']),
       'legal_rep_name': str(legal['legal_rep_name']), 'legal_rep_title': str(legal['legal_rep_title']), 'org_signing_label': str(legal['name'], str(legal['legal_name'])),
-      'org_iban': str(a.settings['iban']), 'org_bank': str(a.settings['bank_name']),
+      'org_iban': _orgWritten['org_iban'] ?? str(a.settings['iban']), 'org_bank': _orgWritten['org_bank'] ?? str(a.settings['bank_name']),
       'volunteer_name': str(asMap(contract['volunteer_identity'])['legal_name'], str(person?['full_name'], str(contract['student_name']))),
       'volunteer_address': _details['address']!, 'volunteer_phone': _details['phone']!, 'volunteer_email': _details['email']!, 'volunteer_cnp': _details['cnp']!,
-      'contract_number': str(contract['register_number']), 'contract_date': str(contract['registered_at']).length >= 10 ? str(contract['registered_at']).substring(0, 10) : '',
-      'org_email': str(a.settings['contact_email']), 'contract_start_date': _draft['start_date']!,
+      'contract_number': str(contract['register_number'], str(asMap(widget.data['next'])['contract'])),
+      'contract_date': str(contract['registered_at']).length >= 10 ? str(contract['registered_at']).substring(0, 10) : todayIso(),
+      'org_email': _orgWritten['org_email'] ?? str(a.settings['contact_email']), 'contract_start_date': _draft['start_date']!,
       for (final e in contractBlocks.entries) e.key: _draft[e.value.$1]!,
     };
     final slots = <String, SlotDef>{
@@ -313,14 +328,15 @@ class _ContractFormState extends State<_ContractForm> {
       'org_name': const SlotDef('Denumirea organizației', source: legalSource), 'org_office': const SlotDef('Sediul', source: legalSource),
       'org_fiscal_code': const SlotDef('Codul fiscal', source: legalSource), 'legal_rep_name': const SlotDef('Reprezentantul legal', source: legalSource),
       'legal_rep_title': const SlotDef('Funcția reprezentantului', source: legalSource), 'org_signing_label': const SlotDef('Denumirea scurtă', source: legalSource),
-      'org_iban': const SlotDef('IBAN', source: settingsSource), 'org_bank': const SlotDef('Banca', source: settingsSource),
+      'org_iban': _orgMissing.contains('org_iban') ? const SlotDef('IBAN', edit: 'text', maxLength: 34) : const SlotDef('IBAN', source: settingsSource),
+      'org_bank': _orgMissing.contains('org_bank') ? const SlotDef('Banca', edit: 'text', maxLength: 100) : const SlotDef('Banca', source: settingsSource),
       'volunteer_name': const SlotDef('Numele voluntarului', source: 'Voluntar'),
       'volunteer_address': const SlotDef('Domiciliul', edit: 'text', maxLength: 300, placeholder: 'localitatea, strada, nr., bl., ap., județul'),
       'volunteer_cnp': collect ? SlotDef('CNP', edit: 'number', maxLength: 13, placeholder: truthy(_known['has_cnp']) ? 'CNP salvat (scrie altul doar ca să-l schimbi)' : '13 cifre')
           : const SlotDef('CNP (nu se cere)', source: 'Organizația nu cere CNP-ul'),
       'volunteer_email': const SlotDef('E-mailul', edit: 'text', maxLength: 255), 'volunteer_phone': const SlotDef('Telefonul', edit: 'text', maxLength: 20),
       'contract_number': const SlotDef('Nr.', source: register), 'contract_date': const SlotDef('data', source: register),
-      'org_email': const SlotDef('E-mailul organizației', source: settingsSource), 'contract_start_date': const SlotDef('Data începerii', edit: 'date', required: true),
+      'org_email': _orgMissing.contains('org_email') ? const SlotDef('E-mailul organizației', edit: 'text', maxLength: 255) : const SlotDef('E-mailul organizației', source: settingsSource), 'contract_start_date': const SlotDef('Data începerii', edit: 'date', required: true),
       'dues_active_text': const SlotDef('suma și perioada cotizației', source: 'Cotizații'),
       'contract_activities': const SlotDef('Activități (fișa de voluntariat)', edit: 'rich', required: true, maxLength: 1500),
       'contract_schedule': const SlotDef('Program', edit: 'rich', required: true, maxLength: 160),
@@ -336,6 +352,9 @@ class _ContractFormState extends State<_ContractForm> {
     if (address.isNotEmpty && address.length < 5) wrong['volunteer_address'] = 'Domiciliul are cel puțin 5 caractere';
     if (phone.isNotEmpty && !_phone.hasMatch(phone)) wrong['volunteer_phone'] = 'Telefonul nu este valid (cifre, eventual +, spații)';
     if (email.isNotEmpty && !_email.hasMatch(email)) wrong['volunteer_email'] = 'E-mailul nu este valid';
+    final iban = _orgWritten['org_iban'] ?? '', orgEmail = (_orgWritten['org_email'] ?? '').trim();
+    if (iban.isNotEmpty && !RegExp(r'^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$').hasMatch(iban)) wrong['org_iban'] = 'IBAN-ul nu e corect: țara, 2 cifre, apoi codul băncii și contul, fără spații.';
+    if (orgEmail.isNotEmpty && !_email.hasMatch(orgEmail)) wrong['org_email'] = 'E-mailul nu este valid';
     if (collect && _details['cnp']!.isNotEmpty && !validCnp(_details['cnp']!)) wrong['volunteer_cnp'] = 'CNP-ul nu este valid: 13 cifre, cu cifra de control corectă';
     for (final e in contractBlocks.entries) {
       if (values[e.key]!.length > e.value.$2) wrong[e.key] = '${slots[e.key]!.label}: cel mult ${e.value.$2} caractere';
@@ -420,6 +439,7 @@ class CertificateSheetEditor extends StatelessWidget {
           'legal': await _optional(access.isOrg, '/api/volunteer-contracts/org/legal'),
           'sheets': await loadSheets(),
           'letterhead': await _letterhead(access),
+          'next': await _optional(true, regPath(access.orgId, 'next-numbers')),
         },
         builder: (data) => _CertificateForm(access: access, data: data, initial: proposal),
       );
@@ -550,6 +570,7 @@ class _CertificateFormState extends State<_CertificateForm> {
     final minutes = toInt(p?['total_minutes']);
     final hours = (minutes / 60 * 100).round() / 100;
     final values = <String, String>{
+      'document_number': str(asMap(widget.data['next'])[_person != null ? 'activity_report' : 'certificate']), 'document_date': todayIso(),
       'coordinator_name': _text('coordinator_name'), 'secretary_name': _texts['secretary_name'] ?? '', 'coordinator_title': 'Coordonator',
       'contract_number': str(contract['register_number']), 'contract_date': _day(contract['registered_at']),
       'volunteer_name': str(asMap(contract['volunteer_identity'])['legal_name'], str(contract['student_name'], str(contract['volunteer_name'], str(_person?['name'])))),
@@ -615,7 +636,7 @@ class _CertificateFormState extends State<_CertificateForm> {
       sheet: (checked, problemKey) => onReport
           ? DocumentSheet(key: const ValueKey('report'), template: sheets['raport']!, slots: slots, label: 'Raport de activitate, de completat',
               previewPaper: p == null ? null : (_) => RegPdfView(path: '$_path/activity-report-preview', name: 'Raport de activitate', draft: _reportDraft(p)),
-              values: {...values, 'certificate_number': '', 'certificate_date': ''}, letterhead: widget.data['letterhead'] as Uint8List?, after: ActivityReport(grid: sheets['raport']!.paper.first.table!, rows: _rows, total: minutes, skills: _text('skills'), evaluation: _text('evaluation'), values: values))
+              values: {...values, 'certificate_number': values['document_number']!, 'certificate_date': values['document_date']!}, letterhead: widget.data['letterhead'] as Uint8List?, after: ActivityReport(grid: sheets['raport']!.paper.first.table!, rows: _rows, total: minutes, skills: _text('skills'), evaluation: _text('evaluation'), values: values))
           : DocumentSheet(key: const ValueKey('certificate'), template: sheets['certificat']!, slots: slots, values: values, onChanged: _setText,
               label: 'Certificatul de voluntariat, de completat', letterhead: widget.data['letterhead'] as Uint8List?, checked: checked, problemKey: problemKey),
       below: below(),
@@ -680,6 +701,7 @@ class AttestationSheetEditor extends StatefulWidget {
 }
 
 class _AttestationSheetEditorState extends State<AttestationSheetEditor> {
+  Map<String, dynamic> _next = const {};
   final _draft = {'att_type': 'volunteer', 'att_purpose': '', 'att_hours': 'false'};
   Map<String, dynamic> _text = const {};
   Map<String, SheetTemplate>? _sheets;
@@ -704,6 +726,7 @@ class _AttestationSheetEditorState extends State<AttestationSheetEditor> {
     try {
       _sheets ??= await loadSheets();
       _paper ??= await _letterhead(a);
+      if (_next.isEmpty) _next = await _optional(true, regPath(a.orgId, 'next-numbers'));
       final r = asMap(await regApi.get(regPath(a.orgId, 'attestations/draft'), {
         'student_id': widget.studentId, 'type': _draft['att_type'], 'purpose': _draft['att_purpose']!.trim(), 'include_hours': _draft['att_hours'],
       }));
@@ -745,10 +768,10 @@ class _AttestationSheetEditorState extends State<AttestationSheetEditor> {
       'org_name': SlotDef('Denumirea organizației', source: legal), 'org_office': SlotDef('Sediul', source: legal),
       'org_fiscal_code': SlotDef('Codul fiscal', source: legal), 'legal_rep_title': SlotDef('Funcția reprezentantului', source: legal),
       'legal_rep_name': SlotDef('Reprezentantul legal', source: legal),
-      'document_number': SlotDef('la emitere', source: 'Registru'), 'document_date': SlotDef('data', source: 'Registru'),
+      'document_number': SlotDef('Nr.', source: 'registru; se confirmă la emitere'), 'document_date': SlotDef('data', source: 'registru; se confirmă la emitere'),
       'attestation_body': SlotDef('Textul adeverinței', source: 'se scrie singur din datele voluntarului și alegerile de mai sus'),
     };
-    final values = <String, String>{for (final e in _text.entries) e.key: str(e.value), ..._draft, 'document_number': ''};
+    final values = <String, String>{for (final e in _text.entries) e.key: str(e.value), ..._draft, 'document_number': str(_next['attestation']), 'document_date': todayIso()};
     final missing = _draft['att_purpose']!.trim().length < 2 ? 1 : 0;
     return SheetFrame(
       title: 'Adeverință nouă', subject: str(_text['volunteer_name']).isEmpty ? null : str(_text['volunteer_name']),
@@ -824,7 +847,7 @@ class _AmendmentFormState extends State<_AmendmentForm> {
       'legal_rep_title': const SlotDef('Funcția reprezentantului', source: legalSource),
     };
     final values = <String, String>{
-      ..._v, 'end_date': byDate ? _v['end_date'] ?? '' : computed,
+      ..._v, 'end_date': byDate ? _v['end_date'] ?? '' : computed, 'amendment_date': todayIso(),
       'contract_number': str(contract['register_number']), 'contract_date': day(contract['registered_at']),
       'volunteer_name': str(asMap(contract['volunteer_identity'])['legal_name'], str(contract['student_name'])),
       'volunteer_address': str(asMap(contract['volunteer_identity'])['address']),

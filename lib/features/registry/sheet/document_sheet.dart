@@ -133,9 +133,9 @@ class DocumentSheet extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final editing = onChanged != null;
         final width = math.min(box.maxWidth, template.widthMm * _mm);
-        final content = editing && (box.maxWidth < 576 || template.paper.isEmpty)
+        final content = editing
             ? _paper(context, width, phone: box.maxWidth < 576)
-            : _fitPaper(context, box.maxWidth, editing: editing);
+            : _fitPaper(context, box.maxWidth);
         if (!editing && after == null) return content;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Align(alignment: Alignment.centerRight, child: PressScale(child: TextButton.icon(
@@ -151,29 +151,13 @@ class DocumentSheet extends StatelessWidget {
         ]);
       });
 
-  Widget _fitPaper(BuildContext context, double available, {bool editing = false}) {
+  // Always the template's own text (real letters in black ink), never the scanned page image of the original form.
+  Widget _fitPaper(BuildContext context, double available) {
+    // The width of the original page where its measures are known, so preview and print agree.
     final natural = template.paper.isEmpty ? template.widthMm * _mm : template.paper.first.width * _px;
-    final activeSlots = editing ? template.slots.toSet() : const <String>{};
-    final render = _Render(this, context, phone: false, base: template.size * _px);
     return Center(child: SizedBox(width: math.min(available, natural), child: FittedBox(
       fit: BoxFit.fitWidth, alignment: Alignment.topCenter,
-      child: MediaQuery.withNoTextScaling(child: SizedBox(width: natural, child: template.paper.isEmpty
-          ? _paper(context, natural, phone: false)
-          : ReferencePaper(pages: template.paper, width: natural, letterhead: letterhead, after: after,
-              editor: editing ? (field, scale) {
-                final def = slots[field.key];
-                if (!activeSlots.contains(field.key) || def == null || def.edit == null) return null;
-                final value = values[field.key] ?? '';
-                final availableWidth = field.rect.width * scale;
-                final controlWidth = math.max(availableWidth, def.edit == 'date' ? 152.0 : 74.0);
-                return FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topLeft, child: SizedBox(width: controlWidth,
-                    child: _SheetField(key: render._keyFor(field.key, def, value), def: def, slot: field.key, value: value,
-                        paperWidth: controlWidth, checked: checked, lines: field.block ? 2 : 1,
-                        style: TextStyle(fontFamily: 'Carlito', fontSize: math.max(12, field.size * scale),
-                            fontWeight: field.bold ? FontWeight.bold : FontWeight.normal),
-                        onChanged: (v) => onChanged!(field.key, v))));
-              } : null,
-              values: {for (final e in values.entries) e.key: sheetDate(e.value)}))),
+      child: MediaQuery.withNoTextScaling(child: SizedBox(width: natural, child: _paper(context, natural, phone: false))),
     )));
   }
 
@@ -202,8 +186,9 @@ class DocumentSheet extends StatelessWidget {
                   Padding(
                     padding: paper ? padding.copyWith(top: math.max(padding.top, top * _mm * scale), bottom: math.max(padding.bottom, pageHeight * .12)) : padding,
                     child: DefaultTextStyle(
-                      style: TextStyle(fontFamily: 'Carlito', fontSize: render.base, height: template.line, color: template.color),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      style: TextStyle(fontFamily: 'Carlito', fontSize: render.base, height: template.line, color: Colors.black),
+                      // Long documents are cut into pages; a phone has no A4 sheet, so its pages are two widths tall.
+                      child: _Paged(room: phone ? width * 2 : pageHeight - (top + bottom) * _mm * scale, children: [
                         ...render.blocks(html.parseFragment(page).nodes),
                         if (i == pages.length - 1 && after != null) after!,
                       ]),
@@ -326,7 +311,7 @@ class _Render {
     final css = _Css(e);
     final size = css.length('font-size') ?? base;
     final style = TextStyle(
-      fontFamily: 'Carlito', fontSize: size, color: css.color ?? sheet.template.color,
+      fontFamily: 'Carlito', fontSize: size, color: Colors.black,
       height: double.tryParse(css.values['line-height'] ?? '') ?? sheet.template.line,
       fontWeight: css.bold == true ? FontWeight.w700 : FontWeight.w400,
       letterSpacing: css.length('letter-spacing'),
@@ -359,7 +344,7 @@ class _Render {
         final own = _Css(node);
         var next = current.copyWith(
           fontWeight: node.localName == 'b' || own.bold == true ? FontWeight.w700 : own.bold == false ? FontWeight.w400 : null,
-          fontSize: own.length('font-size'), color: own.color,
+          fontSize: own.length('font-size'),
         );
         if (node.classes.contains('fld')) {
           final key = node.attributes['data-slot'] ?? '';
@@ -506,8 +491,7 @@ class _ColumnLayout extends RenderBox with ContainerRenderObjectMixin<RenderBox,
 
 /// One field of the sheet: a box in the run of the text, in the document's font.
 class _SheetField extends StatefulWidget {
-  const _SheetField({super.key, required this.slot, required this.def, required this.value, required this.style, required this.onChanged, required this.checked, this.lines = 1, this.paperWidth});
-  final double? paperWidth;
+  const _SheetField({super.key, required this.slot, required this.def, required this.value, required this.style, required this.onChanged, required this.checked, this.lines = 1});
   final String slot, value;
   final SlotDef def;
   final TextStyle style;
@@ -660,8 +644,7 @@ class _SheetFieldState extends State<_SheetField> {
     final chars = def.edit == 'number' ? 7 : _date ? 11.5 : longest > 10 ? math.min(longest + 2, 70) : 13;
     final digit = TextPainter(text: TextSpan(text: '0', style: style), textDirection: TextDirection.ltr)..layout();
     final screen = MediaQuery.sizeOf(context).width;
-    final boxWidth = widget.paperWidth == null ? math.min(chars * digit.width, math.max(120.0, screen - 80))
-        : widget.paperWidth! - (def.required ? 8 : 0) - (_date ? 46 : 0);
+    final boxWidth = math.min(chars * digit.width, math.max(120.0, screen - 80));
     digit.dispose();
     return Row(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(width: boxWidth, child: framed(field)),
@@ -740,4 +723,156 @@ class _DateMask extends TextInputFormatter {
     final text = [digits.substring(0, math.min(2, digits.length)), if (digits.length > 2) digits.substring(2, math.min(4, digits.length)), if (digits.length > 4) digits.substring(4)].join('.');
     return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
   }
+}
+
+/// Turns the sheet to the page that holds [context] (the first field left to fix).
+void revealSheetPage(BuildContext context) {
+  RenderObject? child = context.findRenderObject();
+  while (child != null && child.parent is! _RenderPaged) {
+    child = child.parent;
+  }
+  final page = (child?.parentData as _PagedParentData?)?.page;
+  if (page != null) context.findAncestorStateOfType<_PagedState>()?.turn(page);
+}
+
+/// A long sheet, one page on screen at a time, moved through like a table's pages.
+class _Paged extends StatefulWidget {
+  const _Paged({required this.room, required this.children});
+  /// The height of a page's text.
+  final double room;
+  final List<Widget> children;
+  @override
+  State<_Paged> createState() => _PagedState();
+}
+
+class _PagedState extends State<_Paged> {
+  int _page = 0, _count = 1;
+
+  void turn(int page) {
+    if (page != _page) setState(() => _page = page);
+  }
+
+  void _counted(int count) {
+    if (count == _count) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && count != _count) setState(() { _count = count; _page = math.min(_page, count - 1); });
+    });
+  }
+
+  Widget _turner(String label, int to) => TextButton(
+        onPressed: to < 0 || to >= _count ? null : () { FocusManager.instance.primaryFocus?.unfocus(); turn(to); },
+        child: Text(label),
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _PagedColumn(room: widget.room, page: _page, onCount: _counted, children: widget.children),
+        if (_count > 1) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
+          _turner('← Anterioară', _page - 1),
+          Text('Pagina ${_page + 1} din $_count', style: const TextStyle(fontFamily: 'Carlito', fontSize: 14, color: Color(0xFF475569))),
+          _turner('Următoarea →', _page + 1),
+        ])),
+      ]);
+}
+
+/// Lays every block out and shows those of one page: a block that would cross the end of a page starts the next one.
+class _PagedColumn extends MultiChildRenderObjectWidget {
+  const _PagedColumn({required this.room, required this.page, required this.onCount, super.children});
+  final double room;
+  final int page;
+  final ValueChanged<int> onCount;
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderPaged(room, page, onCount);
+  @override
+  void updateRenderObject(BuildContext context, _RenderPaged renderObject) => renderObject.set(room, page);
+}
+
+class _PagedParentData extends ContainerBoxParentData<RenderBox> {
+  int page = 0;
+}
+
+class _RenderPaged extends RenderBox with ContainerRenderObjectMixin<RenderBox, _PagedParentData> {
+  _RenderPaged(this._room, this._page, this._onCount);
+  double _room;
+  int _page, _last = 0;
+  final ValueChanged<int> _onCount;
+
+  void set(double room, int page) {
+    if (room == _room && page == _page) return;
+    _room = room;
+    _page = page;
+    markNeedsLayout();
+    markNeedsSemanticsUpdate();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _PagedParentData) child.parentData = _PagedParentData();
+  }
+
+  /// The page of every block and where it sits on it; returns the height of each page's content.
+  List<double> _place(Size Function(RenderBox child, BoxConstraints c) measure, {void Function(RenderBox child, int page, double y)? put}) {
+    final inner = BoxConstraints.tightFor(width: constraints.maxWidth);
+    final pages = <double>[0];
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      final height = measure(child, inner).height;
+      if (_room > 0 && height > 0 && pages.last > 0 && pages.last + height > _room) pages.add(0);
+      put?.call(child, pages.length - 1, pages.last);
+      pages.last += height;
+    }
+    return pages;
+  }
+
+  double _height(List<double> pages) => pages.length == 1 ? pages.first : math.max(_room, pages[math.min(_page, pages.length - 1)]);
+
+  @override
+  void performLayout() {
+    final pages = _place((child, c) {
+      child.layout(c, parentUsesSize: true);
+      return child.size;
+    }, put: (child, page, y) {
+      (child.parentData! as _PagedParentData)
+        ..page = page
+        ..offset = Offset(0, y);
+    });
+    _last = pages.length - 1;
+    size = constraints.constrain(Size(constraints.maxWidth, _height(pages)));
+    _onCount(pages.length);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.constrain(Size(constraints.maxWidth, _height(_place((child, c) => child.getDryLayout(c)))));
+
+  Iterable<RenderBox> get _onPage sync* {
+    final page = math.min(_page, _last);
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      if ((child.parentData! as _PagedParentData).page == page) yield child;
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    for (final child in _onPage) {
+      context.paintChild(child, offset + (child.parentData! as _PagedParentData).offset);
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    for (final child in _onPage.toList().reversed) {
+      final hit = result.addWithPaintOffset(offset: (child.parentData! as _PagedParentData).offset, position: position,
+          hitTest: (result, local) => child.hitTest(result, position: local));
+      if (hit) return true;
+    }
+    return false;
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final offset = (child.parentData! as _PagedParentData).offset;
+    transform.translateByDouble(offset.dx, offset.dy, 0, 1);
+  }
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) => _onPage.forEach(visitor);
 }

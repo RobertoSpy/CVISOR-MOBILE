@@ -24,6 +24,11 @@ void main() {
   final coordinator = RegAccess({'org_id': 7, 'permissions': {'hours_approve': {'departments': [1]}}});
   Widget app(Widget content) => ProviderScope(child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: content))));
   Future<void> tap(WidgetTester tester, String text) async {
+    // On a phone the actions of a sheet sit behind its floating options button.
+    if (find.text(text).evaluate().isEmpty) {
+      await tester.tap(find.textContaining(RegExp('Opțiuni|de completat:')).last);
+      for (var i = 0; i < 3; i++) { await tester.pump(const Duration(milliseconds: 300)); }
+    }
     final target = find.text(text).last;
     await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
     await tester.pump(const Duration(milliseconds: 200));

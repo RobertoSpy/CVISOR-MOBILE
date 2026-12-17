@@ -174,12 +174,12 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
     final tiles = <Widget>[
       locked
           ? ptile(top: const PaIcon('lock', size: 22, color: Pa.ink), label: d.t('$ev.participants'), disabled: true)
-          : ptile(top: isMeeting ? const PaIcon('team', size: 24, color: Pa.ink) : Text('$taken', style: num()),
+          : ptile(top: isMeeting ? const PaIcon('team', size: 24, color: Pa.ink) : AnimatedNumberText('$taken', style: num()),
               label: isMeeting ? d.t('$ev.meetingAttendance') : isRec ? d.t('$ev.candidates') : '${d.t('$ev.applications')}${pending > 0 ? ' · ${d.t('$ev.newOnes', {'n': pending})}' : ''}',
               onTap: () => context.push(participantsHref)),
       if (!isMeeting && !isRec) accepted != null
-          ? ptile(top: Text('$accepted', style: num(Pa.e700)), label: d.t('$ev.accepted'), onTap: () => context.push('/organization/opportunities/${widget.id}/participants?tab=accepted'))
-          : ptile(top: Text(spots > 0 ? '$taken/$spots' : '$taken', style: num()), label: d.t('$ev.spots')),
+          ? ptile(top: AnimatedNumberText('$accepted', style: num(Pa.e700)), label: d.t('$ev.accepted'), onTap: () => context.push('/organization/opportunities/${widget.id}/participants?tab=accepted'))
+          : ptile(top: AnimatedNumberText(spots > 0 ? '$taken/$spots' : '$taken', style: num()), label: d.t('$ev.spots')),
       isRec ? ptile(top: qrTop, label: d.t('$ev.interviewQr'), onTap: _qrSheet, disabled: archived) : ptile(top: qrTop, label: d.t('$ev.qr'), onTap: _qrSheet),
     ];
 
@@ -208,7 +208,7 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
                 Row(children: [Expanded(child: Text(label, style: PaType.text(13, color: Pa.muted))), AnimatedNumberText('$n', style: PaType.text(13, weight: FontWeight.w700, color: Pa.foreground))]),
                 const SizedBox(height: 5),
                 ClipRRect(borderRadius: BorderRadius.circular(6), child: Container(height: 10, color: Pa.b50, child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: ((n / funnelMax) * 100).round().clamp(2, 100) / 100), duration: const Duration(milliseconds: 1100), curve: Pa.ease,
+                  tween: Tween(begin: 0, end: ((n / funnelMax) * 100).round().clamp(2, 100) / 100), duration: Motion.of(context, const Duration(milliseconds: 1100)), curve: Pa.ease,
                   builder: (_, v, _) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: v, child: ColoredBox(color: color)),
                 ))),
               ]),

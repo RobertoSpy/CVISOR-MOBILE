@@ -161,6 +161,9 @@ class _PublishFlow extends ConsumerStatefulWidget {
 }
 
 class _PublishFlowState extends ConsumerState<_PublishFlow> {
+  // A removed draft row can be put back for a few seconds (rule 13).
+  final _undo = UndoableDelete<Object>();
+
   late Map<String, dynamic> _f = {...widget.form};
   final _ctl = <String, TextEditingController>{};
   late List<(TextEditingController, TextEditingController)> _agenda = _pairs(widget.agenda);
@@ -211,6 +214,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
 
   @override
   void dispose() {
+    _undo.dispose();
     for (final c in _ctl.values) { c.dispose(); }
     for (final (a, b) in [..._agenda, ..._faq]) { a.dispose(); b.dispose(); }
     super.dispose();
@@ -443,10 +447,13 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
               Expanded(child: FacInput(controller: agenda ? b : a, maxLength: 255, hint: agenda ? p('agendaWhat') : p('faqQuestion'))),
               if (items.length > 1) ...[
                 const SizedBox(width: 8),
-                FacIconBtn('close', iconSize: 16, label: p('remove'), onTap: () => setState(() {
-                  final removed = items.removeAt(i);
-                  WidgetsBinding.instance.addPostFrameCallback((_) { removed.$1.dispose(); removed.$2.dispose(); });
-                })),
+                FacIconBtn('close', iconSize: 16, label: p('remove'), onTap: () {
+                  final row = items[i];
+                  setState(() => items.removeAt(i));
+                  _undo.remove(context, row, message: ref.read(dictProvider).isEn ? 'Removed' : 'Șters', undoLabel: ref.read(dictProvider).isEn ? 'Undo' : 'Anulează',
+                      commit: () async => WidgetsBinding.instance.addPostFrameCallback((_) { row.$1.dispose(); row.$2.dispose(); }),
+                      restore: () { if (mounted) setState(() => items.insert(i.clamp(0, items.length), row)); });
+                }),
               ],
             ]),
             if (!agenda) FacInput(controller: b, maxLength: 1000, minLines: 3, hint: p('faqAnswer')),
@@ -489,7 +496,8 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
             return PaPressable(
               onTap: () { _reset(kind == _announcement ? facultyAnnouncementPreset() : facultyEventPreset()); setState(() => _index = 1); }, scale: .99, semanticLabel: copy[0],
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: Motion.of(context, Motion.fast),
+                curve: Motion.curve,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: on ? Pa.b50 : Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: on ? Pa.b600 : Pa.b100, width: cssBorder(context, 1.5))),
                 child: Row(children: [
@@ -508,26 +516,34 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
         ])];
       case 'when':
         body = [
-          if (_type == _event) PaPressable(
-            onTap: () => _set('is_program', !(_f['is_program'] == true)),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(18)),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p('program'), style: PaType.title.copyWith(color: Pa.ink)),
-                  Text(p('programHint'), style: PaType.hint),
-                ])),
-                const SizedBox(width: 12),
-                PaSwitch(value: _f['is_program'] == true, label: p('program'), onChanged: (v) => _set('is_program', v)),
-              ]),
+          if (_type == _event) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            PaPressable(
+              onTap: () => _set('is_program', !(_f['is_program'] == true)),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(18)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p('program'), style: PaType.title.copyWith(color: Pa.ink)),
+                    Text(p('programHint'), style: PaType.hint),
+                  ])),
+                  const SizedBox(width: 12),
+                  PaSwitch(value: _f['is_program'] == true, label: p('program'), onChanged: (v) => _set('is_program', v)),
+                ]),
+              ),
             ),
-          ),
-          if (_f['is_program'] == true && _type == _event) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: FacField(label: p('programStart'), child: FacDateField(value: str(_f['event_start_date']), title: p('programStart'), onChanged: (v) => _set('event_start_date', v)))),
-            const SizedBox(width: 10),
-            Expanded(child: FacField(label: p('programEnd'), child: FacDateField(value: str(_f['event_end_date']), title: p('programEnd'),
-                min: str(_f['event_start_date']).isEmpty ? null : str(_f['event_start_date']), onChanged: (v) => _set('event_end_date', v)))),
+            ExpandableSection(
+              open: _f['is_program'] == true,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: FacField(label: p('programStart'), child: FacDateField(value: str(_f['event_start_date']), title: p('programStart'), onChanged: (v) => _set('event_start_date', v)))),
+                  const SizedBox(width: 10),
+                  Expanded(child: FacField(label: p('programEnd'), child: FacDateField(value: str(_f['event_end_date']), title: p('programEnd'),
+                      min: str(_f['event_start_date']).isEmpty ? null : str(_f['event_start_date']), onChanged: (v) => _set('event_end_date', v)))),
+                ]),
+              ),
+            ),
           ]),
           // PaPublishFlow.tsx:390: the day and the sign-up deadline side by side.
           if (oneDay) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -588,10 +604,38 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
         ];
       case 'content':
         final cat = str(_f['announcement_category']).isNotEmpty ? str(_f['announcement_category']) : 'anunt_oficial';
+        final catIdx = _categories.indexWhere((c) => c.$1 == cat);
         body = [
-          FacField(label: p('category'), hint: p('categoryHint'), child: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final (value, k) in _categories) PaChip(d.t('facultyPublic.$k'), selected: cat == value, onTap: () => _set('announcement_category', value)),
-          ])),
+          FacField(
+            label: p('category'),
+            hint: p('categoryHint'),
+            child: SlidingGroup(
+              index: catIdx < 0 ? 0 : catIdx,
+              count: _categories.length,
+              indicator: BoxDecoration(gradient: Pa.brandGradient, borderRadius: BorderRadius.circular(999)),
+              tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+              builder: (context, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+                for (var i = 0; i < _categories.length; i++) () {
+                  final (value, k) = _categories[i];
+                  final selected = cat == value;
+                  final label = d.t('facultyPublic.$k');
+                  return tab(i, Semantics(
+                    selected: selected,
+                    child: PaPressable(
+                      onTap: () => _set('announcement_category', value),
+                      semanticLabel: label,
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        alignment: Alignment.center,
+                        child: Text(label, style: PaType.text(13, weight: FontWeight.w600, color: selected ? Colors.white : Pa.b800)),
+                      ),
+                    ),
+                  ));
+                }(),
+              ]),
+            ),
+          ),
           titleField,
           descriptionField,
         ];

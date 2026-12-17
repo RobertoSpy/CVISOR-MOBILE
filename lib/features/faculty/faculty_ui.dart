@@ -183,10 +183,10 @@ class FacIconBtn extends StatelessWidget {
       child: PaPressable(
         onTap: onTap, semanticLabel: label,
         child: Container(
-          width: s, height: s,
+          height: s, constraints: BoxConstraints(minWidth: s),
           decoration: BoxDecoration(color: background ?? (flat ? Pa.b50 : Colors.white), borderRadius: BorderRadius.circular(small ? 12 : 14),
               boxShadow: flat || background != null ? null : Pa.shadow),
-          child: Center(child: PaIcon(icon, size: iconSize, color: color)),
+          child: RevealLabel(label: label, size: s, onTap: onTap, color: color, icon: MorphIcon(child: PaIcon(icon, key: ValueKey(icon), size: iconSize, color: color))),
         ),
       ),
     );

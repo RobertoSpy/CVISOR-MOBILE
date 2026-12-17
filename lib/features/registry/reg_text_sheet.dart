@@ -4,6 +4,7 @@ import '../../core/api/api.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/custom_select.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart';
 import 'reg_kit.dart';
@@ -61,7 +62,7 @@ List<InlineSpan> _buildRuns(String text, Map<String, String> labels, TextStyle b
 }
 
 /// Mobile-safe port of TextSheetEditor.tsx: paragraphs and signature blocks with per-block edit, add and remove tools.
-class TextSheetEditor extends StatelessWidget {
+class TextSheetEditor extends StatefulWidget {
   const TextSheetEditor({
     super.key,
     required this.blocks,
@@ -75,6 +76,17 @@ class TextSheetEditor extends StatelessWidget {
   final bool editable;
   final int? part;
   final ValueChanged<List<Map<String, dynamic>>> onChange;
+
+  @override
+  State<TextSheetEditor> createState() => _TextSheetEditorState();
+}
+
+class _TextSheetEditorState extends State<TextSheetEditor> {
+  List<Map<String, dynamic>> get blocks => widget.blocks;
+  List<Map<String, dynamic>> get fields => widget.fields;
+  bool get editable => widget.editable;
+  int? get part => widget.part;
+  void onChange(List<Map<String, dynamic>> next) => widget.onChange(next);
 
   Future<void> _editBlock(BuildContext context, int absIndex, Map<String, dynamic> block) async {
     final saved = await showPaSheet<Map<String, dynamic>>(
@@ -101,9 +113,20 @@ class TextSheetEditor extends StatelessWidget {
     onChange(next);
   }
 
+  // Rule 13: the text is a draft until "Salvează", so the paragraph goes at once and undo puts it back where it was.
   void _removeAt(int absIndex) {
-    final next = List<Map<String, dynamic>>.from(blocks)..removeAt(absIndex);
-    onChange(next);
+    final block = blocks[absIndex];
+    onChange(List<Map<String, dynamic>>.from(blocks)..removeAt(absIndex));
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(
+      content: const Text('Paragraf șters.'),
+      duration: Motion.undoWindow,
+      behavior: SnackBarBehavior.floating,
+      action: SnackBarAction(label: 'Anulează', onPressed: () {
+        if (mounted) onChange(List<Map<String, dynamic>>.from(blocks)..insert(absIndex.clamp(0, blocks.length), block));
+      }),
+    ));
   }
 
   @override
@@ -118,7 +141,8 @@ class TextSheetEditor extends StatelessWidget {
     return PaCard(
       pad: true,
       textColor: Pa.ink,
-      child: RegCol(gap: 10, [
+      // Rules 4 and 13: the card shrinks over a removed paragraph and grows when one is added or brought back.
+      child: AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, child: RegCol(gap: 10, [
         for (var i = 0; i < shown.length; i++) () {
           final block = shown[i];
           final absIndex = start + i;
@@ -192,7 +216,7 @@ class TextSheetEditor extends StatelessWidget {
               onTap: () => _addAfter(context, end),
             ),
           ),
-      ]),
+      ])),
     );
   }
 }

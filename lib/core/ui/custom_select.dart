@@ -128,16 +128,12 @@ class _CustomSelectState extends State<CustomSelect> {
                 ),
               ),
               const SizedBox(width: 8),
-              AnimatedRotation(
-                turns: _open ? .5 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: widget.field
+              MorphChevron(open: _open, child: widget.field
                     ? CustomPaint(
                         size: const Size(10, 5),
                         painter: _FieldCaret(_open ? Pa.b600 : Pa.soft),
                       )
-                    : PaIcon('down', size: fs, color: _open ? Pa.b600 : _slate400, strokeWidth: 2),
-              ),
+                    : PaIcon('down', size: fs, color: _open ? Pa.b600 : _slate400, strokeWidth: 2)),
             ],
           ),
         ),

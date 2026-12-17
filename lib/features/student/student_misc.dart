@@ -13,6 +13,7 @@ import '../../core/theme/type.dart';
 import '../../core/ui/cover.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import 'event_card.dart';
@@ -320,9 +321,9 @@ class _StudentDiscoveryScreenState extends ConsumerState<StudentDiscoveryScreen>
     } else if (_items.isEmpty) {
       children.add(PaCard(pad: true, child: Text(e('empty'), textAlign: TextAlign.center, style: PaType.title)));
     } else {
-      children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (i, opp) in _items.indexed) ...[if (i > 0) const SizedBox(height: 12), PaRise(index: i % 4, child: StudentEventCard(opp: opp))],
-      ]));
+      // "See more" grows the list on screen (micro-ui rule 4).
+      children.add(AnimatedReorderList<Map<String, dynamic>>(items: List.of(_items), keyOf: (o) => '${o['id']}', spacing: 12,
+          itemBuilder: (context, opp) => PaRise(index: _items.indexOf(opp).clamp(0, 1000) % 4, child: StudentEventCard(opp: opp))));
       if (_items.length < _total) {
         children.add(PaButton(e('more'), kind: PaBtnKind.soft, onTap: _loading ? null : () { _page++; _load(); }));
       }
@@ -431,7 +432,7 @@ class _StudentValidateScreenState extends ConsumerState<StudentValidateScreen> {
               Text(v('doneTitle'), textAlign: TextAlign.center, style: PaType.disp(30, color: Colors.white, tracking: -.02)),
               const SizedBox(height: 14),
               Text(text, textAlign: TextAlign.center, style: PaType.text(15, color: Pa.e50, height: 1.4)),
-              if (credits > 0) ...[const SizedBox(height: 14), Text(v('credits', {'n': credits}), textAlign: TextAlign.center, style: PaType.disp(26, color: Colors.white, tracking: -.02))],
+              if (credits > 0) ...[const SizedBox(height: 14), AnimatedNumberText(v('credits', {'n': credits}), textAlign: TextAlign.center, style: PaType.disp(26, color: Colors.white, tracking: -.02))],
               const SizedBox(height: 14),
               if (!truthy(done['meeting']) && !guest) ...[PaButton(v('seeCv'), size: PaBtnSize.lg, block: true, onTap: () => context.go('/app/cv')), const SizedBox(height: 8)],
               PaButton(v('myApps'), kind: PaBtnKind.soft, block: true, onTap: () => context.go(truthy(done['meeting']) ? '/app/sedinte' : '/app/applications')),
@@ -472,11 +473,13 @@ class _StudentValidateScreenState extends ConsumerState<StudentValidateScreen> {
           Text([org, str(opp?['location'])].where((e) => e.isNotEmpty).join(' · '), style: PaType.sub),
         ]),
         ?note,
-        if (_error.isNotEmpty) PaNote(null, tone: PaNoteTone.red, child: Text.rich(TextSpan(children: [
-          TextSpan(text: '${v('failedTitle')}. ', style: const TextStyle(fontWeight: FontWeight.w700)),
-          TextSpan(text: _error),
-        ]))),
-        action,
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ExpandableSection(open: _error.isNotEmpty, child: _error.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 14), child: PaNote(null, tone: PaNoteTone.red, child: Text.rich(TextSpan(children: [
+            TextSpan(text: '${v('failedTitle')}. ', style: const TextStyle(fontWeight: FontWeight.w700)),
+            TextSpan(text: _error),
+          ]))))),
+          action,
+        ]),
       ];
       body = PaCard(
         padding: const EdgeInsets.fromLTRB(18, 22, 18, 22),
@@ -490,7 +493,7 @@ class _StudentValidateScreenState extends ConsumerState<StudentValidateScreen> {
       constraints: const BoxConstraints(maxWidth: 520),
       child: PaPage(children: [
         const Row(children: [PaBack(href: '/app/checkin')]),
-        body,
+        DirectionalSwitcher(index: _loading ? 0 : done != null ? 2 : 1, child: body),
       ]),
     ));
   }
@@ -555,17 +558,16 @@ class StudentInviteScreen extends ConsumerWidget {
 
     if (closed) {
       // Invitations are off: the dates are the admin's secret, the student is only told to keep an eye out.
-      children.add(PaCard(pad: true, child: Column(children: [
-        const SizedBox(height: 16),
-        const ExcludeSemantics(child: Text('🤫', style: TextStyle(fontSize: 44))),
-        const SizedBox(height: 12),
-        PaTag(i('closedTag'), kind: PaTagKind.credit),
-        const SizedBox(height: 10),
-        Text(i('closedTitle'), textAlign: TextAlign.center, style: PaType.disp(28)),
-        const SizedBox(height: 8),
-        Text(i('closedText'), textAlign: TextAlign.center, style: PaType.sub.copyWith(fontSize: 14, height: 1.5)),
-        const SizedBox(height: 16),
-      ])));
+      // `.card.pad` with 40/24 padding and a 14px gap; the heading (28/1.1) and the text (15/1.55) wrap balanced.
+      children.add(PaCard(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const ExcludeSemantics(child: Text('🤫', textAlign: TextAlign.center, style: TextStyle(fontSize: 48, height: 1))),
+        const SizedBox(height: 14),
+        Center(child: PaTag(i('closedTag'), kind: PaTagKind.credit)),
+        const SizedBox(height: 14),
+        _Balanced(i('closedTitle'), style: PaType.disp(28, height: 1.1)),
+        const SizedBox(height: 14),
+        _Balanced(i('closedText'), style: PaType.sub.copyWith(fontSize: 15, height: 1.55)),
+      ]))));
     } else if (!verified) {
       children.add(PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(i('verifiedOnly'), style: PaType.sub.copyWith(fontSize: 14)),
@@ -611,7 +613,7 @@ class StudentInviteScreen extends ConsumerWidget {
       ]));
       children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: PaMono(i('friends', {'n': stats['totalInvited'] ?? 0}))),
+          Expanded(child: AnimatedNumberText(i('friends', {'n': stats['totalInvited'] ?? 0}).toUpperCase(), style: PaType.monoLabel(color: Pa.soft, weight: FontWeight.w500, height: 1.5))),
           const SizedBox(width: 10),
           PaStatus(i('friendsCount', {'used': used, 'max': max, 'days': days})),
         ]),
@@ -640,6 +642,34 @@ class StudentInviteScreen extends ConsumerWidget {
 }
 
 /// `.bar.am`: the amber track (8 tall) with the amber share growing in.
+/// CSS `text-wrap: balance` for centred text: the narrowest width that keeps the same number of lines.
+class _Balanced extends StatelessWidget {
+  const _Balanced(this.text, {required this.style});
+  final String text;
+  final TextStyle style;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: box.maxWidth);
+        final lines = painter.computeLineMetrics().length;
+        var low = 0.0, high = box.maxWidth;
+        while (high - low > 1) {
+          final mid = (low + high) / 2;
+          painter.layout(maxWidth: mid);
+          if (painter.computeLineMetrics().length > lines) {
+            low = mid;
+          } else {
+            high = mid;
+          }
+        }
+        painter.dispose();
+        return Center(child: SizedBox(width: high.ceilToDouble(), child: Text(text, textAlign: TextAlign.center, style: style)));
+      });
+}
+
 class _AmberBar extends StatelessWidget {
   const _AmberBar(this.value);
   final double value;
@@ -650,7 +680,7 @@ class _AmberBar extends StatelessWidget {
           height: 8, color: const Color(0xFFFEF0C7),
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: value.clamp(0, 1)),
-            duration: const Duration(milliseconds: 1100), curve: Pa.ease,
+            duration: Motion.of(context, const Duration(milliseconds: 1100)), curve: Pa.ease,
             builder: (_, x, _) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: x,
                 child: Container(decoration: BoxDecoration(color: const Color(0xFFF59E0B), borderRadius: BorderRadius.circular(999)))),
           ),

@@ -81,6 +81,9 @@ class AdminPublishScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
+  // A removed draft row can be put back for a few seconds (rule 13).
+  final _undo = UndoableDelete<Object>();
+
   late Map<String, dynamic> _f = _preset(
     _types.contains(widget.type) ? widget.type! : 'autodezvoltare',
   );
@@ -223,6 +226,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
 
   @override
   void dispose() {
+    _undo.dispose();
     for (final c in _c.values) {
       c.dispose();
     }
@@ -471,6 +475,22 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
     }
   }
 
+  /// Takes a draft row out at once; [blank] keeps one empty line when it was the only one.
+  void _dropRow<T extends Object>(List<T> rows, int i, T? blank) {
+    final row = rows[i];
+    setState(() {
+      rows.removeAt(i);
+      if (blank != null) rows.add(blank);
+    });
+    _undo.remove(context, row, message: 'Rând șters', commit: () async {}, restore: () {
+      if (!mounted) return;
+      setState(() {
+        if (blank != null) rows.remove(blank);
+        rows.insert(i.clamp(0, rows.length), row);
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
@@ -563,41 +583,48 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
           ),
         ),
         if (_isDev)
-          AkCheck(
-            title: 'Program cu mai multe întâlniri',
-            hint: 'Prezența se ia la fiecare întâlnire; după ultima zi ai 30 de zile să confirmi cine l-a terminat.',
-            value: _program,
-            onChanged: (v) => _set('is_program', v),
-          ),
-        if (_program)
-          Row(
-            children: [
-              Expanded(
-                child: AkField(
-                  label: 'Prima zi',
-                  child: AkDateField(
-                    title: 'Prima zi',
-                    value: str(_f['event_start_date']),
-                    onChanged: (v) => _set('event_start_date', v),
-                  ),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AkCheck(
+              title: 'Program cu mai multe întâlniri',
+              hint: 'Prezența se ia la fiecare întâlnire; după ultima zi ai 30 de zile să confirmi cine l-a terminat.',
+              value: _program,
+              onChanged: (v) => _set('is_program', v),
+            ),
+            ExpandableSection(
+              open: _program,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: AkField(
+                        label: 'Prima zi',
+                        child: AkDateField(
+                          title: 'Prima zi',
+                          value: str(_f['event_start_date']),
+                          onChanged: (v) => _set('event_start_date', v),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: AkField(
+                        label: 'Ultima zi',
+                        child: AkDateField(
+                          title: 'Ultima zi',
+                          value: str(_f['event_end_date']),
+                          min: str(_f['event_start_date']).isEmpty
+                              ? null
+                              : str(_f['event_start_date']),
+                          onChanged: (v) => _set('event_end_date', v),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AkField(
-                  label: 'Ultima zi',
-                  child: AkDateField(
-                    title: 'Ultima zi',
-                    value: str(_f['event_end_date']),
-                    min: str(_f['event_start_date']).isEmpty
-                        ? null
-                        : str(_f['event_start_date']),
-                    onChanged: (v) => _set('event_end_date', v),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ]),
         if (_oneDay)
           AkField(
             label: 'Data evenimentului',
@@ -756,142 +783,142 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
             onChanged: (_) => setState(() {}),
           ),
         ),
-        if (!_showAgenda || !_showFaq)
-          AkField(
-            label: 'Opțional',
-            child: AkChips(
-              children: [
-                if (!_showAgenda)
-                  AkChip(
-                    'Agenda (oră și ce se întâmplă)',
-                    icon: 'AddLine',
-                    onTap: () => setState(() => _showAgenda = true),
-                  ),
-                if (!_showFaq)
-                  AkChip(
-                    'Întrebări frecvente',
-                    icon: 'AddLine',
-                    onTap: () => setState(() => _showFaq = true),
-                  ),
-              ],
-            ),
-          ),
-        if (_showAgenda)
-          AkField(
-            label: _program ? 'Agenda, pe întâlniri' : 'Agenda',
-            child: Gap(
-              gap: 6,
-              children: [
-                for (var i = 0; i < _agenda.length; i++)
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 110,
-                        child: _program
-                            ? AkInput(
-                                controller: _agenda[i].time,
-                                hint: 'Ziua 1',
-                                semanticLabel: 'Ora ${i + 1}',
-                              )
-                            : AkTimeField(
-                                title: 'Ora ${i + 1}',
-                                value: _agenda[i].time.text,
-                                onChanged: (v) => setState(() => _agenda[i].time.text = v),
-                              ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: AkInput(
-                          controller: _agenda[i].title,
-                          hint: 'Ce se întâmplă',
-                          semanticLabel: 'Ce se întâmplă ${i + 1}',
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      AkIconButton(
-                        'DeleteBin6Line',
-                        label: 'Șterge rândul',
-                        onTap: () => setState(() {
-                          if (_agenda.length > 1) {
-                            _agenda.removeAt(i);
-                          } else {
-                            _agenda = [_agendaRow('', '')];
-                          }
-                        }),
-                      ),
-                    ],
-                  ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AkButton(
-                    'Încă un rând',
-                    small: true,
-                    kind: AkBtnKind.soft,
-                    icon: 'AddLine',
-                    onTap: () =>
-                        setState(() => _agenda.add(_agendaRow('', ''))),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        if (_showFaq)
-          AkField(
-            label: 'Întrebări frecvente',
-            child: Gap(
-              gap: 6,
-              children: [
-                for (var i = 0; i < _faq.length; i++)
-                  AkCard(
-                    flat: true,
-                    padding: const EdgeInsets.all(10),
-                    child: Gap(
-                      gap: 8,
-                      children: [
-                        AkInput(
-                          controller: _faq[i].q,
-                          hint: 'Întrebarea',
-                          semanticLabel: 'Întrebarea ${i + 1}',
-                        ),
-                        AkInput(
-                          controller: _faq[i].a,
-                          lines: 3,
-                          minHeight: 70,
-                          hint: 'Răspunsul, pe scurt',
-                          semanticLabel: 'Răspunsul ${i + 1}',
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: AkButton(
-                            'Șterge',
-                            small: true,
-                            kind: AkBtnKind.ghost,
-                            icon: 'DeleteBin6Line',
-                            onTap: () => setState(() {
-                              if (_faq.length > 1) {
-                                _faq.removeAt(i);
-                              } else {
-                                _faq = [_faqRow('', '')];
-                              }
-                            }),
-                          ),
-                        ),
-                      ],
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (!_showAgenda || !_showFaq)
+            AkField(
+              label: 'Opțional',
+              child: AkChips(
+                children: [
+                  if (!_showAgenda)
+                    AkChip(
+                      'Agenda (oră și ce se întâmplă)',
+                      icon: 'AddLine',
+                      onTap: () => setState(() => _showAgenda = true),
                     ),
-                  ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AkButton(
-                    'Încă o întrebare',
-                    small: true,
-                    kind: AkBtnKind.soft,
-                    icon: 'AddLine',
-                    onTap: () => setState(() => _faq.add(_faqRow('', ''))),
-                  ),
-                ),
-              ],
+                  if (!_showFaq)
+                    AkChip(
+                      'Întrebări frecvente',
+                      icon: 'AddLine',
+                      onTap: () => setState(() => _showFaq = true),
+                    ),
+                ],
+              ),
+            ),
+          ExpandableSection(
+            open: _showAgenda,
+            child: Padding(
+              padding: EdgeInsets.only(top: (!_showAgenda || !_showFaq) ? 14 : 0),
+              child: AkField(
+                label: _program ? 'Agenda, pe întâlniri' : 'Agenda',
+                child: AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, clipBehavior: Clip.none, child: Gap(
+                  gap: 6,
+                  children: [
+                    for (var i = 0; i < _agenda.length; i++)
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 110,
+                            child: _program
+                                ? AkInput(
+                                    controller: _agenda[i].time,
+                                    hint: 'Ziua 1',
+                                    semanticLabel: 'Ora ${i + 1}',
+                                  )
+                                : AkTimeField(
+                                    title: 'Ora ${i + 1}',
+                                    value: _agenda[i].time.text,
+                                    onChanged: (v) => setState(() => _agenda[i].time.text = v),
+                                  ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: AkInput(
+                              controller: _agenda[i].title,
+                              hint: 'Ce se întâmplă',
+                              semanticLabel: 'Ce se întâmplă ${i + 1}',
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          AkIconButton(
+                            'DeleteBin6Line',
+                            label: 'Șterge rândul',
+                            onTap: () => _dropRow(_agenda, i, _agenda.length > 1 ? null : _agendaRow('', '')),
+                          ),
+                        ],
+                      ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AkButton(
+                        'Încă un rând',
+                        small: true,
+                        kind: AkBtnKind.soft,
+                        icon: 'AddLine',
+                        onTap: () =>
+                            setState(() => _agenda.add(_agendaRow('', ''))),
+                      ),
+                    ),
+                  ],
+                )),
+              ),
             ),
           ),
+          ExpandableSection(
+            open: _showFaq,
+            child: Padding(
+              padding: EdgeInsets.only(top: (_showAgenda || !_showFaq) ? 14 : 0),
+              child: AkField(
+                label: 'Întrebări frecvente',
+                child: Gap(
+                  gap: 6,
+                  children: [
+                    for (var i = 0; i < _faq.length; i++)
+                      AkCard(
+                        flat: true,
+                        padding: const EdgeInsets.all(10),
+                        child: Gap(
+                          gap: 8,
+                          children: [
+                            AkInput(
+                              controller: _faq[i].q,
+                              hint: 'Întrebarea',
+                              semanticLabel: 'Întrebarea ${i + 1}',
+                            ),
+                            AkInput(
+                              controller: _faq[i].a,
+                              lines: 3,
+                              minHeight: 70,
+                              hint: 'Răspunsul, pe scurt',
+                              semanticLabel: 'Răspunsul ${i + 1}',
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: AkButton(
+                                'Șterge',
+                                small: true,
+                                kind: AkBtnKind.ghost,
+                                icon: 'DeleteBin6Line',
+                                onTap: () => _dropRow(_faq, i, _faq.length > 1 ? null : _faqRow('', '')),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AkButton(
+                        'Încă o întrebare',
+                        small: true,
+                        kind: AkBtnKind.soft,
+                        icon: 'AddLine',
+                        onTap: () => setState(() => _faq.add(_faqRow('', ''))),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ]),
         AkField(
           label: _isParty
               ? 'Link de bilete (opțional)'
@@ -1235,7 +1262,7 @@ class PaPressableBox extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => PressScale(child: GestureDetector(
+  Widget build(BuildContext context) => PressScale(enabled: onTap != null, child: GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
     child: child,

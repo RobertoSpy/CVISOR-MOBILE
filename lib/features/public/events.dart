@@ -64,49 +64,80 @@ class PublicEventCard extends ConsumerWidget {
     final category = str(event['type']);
     final spots = toInt(event['available_spots']);
     final participants = event['participant_count'];
+    final orgAndPlace = [
+      str(
+        event['orgName'] ??
+            event['org_name'] ??
+            event['organization_name'],
+      ),
+      str(event['location']),
+    ].where((v) => v.isNotEmpty).join(' · ');
     return PaCard(
+      padding: const EdgeInsets.all(14),
       onTap: () =>
           context.push('/oportunitati/${event['slug'] ?? event['id']}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Stack(
-            children: [
-              AppCover(
-                type: category,
-                seed: event['id'],
-                banner: str(event['banner_image']),
-                height: 180,
-              ),
-              Positioned(
-                left: 16,
-                top: 16,
-                child: PaTag(opportunityTypeLabel(d, category)),
-              ),
-            ],
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Stack(
+              children: [
+                AppCover(
+                  type: category,
+                  seed: event['id'],
+                  banner: str(event['banner_image']),
+                  height: 150,
+                ),
+                Positioned(
+                  left: 12,
+                  top: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xF0FFFFFF),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      opportunityTypeLabel(d, category),
+                      style: PaType.text(12, weight: FontWeight.w700, color: Pa.b800),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(6, 14, 6, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(str(event['title']), style: PaType.disp(26, height: 1.1)),
-                const SizedBox(height: 12),
                 Text(
-                  [
-                    str(
-                      event['orgName'] ??
-                          event['org_name'] ??
-                          event['organization_name'],
-                    ),
-                    str(event['location']),
-                  ].where((v) => v.isNotEmpty).join(' · '),
-                  style: PaType.text(14, color: Pa.muted),
+                  str(event['title']),
+                  style: PaType.disp(21, height: 1.08),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 20),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 8,
+                if (orgAndPlace.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 15, color: Pa.muted),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          orgAndPlace,
+                          style: PaType.text(14, color: Pa.muted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       fmtDate(
@@ -114,7 +145,7 @@ class PublicEventCard extends ConsumerWidget {
                         'd MMM',
                         d.locale,
                       ),
-                      style: PaType.sub,
+                      style: PaType.text(13.5, weight: FontWeight.w600, color: const Color(0xFF2A3754)),
                     ),
                     if (category != 'recrutare' &&
                         participants != null &&
@@ -123,7 +154,7 @@ class PublicEventCard extends ConsumerWidget {
                         d.s('events.spots', {
                           'n': (spots - toInt(participants)).clamp(0, spots),
                         }),
-                        style: PaType.sub,
+                        style: PaType.text(13.5, weight: FontWeight.w600, color: const Color(0xFF2A3754)),
                       ),
                   ],
                 ),
@@ -412,6 +443,38 @@ class _EventsState extends ConsumerState<PublicEventsScreen> {
   }
 }
 
+/// React's `ui-alert ui-alert-error` with a secondary button (shared/components/ui/LoadError.tsx).
+class _AdminMissingAlert extends StatelessWidget {
+  const _AdminMissingAlert({required this.onRetry});
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        liveRegion: true,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: const Color(0xFFFFF1F2), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFECDD3))),
+          child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 12, children: [
+            Text('Evenimentul nu mai există.', style: PaType.text(14, color: const Color(0xFF9F1239), height: 20 / 14)),
+            PaPressable(
+              onTap: onRetry,
+              scale: .97,
+              semanticLabel: 'Reîncearcă',
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('Reîncearcă', style: PaType.text(14, weight: FontWeight.w600, color: const Color(0xFF0F172A), height: 20 / 14)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      );
+}
+
 class PublicOpportunityScreen extends ConsumerWidget {
   const PublicOpportunityScreen({super.key, required this.id, this.backHref = '/evenimente', this.inAdminShell = false});
   final String id;
@@ -425,10 +488,10 @@ class PublicOpportunityScreen extends ConsumerWidget {
     return PublicResource(
       path: path,
       inAdminShell: inAdminShell,
-      // admin/opportunities/[id]/page.tsx:34-37: a 404 there is LoadError "Evenimentul nu mai există." with Reîncearcă.
+      // admin/opportunities/[id]/page.tsx: a 404 there is the rose LoadError alert with a secondary Reîncearcă.
       onMissing: inAdminShell
-          ? () => PublicPage(maxWidth: 1024, top: 40, side: 32, tail: 104, glows: false, showSiteHeader: false, showSiteFooter: false, children: [
-                LoadError(message: 'Evenimentul nu mai există.', onRetry: () => revalidate(ref, key(path))),
+          ? () => PublicPage(maxWidth: 1024, top: 16, side: 16, tail: 104, glows: false, showSiteHeader: false, showSiteFooter: false, children: [
+                _AdminMissingAlert(onRetry: () => revalidate(ref, key(path))),
               ])
           : null,
       builder: (data) {
@@ -582,30 +645,21 @@ class PublicOpportunityScreen extends ConsumerWidget {
                       children: [
                         Text(title, style: PaType.disp(28)),
                         for (final (i, entry) in entries.indexed)
-                          ExpansionTile(
-                            title: Text(
-                              entry is Map
-                                  ? str(
-                                      entry['time'] ?? entry['question'],
-                                      '${i + 1}',
-                                    )
-                                  : '${i + 1}',
-                            ),
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Text(
-                                  entry is Map
-                                      ? str(
-                                          entry['title'] ??
-                                              entry['answer'] ??
-                                              entry['text'],
-                                        )
-                                      : '$entry',
-                                  style: PaType.text(15),
-                                ),
-                              ),
-                            ],
+                          _PublicAccordionRow(
+                            title: entry is Map
+                                ? str(
+                                    entry['time'] ?? entry['question'],
+                                    '${i + 1}',
+                                  )
+                                : '${i + 1}',
+                            body: entry is Map
+                                ? str(
+                                    entry['title'] ??
+                                        entry['answer'] ??
+                                        entry['text'],
+                                  )
+                                : '$entry',
+                            divided: i > 0,
                           ),
                       ],
                     ),
@@ -774,7 +828,7 @@ class _EventsFilterBar extends StatelessWidget {
                 Container(
                   constraints: const BoxConstraints(minWidth: 22), height: 22, padding: const EdgeInsets.symmetric(horizontal: 6), alignment: Alignment.center,
                   decoration: BoxDecoration(color: Pa.b600, borderRadius: BorderRadius.circular(999)),
-                  child: Text('$active', style: PaType.text(12, weight: FontWeight.w600, color: Colors.white, height: 1.5)),
+                  child: AnimatedNumber(active, style: PaType.text(12, weight: FontWeight.w600, color: Colors.white, height: 1.5)),
                 ),
               ],
             ]),
@@ -818,16 +872,57 @@ Future<void> _showEventsFilters(BuildContext context, {required String Function(
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (context) => StatefulBuilder(builder: (context, setState) {
-      Widget group(String label, List<(String, String)> options, String value, void Function(String) pick) => Padding(
-            padding: const EdgeInsets.only(bottom: 22),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label.toUpperCase(), style: PaType.monoLabel(size: 12, color: _muted, weight: FontWeight.w400)),
-              const SizedBox(height: 10),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final (v, l) in options) _FPill(label: l, on: value == v, onTap: () => setState(() => pick(v))),
+      Widget group(String label, List<(String, String)> options, String value, void Function(String) pick) {
+        final idx = options.indexWhere((o) => o.$1 == value);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 22),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label.toUpperCase(), style: PaType.monoLabel(size: 12, color: _muted, weight: FontWeight.w400)),
+            const SizedBox(height: 10),
+            SlidingGroup(
+              index: idx,
+              count: options.length,
+              indicator: BoxDecoration(
+                color: Pa.b600,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: const [BoxShadow(color: Color(0xB32563EB), blurRadius: 22, spreadRadius: -10, offset: Offset(0, 10))],
+              ),
+              tabBackground: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: Pa.b100),
+              ),
+              builder: (_, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final (i, (v, l)) in options.indexed)
+                  tab(
+                    i,
+                    Semantics(
+                      selected: value == v,
+                      button: true,
+                      child: PaPressable(
+                        onTap: () => setState(() => pick(v)),
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: Colors.transparent)),
+                          child: Center(
+                            widthFactor: 1,
+                            child: AnimatedDefaultTextStyle(
+                              duration: Motion.of(context, Motion.fast),
+                              curve: Motion.curve,
+                              style: PaType.text(15, weight: FontWeight.w600, color: value == v ? Colors.white : const Color(0xFF2A3754), height: PaType.normalGeist),
+                              child: Text(l),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ]),
-            ]),
-          );
+            ),
+          ]),
+        );
+      }
       return SafeArea(child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1083,3 +1178,41 @@ final _oppUiCard = BoxDecoration(color: Colors.white, borderRadius: BorderRadius
   BoxShadow(color: Color(0x0A0F172A), blurRadius: 2, offset: Offset(0, 1)),
   BoxShadow(color: Color(0x470F172A), blurRadius: 24, spreadRadius: -20, offset: Offset(0, 8)),
 ]);
+
+/// Rule 4 + 7 expandable row for public opportunity Agenda & FAQ sections.
+class _PublicAccordionRow extends StatefulWidget {
+  const _PublicAccordionRow({required this.title, required this.body, required this.divided});
+  final String title, body;
+  final bool divided;
+  @override
+  State<_PublicAccordionRow> createState() => _PublicAccordionRowState();
+}
+
+class _PublicAccordionRowState extends State<_PublicAccordionRow> {
+  bool _open = false;
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: widget.divided ? const BoxDecoration(border: Border(top: BorderSide(color: Pa.line))) : null,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          PaPressable(
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+              child: Row(children: [
+                Expanded(child: Text(widget.title, style: PaType.text(15.5, weight: FontWeight.w600, color: Pa.ink))),
+                const SizedBox(width: 12),
+                MorphChevron(open: _open, child: const PaIcon('down', size: 18, color: Pa.b700)),
+              ]),
+            ),
+          ),
+          ExpandableSection(
+            open: _open,
+            alignment: Alignment.topLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+              child: Text(widget.body, style: PaType.text(15, color: Pa.muted, height: 1.55)),
+            ),
+          ),
+        ]),
+      );
+}

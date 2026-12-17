@@ -196,24 +196,33 @@ class _OrgAwardsState extends ConsumerState<OrgAwardsScreen> {
             ]),
             Semantics(
               label: d.t('orgAwards.kind'),
-              child: orgBStack(gap: 8, [
-                for (final k in kinds)
-                  _KindChip(
-                    label: _kindName(d, str(k['kind'])),
-                    costLabel: d.t('orgAwards.cost', {'n': toInt(k['cost'])}),
-                    selected: _kind == str(k['kind']),
-                    onTap: () {
-                      setState(() {
-                        _kind = str(k['kind']);
-                        _periodKey = '';
-                        _eventId = '';
-                        _studentId = '';
-                        _search = '';
-                      });
-                      _searchCtrl.clear();
-                    },
-                  ),
-              ]),
+              child: SlidingGroup(
+                index: kinds.indexWhere((k) => str(k['kind']) == _kind),
+                count: kinds.length,
+                indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+                tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+                builder: (_, tab) => orgBStack(gap: 8, [
+                  for (var i = 0; i < kinds.length; i++)
+                    tab(
+                      i,
+                      _KindChip(
+                        label: _kindName(d, str(kinds[i]['kind'])),
+                        costLabel: d.t('orgAwards.cost', {'n': toInt(kinds[i]['cost'])}),
+                        selected: _kind == str(kinds[i]['kind']),
+                        onTap: () {
+                          setState(() {
+                            _kind = str(kinds[i]['kind']);
+                            _periodKey = '';
+                            _eventId = '';
+                            _studentId = '';
+                            _search = '';
+                          });
+                          _searchCtrl.clear();
+                        },
+                      ),
+                    ),
+                ]),
+              ),
             ),
             if (current != null)
               Text(d.t('orgAwards.kinds.$_kind.hint', {'months': newcomerMonths}), style: PaType.hint),
@@ -276,16 +285,22 @@ class _OrgAwardsState extends ConsumerState<OrgAwardsScreen> {
               Semantics(
                 label: d.t('orgAwards.recipient'),
                 child: orgBStack(gap: 8, [
-                  for (final r in shown)
-                    _RecipientOption(
-                      name: r.name,
-                      sub: r.sub,
-                      selected: _studentId == '${r.studentId}',
-                      onTap: () => setState(() => _studentId = '${r.studentId}'),
-                    ),
-                  if (shown.isEmpty) Text(d.t('orgAwards.noMatch'), style: PaType.sub),
+                  if (shown.isNotEmpty)
+                    AnimatedReorderList<_Recipient>(
+                      items: shown,
+                      keyOf: (r) => r.studentId,
+                      spacing: 8,
+                      itemBuilder: (_, r) => _RecipientOption(
+                        name: r.name,
+                        sub: r.sub,
+                        selected: _studentId == '${r.studentId}',
+                        onTap: () => setState(() => _studentId = '${r.studentId}'),
+                      ),
+                    )
+                  else
+                    Text(d.t('orgAwards.noMatch'), style: PaType.sub),
                   if (recipients.length > _shownLimit)
-                    Text(d.t('orgAwards.searchMore', {'n': recipients.length}), style: PaType.hint),
+                    AnimatedNumberText(d.t('orgAwards.searchMore', {'n': recipients.length}), style: PaType.hint),
                 ]),
               ),
             ],
@@ -327,27 +342,29 @@ class _OrgAwardsState extends ConsumerState<OrgAwardsScreen> {
           else if (awards.isEmpty)
             Text(d.t('orgAwards.empty'), style: PaType.sub)
           else
-            orgBStack(gap: 8, [
-              for (final a in awards)
-                PaCard(
-                  pad: true,
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const PaIco('trophy', tone: PaIcoTone.amber),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: orgBStack(gap: 2, [
-                        Text(str(a['student_name']), style: PaType.title.copyWith(color: Pa.ink)),
-                        Text(
-                          '${_kindName(d, str(a['kind']))} · ${str(a['opportunity_title']).isNotEmpty ? str(a['opportunity_title']) : _labelLang(a['period_label'], lang)}',
-                          style: PaType.sub,
-                        ),
-                        if (str(a['note']).isNotEmpty) Text('„${str(a['note'])}”', style: PaType.hint),
-                        Text('${_day(a['created_at'], d)} · −${toInt(a['cost'])}', style: PaType.hint),
-                      ]),
-                    ),
-                  ]),
-                ),
-            ]),
+            AnimatedReorderList<Map<String, dynamic>>(
+              items: awards,
+              keyOf: (a) => a['id'] ?? '${a['student_id']}-${a['kind']}-${a['created_at']}',
+              spacing: 8,
+              itemBuilder: (_, a) => PaCard(
+                pad: true,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const PaIco('trophy', tone: PaIcoTone.amber),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: orgBStack(gap: 2, [
+                      Text(str(a['student_name']), style: PaType.title.copyWith(color: Pa.ink)),
+                      Text(
+                        '${_kindName(d, str(a['kind']))} · ${str(a['opportunity_title']).isNotEmpty ? str(a['opportunity_title']) : _labelLang(a['period_label'], lang)}',
+                        style: PaType.sub,
+                      ),
+                      if (str(a['note']).isNotEmpty) Text('„${str(a['note'])}”', style: PaType.hint),
+                      Text('${_day(a['created_at'], d)} · −${toInt(a['cost'])}', style: PaType.hint),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
         ]),
       );
     }
@@ -401,12 +418,6 @@ class _KindChip extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minHeight: 40),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? null : Colors.white,
-              gradient: selected ? Pa.chipGradient : null,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: selected ? Colors.transparent : Pa.b100),
-            ),
             child: Row(children: [
               PaIcon('trophy', size: 16, color: selected ? Colors.white : Pa.b800),
               const SizedBox(width: 8),
@@ -451,8 +462,9 @@ class _RecipientOption extends StatelessWidget {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(name, style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink, height: 1.35)),
-                  if (sub.isNotEmpty) Text(sub, style: PaType.hint),
+                  // `.opt`: a 16px bold name on a 24px line, the hint on a 22px one.
+                  Text(name, style: PaType.text(16, weight: FontWeight.w700, color: Pa.ink, height: 1.5)),
+                  if (sub.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 2.6), child: Text(sub, style: PaType.hint)),
                 ]),
               ),
               if (selected) ...[

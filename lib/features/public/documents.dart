@@ -67,21 +67,38 @@ class _PublicCvPage extends ConsumerWidget {
           ),
         );
     final bar = Container(
-      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 10, 16, 10),
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 10, 14, 10),
       decoration: const BoxDecoration(
         color: Color(0xF2FFFFFF),
         border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
         boxShadow: [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))],
       ),
       child: Row(children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(4)),
-          child: Text('CVISOR', style: PaType.text(12, weight: FontWeight.w900, color: Colors.white, height: 16 / 12, tracking: .6)),
-        ),
-        const SizedBox(width: 8),
-        Text('/', style: PaType.text(16, color: const Color(0xFFCBD5E1), height: 1.5)),
-        const SizedBox(width: 8),
+        // Opened inside the app (profile preview, admin sheet) there is a way back; it takes the brand's
+        // place so the name and both actions still fit a 320px phone.
+        if (context.canPop()) ...[
+          PaPressable(
+            onTap: () => context.pop(),
+            semanticLabel: d.locale == 'en' ? 'Back' : 'Înapoi',
+            child: Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: const Color(0xFFE2E8F0))),
+              child: paperIcon('<path d="M15 18l-6-6 6-6"/>', size: 20, color: const Color(0xFF0F172A)),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ] else ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(4)),
+            child: Text('CVISOR', style: PaType.text(12, weight: FontWeight.w900, color: Colors.white, height: 16 / 12, tracking: .6)),
+          ),
+          const SizedBox(width: 8),
+          Text('/', style: PaType.text(16, color: const Color(0xFFCBD5E1), height: 1.5)),
+          const SizedBox(width: 8),
+        ],
         Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: PaType.text(12, weight: FontWeight.w700, color: const Color(0xFF1E293B), height: 16 / 12))),
         button(label: '', icon: _download, primary: false, onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -277,7 +294,8 @@ class CredentialScreen extends ConsumerWidget {
                 painter: _Corner(color: valid ? const Color(0xFF10B981) : Pa.b600, left: l != null, top: t != null))),
         ]),
         const SizedBox(height: 34),
-        Text(v('tagline'), textAlign: TextAlign.center, style: PaType.disp(20, height: 1.5, weight: FontWeight.w700, color: ink)),
+        Text(v('tagline'), textAlign: TextAlign.center, style: PaType.disp(20, height: 1.5, weight: FontWeight.w700, color: ink)
+            .copyWith(fontVariations: const [FontVariation('wght', 700), FontVariation('wdth', 85), FontVariation('opsz', 20)])),
       ]);
     }
 

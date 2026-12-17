@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +8,8 @@ import '../../core/api/api.dart';
 import '../../core/i18n.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
+import '../../core/session.dart';
+import '../../core/ui/shell.dart' show PaBack;
 import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart';
 import '../settings/settings_pages.dart' show CookiesScreen;
@@ -42,28 +43,34 @@ class PublicLegalScreen extends ConsumerWidget {
     final wide = MediaQuery.sizeOf(context).width >= 640;
     final h2 = PaType.disp(20, weight: FontWeight.w600, height: 28 / 20, color: slate900);
     final body = PaType.text(wide ? 17 : 16, height: 1.75, color: slate700);
-    return PublicPage(ribbon: true, tail: 130, 
+    // The way back sits above the opener without moving it (React LegalBack: absolute, 76px from the top):
+    // the page starts there and the 44px button plus 8px bring the title back to 128.
+    return PublicPage(ribbon: true, tail: 130, top: 76,
       maxWidth: 1152,
       children: [
         // The opener sits on the Aurora, which fills the whole header band (the page's 20px gutters and 128px top are inside it).
         Stack(
           clipBehavior: Clip.none,
           children: [
-            const Positioned(left: -20, right: -20, top: -128, bottom: 0, child: _Aurora()),
-            PublicTitle(title, highlight: highlight, meta: kind == 'cookies' ? str(p['updatedAt']) : null),
+            const Positioned(left: -20, right: -20, top: -76, bottom: 0, child: RepaintBoundary(child: _Aurora())),
+            // Phones have no browser back: these pages are opened from Settings, the sign-up form and the footer.
+            // It sits above the Aurora, which is painted first.
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Align(alignment: Alignment.centerLeft, child: PaBack(href: ref.watch(sessionProvider).signedIn ? '/settings' : '/')),
+              const SizedBox(height: 8),
+              PublicTitle(title, highlight: highlight, meta: kind == 'cookies' ? str(p['updatedAt']) : null),
+            ]),
           ],
         ),
         // nx-glass nx-card: white 85% to 60% at 160deg, 1px white border, 28 radius, blue lift shadow.
         Container(
           padding: EdgeInsets.all(wide ? 40 : 24),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(160), colors: [Color(0xD9FFFFFF), Color(0x99FFFFFF)]),
+            gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(160), colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFF)]),
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: const Color(0xE6FFFFFF)),
-            boxShadow: const [
-              BoxShadow(color: Color(0x0F2563EB), spreadRadius: 1),
-              BoxShadow(color: Color(0x592563EB), offset: Offset(0, 20), blurRadius: 50, spreadRadius: -28),
-            ],
+            border: Border.all(color: const Color(0xFFE3ECFF)),
+            // A short shadow: a wide one over a card this tall is repainted on every scroll frame.
+            boxShadow: const [BoxShadow(color: Color(0x1A2563EB), offset: Offset(0, 6), blurRadius: 16, spreadRadius: -8)],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -170,10 +177,9 @@ class _Aurora extends StatelessWidget {
         ),
       );
 
-  // blur-[120px] is a 60px Gaussian sigma.
-  static Widget _glow(Color c) => ImageFiltered(
-        imageFilter: ui.ImageFilter.blur(sigmaX: 60, sigmaY: 60),
-        child: DecoratedBox(decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+  // The web blurs a disc by 120px; a radial gradient looks the same and costs no blur pass.
+  static Widget _glow(Color c) => DecoratedBox(
+        decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [c, c.withValues(alpha: c.a * .6), c.withValues(alpha: 0)], stops: const [0, .55, 1])),
       );
 }
 

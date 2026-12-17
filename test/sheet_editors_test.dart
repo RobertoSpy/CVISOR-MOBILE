@@ -71,6 +71,11 @@ void main() {
   }
 
   Future<void> press(WidgetTester tester, String label) async {
+    // On a phone the actions of a sheet sit behind its floating options button.
+    if (find.text(label).evaluate().isEmpty) {
+      await tester.tap(find.textContaining(RegExp('Opțiuni|de completat:')).last);
+      for (var i = 0; i < 4; i++) { await tester.pump(const Duration(milliseconds: 300)); }
+    }
     await tester.tap(find.text(label).last);
     for (var i = 0; i < 4; i++) { await tester.pump(const Duration(milliseconds: 300)); }
   }
@@ -133,7 +138,7 @@ void main() {
       await press(tester, 'Emite certificat');
       // The number is asked last (NumberSheet), the next free one written in.
       expect(writes, isEmpty);
-      expect(find.text('Numărul documentului'), findsOneWidget);
+      expect(find.text('Numărul documentului *', findRichText: true), findsOneWidget);
       await press(tester, 'Emite certificat');
       expect(writes.single.$2, 'contracts/22/certificates');
       expect(writes.single.$3['number'], 12);
@@ -204,7 +209,7 @@ void main() {
     expect(tester.getTopRight(paper).dx - tester.getTopLeft(paper).dx, greaterThan(390));
     await first.up();
     await second.up();
-    await tester.pageBack();
+    await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(address).controller!.text, 'Adresă de test');
     expect(writes, isEmpty);

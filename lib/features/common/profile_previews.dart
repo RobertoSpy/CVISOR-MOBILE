@@ -393,8 +393,7 @@ class StudentProfilePreview extends ConsumerWidget {
                   sp('viewCv'),
                   icon: 'doc',
                   size: PaBtnSize.sm,
-                  onTap: () =>
-                      openExternal('${Env.siteBase}/cv/${profile['cv_slug']}'),
+                  onTap: () => context.push('/cv/${profile['cv_slug']}'),
                 ),
               ],
               const SizedBox(height: 16),
@@ -757,7 +756,7 @@ class _OrganizationProfilePreviewState
     final tab = tabs.any((t) => t.$1 == _tab) ? _tab : 'overview';
     final social = _socialLinks(p['social']);
     final bio = str(p['bio']);
-    // On the public site (.pt) headings take the paper face: condensed, and h2 margins reset.
+    // On the public site (.pt) headings take the paper face: condensed.
     final paper = widget.paperFrame != null;
 
     final identity = _UiCard(
@@ -788,10 +787,14 @@ class _OrganizationProfilePreviewState
               ),
               if (p['is_verified'] == true) ...[
                 const SizedBox(width: 6),
-                const Icon(
-                  PhosphorIconsFill.checkCircle,
-                  size: 18,
-                  color: Color(0xFF3B82F6),
+                // FaCheckCircle fills its 18px box; Phosphor's circle only 208 of 256, so it is scaled up.
+                Transform.scale(
+                  scale: 256 / 208,
+                  child: const Icon(
+                    PhosphorIconsFill.checkCircle,
+                    size: 18,
+                    color: Color(0xFF3B82F6),
+                  ),
                 ),
               ],
             ],
@@ -970,7 +973,7 @@ class _OrganizationProfilePreviewState
                   _blue600,
                   paper: paper,
                 ),
-                SizedBox(height: paper ? 0 : 16),
+                const SizedBox(height: 16), // the h2's mb-4, on the public site too
                 Text(
                   bio,
                   maxLines: !_bioOpen && bio.length > 300 ? 4 : null,
@@ -1094,15 +1097,11 @@ class _OrganizationProfilePreviewState
                                       ),
                                     ),
                                   ),
-                                  AnimatedRotation(
-                                    turns: open ? .5 : 0,
-                                    duration: const Duration(milliseconds: 200),
-                                    child: const Icon(
+                                  MorphChevron(open: open, child: const Icon(
                                       PhosphorIconsRegular.caretDown,
                                       size: 14,
                                       color: _s500,
-                                    ),
-                                  ),
+                                    )),
                                 ],
                               ),
                             ),
@@ -1219,17 +1218,13 @@ class _OrganizationProfilePreviewState
                                     ],
                                   ),
                                 ),
-                                AnimatedRotation(
-                                  turns: open ? .5 : 0,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: Icon(
+                                MorphChevron(open: open, child: Icon(
                                     PhosphorIconsRegular.caretDown,
                                     size: 14,
                                     color: open
                                         ? const Color(0xFF059669)
                                         : _s400,
-                                  ),
-                                ),
+                                  )),
                               ],
                             ),
                           ),

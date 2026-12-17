@@ -117,21 +117,29 @@ class _ReferralProgramCardState extends ConsumerState<_ReferralProgramCard> {
     final start = _from ?? from, end = _until ?? until;
     final valid = start.isNotEmpty && end.isNotEmpty && end.compareTo(start) >= 0;
     return AkCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Invitații (puncte pentru prieteni aduși)', style: akLbl),
-      const SizedBox(height: 8),
-      Align(alignment: Alignment.centerLeft, child: AkTag(state, kind: on ? AkTagKind.ok : AkTagKind.am)),
-      const SizedBox(height: 8),
-      Text('Studenții nu văd datele. Cât timp sunt oprite, văd doar „Stai pe fază”.', style: akSub),
+      // `.ak-sec-h`: the title and the state on one row, at least 28 tall.
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 28),
+        child: Row(children: [
+          Expanded(child: Text('Invitații (puncte pentru prieteni aduși)', style: akLbl)),
+          const SizedBox(width: 12),
+          AkTag(state, kind: on ? AkTagKind.ok : AkTagKind.am),
+        ]),
+      ),
       const SizedBox(height: 12),
-      AkField(label: 'De la', child: AkDateField(value: start, title: 'De la', onChanged: (v) => setState(() => _from = v))),
-      const SizedBox(height: 10),
-      AkField(label: 'Până la', child: AkDateField(value: end, title: 'Până la', min: start.isEmpty ? null : start, onChanged: (v) => setState(() => _until = v))),
+      Text('Studenții nu văd datele. Cât timp sunt oprite, văd doar „Stai pe fază”.', style: akHint),
       const SizedBox(height: 12),
-      AkButton(from.isEmpty ? 'Pornește' : 'Salvează perioada', enabled: !_busy && valid, onTap: () => _save(start, end)),
-      if (from.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        AkButton('Oprește', kind: AkBtnKind.soft, enabled: !_busy, onTap: () { setState(() => _from = _until = null); _save(null, null); }),
-      ],
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: AkField(label: 'De la', child: AkDateField(value: start, title: 'De la', onChanged: (v) => setState(() => _from = v)))),
+        const SizedBox(width: 10),
+        Expanded(child: AkField(label: 'Până la', child: AkDateField(value: end, title: 'Până la', min: start.isEmpty ? null : start, onChanged: (v) => setState(() => _until = v)))),
+      ]),
+      const SizedBox(height: 12),
+      Wrap(spacing: 10, runSpacing: 10, children: [
+        AkButton(from.isEmpty ? 'Pornește' : 'Salvează perioada', enabled: !_busy && valid, onTap: () => _save(start, end)),
+        if (from.isNotEmpty)
+          AkButton('Oprește', kind: AkBtnKind.dangerSoft, enabled: !_busy, onTap: () { setState(() => _from = _until = null); _save(null, null); }),
+      ]),
     ]));
   }
 }

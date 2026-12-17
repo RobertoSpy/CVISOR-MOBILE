@@ -351,10 +351,11 @@ class _GiftSheetState extends State<_GiftSheet> {
         ],
         children: [
           Text('${widget.name} le primește imediat, cu motivul de mai jos în notificare. Nu contează în clasamentul sezonului.', style: akSub),
-          AkChips(children: [
-            for (final n in const [10, 25, 50, 100])
-              AkChip('$n', selected: _amount.text == '$n', onTap: () => setState(() => _amount.text = '$n')),
-          ]),
+          AkSlidingChips<int>(
+            value: int.tryParse(_amount.text.trim()),
+            options: const [(10, '10'), (25, '25'), (50, '50'), (100, '100')],
+            onChanged: (v) => setState(() => _amount.text = '$v'),
+          ),
           AkField(label: 'Credite', child: AkInput(controller: _amount, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
           AkField(label: 'Motivul', child: AkInput(controller: _reason, lines: 3, maxLength: 200, hint: 'De ce primește creditele')),
         ],
@@ -691,7 +692,7 @@ class _ParticipantsDialogState extends State<_ParticipantsDialog> {
                         onTap: () => setState(() { _tab = t; _filter = 'all'; }),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                                    child: Text(t == 'participants' ? 'Participanți (${_people.length - volunteers})' : 'Voluntari ($volunteers)',
+                                                    child: AnimatedNumberText(t == 'participants' ? 'Participanți (${_people.length - volunteers})' : 'Voluntari ($volunteers)',
                               style: PaType.text(14, weight: FontWeight.w600, color: _tab == t ? const Color(0xFF1D4ED8) : _slate.s500)),
                         ),
                       ),
@@ -699,23 +700,30 @@ class _ParticipantsDialogState extends State<_ParticipantsDialog> {
                   ),
                   const SizedBox(height: 16),
                 ],
-                AkGrid(gap: 12, children: [
-                  for (final c in cards) PaPressable(
-                    onTap: () => setState(() => _filter = c.$1),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: _filter == c.$1 ? const Color(0x99EFF6FF) : Colors.white, borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: _filter == c.$1 ? const Color(0xFF60A5FA) : _gray.g100)),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        AnimatedNumberText('${count(c.$1)}', style: PaType.text(24, weight: FontWeight.w700, color: c.$3, height: 1.33)),
-                        Text(c.$2, style: PaType.text(12, weight: FontWeight.w600, color: _gray.g500)),
-                      ]),
+                SlidingGroup(
+                  index: cards.indexWhere((c) => c.$1 == _filter),
+                  count: cards.length,
+                  indicator: BoxDecoration(color: const Color(0x99EFF6FF), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF60A5FA))),
+                  tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _gray.g100)),
+                  builder: (context, tab) => AkGrid(gap: 12, children: [
+                    for (var i = 0; i < cards.length; i++) tab(
+                      i,
+                      PaPressable(
+                        onTap: () => setState(() => _filter = cards[i].$1),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            AnimatedNumberText('${count(cards[i].$1)}', style: PaType.text(24, weight: FontWeight.w700, color: cards[i].$3, height: 1.33)),
+                            Text(cards[i].$2, style: PaType.text(12, weight: FontWeight.w600, color: _gray.g500)),
+                          ]),
+                        ),
+                      ),
                     ),
-                  ),
-                ]),
+                  ]),
+                ),
               ]),
             ),
-          Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: body)),
+          Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: DirectionalSwitcher(index: _tab == 'volunteers' ? 1 : 0, child: body))),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: BoxDecoration(color: const Color(0xB3F8FAFC), border: Border(top: BorderSide(color: _slate.s200.withValues(alpha: .7)))),
@@ -794,7 +802,7 @@ class _PersonRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             PaPressable(
-              onTap: str(p['slug']).isNotEmpty ? () => openExternal('${Env.siteBase}/cv/${p['slug']}') : null,
+              onTap: str(p['slug']).isNotEmpty ? () => context.push('/cv/${p['slug']}') : null,
               child: Text(name.isNotEmpty ? name : 'Profil necompletat', maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(14, weight: FontWeight.w700, color: _gray.g900)),
             ),
             if (str(p['headline']).isNotEmpty) Text(str(p['headline']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(12, color: _gray.g400)),

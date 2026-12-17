@@ -209,7 +209,7 @@ class _OrgConfirmScreenState extends ConsumerState<OrgConfirmScreen> {
         ])),
         if (r == null && !_loadError) const PaSkeleton(height: 240),
         if (r != null && _isProgram) Row(children: [
-          Expanded(child: OaLbl(d.t('$c.held', {'n': _held}))),
+          Expanded(child: AnimatedNumberText(d.t('$c.held', {'n': _held}), style: PaType.text(13, weight: FontWeight.w600, color: Pa.muted))),
           if (_pendingTotal > 0 && _held > 0) PaLinkButton(d.t('$c.selectGood', {'pct': (_good * 100).round()}), onTap: _selectGood),
         ]),
         if (r != null)
@@ -218,10 +218,11 @@ class _OrgConfirmScreenState extends ConsumerState<OrgConfirmScreen> {
               : _pendingTotal == 0
                   ? PaNote(d.t('$c.allDone'))
                   : PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      for (var i = 0; i < _pending.length; i++) ...[
-                        if (i > 0) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
-                        Builder(builder: (_) {
-                          final p = _pending[i];
+                      AnimatedReorderList<Map<String, dynamic>>(
+                        items: _pending,
+                        keyOf: (p) => toInt(p['userId']),
+                        separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+                        itemBuilder: (_, p) {
                           final on = _selected.containsKey(toInt(p['userId']));
                           final share = _percent(toInt(p['attended']));
                           return Semantics(selected: on, child: Material(color: Colors.transparent, child: PressScale(child: InkWell(
@@ -231,7 +232,7 @@ class _OrgConfirmScreenState extends ConsumerState<OrgConfirmScreen> {
                               child: Row(children: [
                                 OaPickBox(on: on),
                                 const SizedBox(width: 12),
-                                _av(_name(p), _tints[i % _tints.length], 42),
+                                _av(_name(p), _tints[toInt(p['userId']) % _tints.length], 42),
                                 const SizedBox(width: 12),
                                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   Text(_name(p), style: PaType.title.copyWith(color: Pa.ink)),
@@ -241,17 +242,19 @@ class _OrgConfirmScreenState extends ConsumerState<OrgConfirmScreen> {
                               ]),
                             ),
                           ))));
-                        }),
-                      ],
+                        },
+                      ),
                       if (_pendingMore) Padding(padding: const EdgeInsets.all(12), child: PaButton(d.t('$c.more'), kind: PaBtnKind.soft, block: true, onTap: _loadingMore == 'pending' ? null : () => _loadMore('pending'))),
                     ])),
         if (r != null && toInt(r['present']) > 0) OaStack(children: [
-          OaLbl(d.t('$c.already', {'n': toInt(r['present'])})),
+          AnimatedNumberText(d.t('$c.already', {'n': toInt(r['present'])}), style: PaType.text(13, weight: FontWeight.w600, color: Pa.muted)),
           PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < _done.length; i++) ...[
-              if (i > 0) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
-              PaRow(leading: _av(_name(_done[i]), Pa.e600, 40), title: _name(_done[i]), chevron: false, trailing: PaStatus(d.t('$c.inCv'), tone: PaStTone.ok)),
-            ],
+            AnimatedReorderList<Map<String, dynamic>>(
+              items: _done,
+              keyOf: (p) => toInt(p['userId']),
+              separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+              itemBuilder: (_, p) => PaRow(leading: _av(_name(p), Pa.e600, 40), title: _name(p), chevron: false, trailing: PaStatus(d.t('$c.inCv'), tone: PaStTone.ok)),
+            ),
             if (_doneMore) Padding(padding: const EdgeInsets.all(12), child: PaButton(d.t('$c.more'), kind: PaBtnKind.soft, block: true, onTap: _loadingMore == 'done' ? null : () => _loadMore('done'))),
           ])),
         ]),

@@ -7,6 +7,9 @@ import '../../core/api/api.dart';
 import '../../core/i18n.dart';
 import '../../core/media_upload.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/ui/select_field.dart';
+import '../../core/theme/type.dart';
+import '../../core/theme/tokens.dart';
 import '../../core/ui/widgets.dart';
 import 'organization_profile_model.dart';
 import 'profile_editor.dart';
@@ -40,6 +43,8 @@ class OrganizationEditorsState extends ConsumerState<OrganizationEditors> {
   }
 
   bool _busy = false;
+  // Removing the logo, the cover or the video can be taken back for a few seconds (rule 13).
+  final _undo = UndoableDelete<Object>();
   int? _progress;
   bool _openedInitial = false;
   String get _endpoint => widget.official ? '/api/admin/profile' : '/api/organizations/users/profile';
@@ -111,7 +116,7 @@ class OrganizationEditorsState extends ConsumerState<OrganizationEditors> {
           });
         }),
         if (str(widget.profile[entry.$1] ?? widget.profile[{'avatarUrl': 'avatar_url', 'bannerUrl': 'banner_url', 'videoUrl': 'video_url'}[entry.$1]]).isNotEmpty)
-          PressScale(child: TextButton(onPressed: () async { Navigator.of(ctx).pop(); await _run(() => _save({entry.$1: ''})); }, child: Text('Elimină ${entry.$3.toLowerCase()}'))),
+          PressScale(child: TextButton(onPressed: () { Navigator.of(ctx).pop(); if (mounted) _undo.remove(context, entry.$1, message: '${entry.$3} eliminat', commit: () => _run(() => _save({entry.$1: ''}))); }, child: Text('Elimină ${entry.$3.toLowerCase()}'))),
         const SizedBox(height: 14),
       ],
     ],
@@ -149,16 +154,18 @@ class OrganizationEditorsState extends ConsumerState<OrganizationEditors> {
       final uni = dictionary.where((u) => str(u['id']) == uniId).firstOrNull;
       final faculties = asList(uni?['faculties']);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        DropdownButtonFormField<String>(key: ValueKey('uni-$uniId'), initialValue: uni == null ? '' : uniId, isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Universitate'), items: [const DropdownMenuItem(value: '', child: Text('Fără afiliere')), for (final u in dictionary) DropdownMenuItem(value: str(u['id']), child: Text(str(u['name'])))],
-          onChanged: saving ? null : (v) => change(() { uniId = v ?? ''; facultyId = ''; })),
+        paLabeled('Universitate', PaSelectField(title: 'Universitate', key: ValueKey('uni-$uniId'), initialValue: uni == null ? '' : uniId,
+          decoration: paFieldDecoration(), style: paFieldStyle,
+          options: [('', 'Fără afiliere'), for (final u in dictionary) (str(u['id']), str(u['name']))],
+              onChanged: saving ? null : (v) => change(() { uniId = v ?? ''; facultyId = ''; }))),
         const SizedBox(height: 16),
-        DropdownButtonFormField<String>(key: ValueKey('faculty-$uniId-$facultyId'), initialValue: faculties.any((f) => str(f['id']) == facultyId) ? facultyId : '', isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Facultate'), items: [const DropdownMenuItem(value: '', child: Text('Selectează facultatea')), for (final f in faculties) DropdownMenuItem(value: str(f['id']), child: Text(str(f['name'])))],
-          onChanged: saving || uni == null ? null : (v) => change(() => facultyId = v ?? '')),
-        const SizedBox(height: 16), Text(ref.read(dictProvider).t('orgApp.editor.affChangeNote')),
-        if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
-        const SizedBox(height: 16), PaButton('Salvează', busy: saving, onTap: saving ? null : () async {
+        paLabeled('Facultate', PaSelectField(title: 'Facultate', key: ValueKey('faculty-$uniId-$facultyId'), initialValue: faculties.any((f) => str(f['id']) == facultyId) ? facultyId : '',
+          decoration: paFieldDecoration(), style: paFieldStyle,
+          options: [('', 'Selectează facultatea'), for (final f in faculties) (str(f['id']), str(f['name']))],
+              onChanged: saving || uni == null ? null : (v) => change(() => facultyId = v ?? ''))),
+        const SizedBox(height: 12), Text(ref.read(dictProvider).t('orgApp.editor.affChangeNote'), style: PaType.hint),
+        ExpandableSection(open: error != null, alignment: Alignment.topLeft, child: error == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: PaType.text(13, color: Pa.danger)))),
+        const SizedBox(height: 16), PaButton('Salvează', block: true, busy: saving, onTap: saving ? null : () async {
           change(() { saving = true; error = null; });
           try { await _save({'university_domain': uniId, 'faculty_id': facultyId.isEmpty ? null : facultyId}); if (ctx.mounted) Navigator.pop(ctx); }
           catch (e) { if (ctx.mounted) change(() { saving = false; error = '$e'; }); }
@@ -260,14 +267,21 @@ class _DepartmentEditorState extends State<DepartmentEditor> {
         commit: () async { await api.delete('/api/departments/${row['id']}'); if (mounted) await _load(); });
   }
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    if (_error != null) ...[Text(_error!), PressScale(child: TextButton(onPressed: _load, child: const Text('Reîncearcă')))],
-    if (_rows == null && _error == null) const LinearProgressIndicator(),
-    if (_rows != null && !_rows!.any((r) => r['is_active'] != false)) const Text('Niciun departament activ.'),
-    AnimatedReorderList<Map<String, dynamic>>(items: _undo.visible((_rows ?? <Map<String, dynamic>>[]).where((r) => r['is_active'] != false), (r) => r['id'] as Object), keyOf: (r) => r['id'] as Object, itemBuilder: (context, row) => PressScale(child: ListTile(
-      contentPadding: EdgeInsets.zero, title: Text(str(row['name'])), subtitle: Text(str(row['description'])), onTap: () => _edit(row),
-      trailing: PressScale(child: IconButton(tooltip: 'Arhivează', onPressed: () => _archive(row), icon: const Icon(Icons.archive_outlined))),
-    ))),
-    const SizedBox(height: 12), PaButton('Adaugă departament', onTap: () => _edit()),
-  ]);
+  Widget build(BuildContext context) {
+    final visible = _undo.visible((_rows ?? <Map<String, dynamic>>[]).where((r) => r['is_active'] != false), (r) => r['id'] as Object);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_error != null) ...[Text(_error!), PressScale(child: TextButton(onPressed: _load, child: const Text('Reîncearcă')))],
+      if (_rows == null && _error == null) const LinearProgressIndicator(),
+      ExpandableSection(open: _rows != null && visible.isEmpty, alignment: Alignment.topLeft, child: const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Niciun departament activ.'))),
+      AnimatedReorderList<Map<String, dynamic>>(items: visible, keyOf: (r) => r['id'] as Object, itemBuilder: (context, row) => Padding(padding: const EdgeInsets.only(bottom: 10), child: PaPressable(onTap: () => _edit(row), scale: .98, child: PaCard(pad: true, child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(str(row['name']), style: PaType.title),
+          if (str(row['description']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(str(row['description']), maxLines: 2, overflow: TextOverflow.ellipsis, style: PaType.sub)),
+        ])),
+        const SizedBox(width: 8),
+        PressScale(child: IconButton(tooltip: 'Arhivează', onPressed: () => _archive(row), icon: const Icon(Icons.archive_outlined, color: Pa.b700))),
+      ]))))),
+      const SizedBox(height: 12), PaButton('Adaugă departament', icon: 'plus', block: true, onTap: () => _edit()),
+    ]);
+  }
 }

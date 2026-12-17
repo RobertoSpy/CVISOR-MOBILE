@@ -363,41 +363,45 @@ class _RegisterAccountScreenState extends ConsumerState<RegisterAccountScreen> {
           Align(alignment: Alignment.centerLeft, child: Padding(
             padding: const EdgeInsets.only(left: 8),
             child: AuthGhostButton('Ai un cod de recomandare de la un coleg?', icon: 'tag', color: slate900, onTap: () => setState(() => _showCode = true)),
-          ))
-        else Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const PaIcon('gift', size: 14, color: Color(0xFF065F46)),
-            const SizedBox(width: 6),
-            Expanded(child: Text('Cod Recomandare (Bonus +15 credite)', style: PaType.text(14, weight: FontWeight.w500, color: const Color(0xFF065F46)))),
-            if ((widget.ref ?? '').isEmpty || _codeState == 'invalid')
-              AuthGhostButton('Anulează', small: true, color: slate900, onTap: () { _code.clear(); _checkCode(); setState(() => _showCode = false); }),
-          ]),
-          const SizedBox(height: 8),
-          AuthInput(controller: _code, hint: 'Ex: ALEX-123', leadingIcon: 'tag', uppercase: true, error: _codeState == 'invalid', ok: _codeState == 'valid', action: TextInputAction.done, onSubmitted: (_) => _submit(),
-              onChanged: (v) { final up = v.toUpperCase(); if (up != v) _code.value = _code.value.copyWith(text: up); _checkCode(); }),
-          if (_codeMessage.isNotEmpty) Padding(
-            padding: const EdgeInsets.only(left: 4, top: 8),
-            child: Row(children: [
-              if (_codeState == 'invalid') const Padding(padding: EdgeInsets.only(right: 6), child: PaIcon('alertCircle', size: 14, color: Color(0xFFB91C1C), strokeWidth: 2)),
-              if (_codeState == 'valid') const Padding(padding: EdgeInsets.only(right: 6), child: PaIcon('fiCheck', size: 14, color: Color(0xFF047857), strokeWidth: 2)),
-              Expanded(child: Text(_codeMessage, style: PaType.text(14, color: _codeState == 'invalid' ? const Color(0xFFB91C1C) : _codeState == 'valid' ? const Color(0xFF047857) : slate600))),
+          )),
+        ExpandableSection(
+          open: _showCode,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const PaIcon('gift', size: 14, color: Color(0xFF065F46)),
+              const SizedBox(width: 6),
+              Expanded(child: Text('Cod Recomandare (Bonus +15 credite)', style: PaType.text(14, weight: FontWeight.w500, color: const Color(0xFF065F46)))),
+              if ((widget.ref ?? '').isEmpty || _codeState == 'invalid')
+                AuthGhostButton('Anulează', small: true, color: slate900, onTap: () { _code.clear(); _checkCode(); setState(() => _showCode = false); }),
             ]),
-          ),
-          if (_codeState != 'invalid') Padding(padding: const EdgeInsets.only(left: 4, top: 8), child: Text('🎁 ${d.t('$c.referralHint')}', style: PaType.text(14, color: slate600, height: 1.45))),
-        ]),
+            const SizedBox(height: 8),
+            AuthInput(controller: _code, hint: 'Ex: ALEX-123', leadingIcon: 'tag', uppercase: true, error: _codeState == 'invalid', ok: _codeState == 'valid', action: TextInputAction.done, onSubmitted: (_) => _submit(),
+                onChanged: (v) { final up = v.toUpperCase(); if (up != v) _code.value = _code.value.copyWith(text: up); _checkCode(); }),
+            if (_codeMessage.isNotEmpty) Padding(
+              padding: const EdgeInsets.only(left: 4, top: 8),
+              child: Row(children: [
+                if (_codeState == 'invalid') const Padding(padding: EdgeInsets.only(right: 6), child: PaIcon('alertCircle', size: 14, color: Color(0xFFB91C1C), strokeWidth: 2)),
+                if (_codeState == 'valid') const Padding(padding: EdgeInsets.only(right: 6), child: PaIcon('fiCheck', size: 14, color: Color(0xFF047857), strokeWidth: 2)),
+                Expanded(child: Text(_codeMessage, style: PaType.text(14, color: _codeState == 'invalid' ? const Color(0xFFB91C1C) : _codeState == 'valid' ? const Color(0xFF047857) : slate600))),
+              ]),
+            ),
+            if (_codeState != 'invalid') Padding(padding: const EdgeInsets.only(left: 4, top: 8), child: Text('🎁 ${d.t('$c.referralHint')}', style: PaType.text(14, color: slate600, height: 1.45))),
+          ]),
+        ),
         const SizedBox(height: 16),
         PaPressable(
           onTap: () => setState(() => _terms = !_terms),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: Motion.of(context, Motion.fast),
+            curve: Motion.curve,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: _terms ? const Color(0xFFECFDF5) : Colors.white, borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: _terms ? const Color(0xFF6EE7B7) : const Color(0xFFCBD5E1))),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 200), width: 24, height: 24, margin: const EdgeInsets.only(top: 2),
+                duration: Motion.of(context, Motion.fast), curve: Motion.curve, width: 24, height: 24, margin: const EdgeInsets.only(top: 2),
                 decoration: BoxDecoration(color: _terms ? const Color(0xFF059669) : Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: _terms ? const Color(0xFF10B981) : const Color(0xFF94A3B8), width: 2)),
-                child: _terms ? const Center(child: PaIcon('fiCheck', size: 14, color: Colors.white, strokeWidth: 3)) : null,
+                child: MorphIcon(child: _terms ? const Center(key: ValueKey('on'), child: PaIcon('fiCheck', size: 14, color: Colors.white, strokeWidth: 3)) : const SizedBox.shrink(key: ValueKey('off'))),
               ),
               const SizedBox(width: 16),
               Expanded(child: Text.rich(TextSpan(style: PaType.text(14, color: slate700, height: 1.625), children: [
@@ -637,6 +641,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   bool get _fromSettings => widget.from == 'settings';
   String get _back => _fromSettings ? '/settings/change-password' : '/login';
 
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    _new.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
   Future<void> _sendCode() async {
     final d = ref.read(dictProvider);
     if (_email.text.trim().isEmpty) return;
@@ -703,13 +716,19 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     }
     return AuthShell(children: [
       Align(alignment: Alignment.centerLeft, child: Padding(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.only(top: 2, bottom: 23),
         child: PaPressable(
           onTap: () => context.canPop() ? context.pop() : context.go(_back),
-          child: Text('←  ${_fromSettings ? d.t('forgotPassword.backToSettings') : d.t('forgotPassword.backToLoginLower')}', style: PaType.text(14, weight: FontWeight.w500, color: slate600)),
+          // React: the arrow and the label are two spans with `gap-2`.
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(width: 15, child: Text('←', style: PaType.text(14, weight: FontWeight.w500, color: slate600))),
+            const SizedBox(width: 8),
+            Flexible(child: Text(_fromSettings ? d.t('forgotPassword.backToSettings') : d.t('forgotPassword.backToLoginLower'), style: PaType.text(14, weight: FontWeight.w500, color: slate600))),
+          ]),
         ),
       )),
-      DirectionalSwitcher(index: _step, child: AuthCard(children: [
+      // The switcher clips to its own box: it gets the gutters and room below, so the card keeps its shadow.
+      Bleed(by: 16, child: DirectionalSwitcher(index: _step, child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 40), child: AuthCard(children: [
         Padding(padding: const EdgeInsets.only(bottom: 8), child: AuthTitle(_step == 1 ? d.t('forgotPassword.resetPassword') : d.t('forgotPassword.enterCode'),
             sub: _step == 1 ? d.t('forgotPassword.emailPrompt') : d.t('forgotPassword.codeSentTo', {'email': _email.text}))),
         if (_step == 1) ...[
@@ -740,7 +759,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         const SizedBox(height: 24),
         AuthButton(_status == 'loading' ? d.t('common.processing') : _step == 1 ? d.t('forgotPassword.sendResetCode') : d.t('forgotPassword.updatePassword'),
             arrow: false, busy: _status == 'loading', onTap: _step == 1 ? _sendCode : _reset),
-      ])),
+      ])))),
     ]);
   }
 }

@@ -4,6 +4,7 @@ import '../../core/api/api.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart';
 import 'reg_kit.dart';
 import '../../core/ui/motion.dart';
@@ -257,9 +258,9 @@ class _ImportPreviewStepState extends State<ImportPreviewStep> {
       if (inPreview) card([
         Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Se importă ${_num(imported)} rânduri', style: PaType.title.copyWith(color: Pa.ink)),
+            AnimatedNumberText('Se importă ${_num(imported)} rânduri', style: PaType.title.copyWith(color: Pa.ink)),
             const SizedBox(height: 2),
-            Text(toResolve > 0 ? 'Mai ai $toResolve de rezolvat mai jos. Apoi poți confirma.' : 'Nu e nimic de rezolvat. Verifică rezumatul și confirmă.', style: PaType.sub),
+            AnimatedNumberText(toResolve > 0 ? 'Mai ai $toResolve de rezolvat mai jos. Apoi poți confirma.' : 'Nu e nimic de rezolvat. Verifică rezumatul și confirmă.', style: PaType.sub),
           ]),
           PaButton('Confirmă importul', onTap: _busy || toResolve > 0 ? null : () => _act('commit')),
         ]),
@@ -267,7 +268,7 @@ class _ImportPreviewStepState extends State<ImportPreviewStep> {
       ]),
       if (inPreview && widget.leftOut != null) ?importLeftOutNote(widget.leftOut!),
       if (status == 'committed') card([
-        Text('Importat: ${toInt(counts['new']) + toInt(counts['modified'])} rânduri scrise, ${toInt(counts['error'])} cu erori sărite.', style: PaType.title.copyWith(color: Pa.ink)),
+        AnimatedNumberText('Importat: ${toInt(counts['new']) + toInt(counts['modified'])} rânduri scrise, ${toInt(counts['error'])} cu erori sărite.', style: PaType.title.copyWith(color: Pa.ink)),
         if (createdNames.isNotEmpty) Text('Departamente noi create: ${createdNames.join(', ')}.', style: PaType.sub),
         Align(alignment: Alignment.centerLeft, child: PaButton('Anulează lotul', kind: PaBtnKind.red, size: PaBtnSize.sm, onTap: _busy ? null : () => _act('revert'))),
       ]),
@@ -349,7 +350,7 @@ class _ImportPreviewStepState extends State<ImportPreviewStep> {
               child: RegCol(gap: 4, [
                 Text(_entityName(e['entity']), style: PaType.sub),
                 AnimatedNumberText(_num(kept), style: PaType.text(28, weight: FontWeight.w800, height: 1.1, color: Pa.ink)),
-                if (unit != null && line != null) Text('${_num(line['computed_value'])} $unit', style: PaType.title.copyWith(color: Pa.ink)),
+                if (unit != null && line != null) AnimatedNumberText('${_num(line['computed_value'])} $unit', style: PaType.title.copyWith(color: Pa.ink)),
                 Text(parts.join(' · '), style: PaType.hint),
                 if (line != null) Align(alignment: Alignment.centerLeft, child: truthy(line['ok'])
                     ? const PaStatus('✓ Totalul bate cu Excel-ul', tone: PaStTone.ok)
@@ -385,27 +386,59 @@ class _ImportPreviewStepState extends State<ImportPreviewStep> {
           });
         }),
         Text('Îți arată tot ce se importă pentru el: contractul, actele, orele, cotizațiile, punctele.', style: PaType.hint),
-        if (_filter.entity != null || _filter.group != null) chips([
-          PaChip(str(_filter.label), selected: true, onTap: () {}),
-          if (_filter.entity != null) for (final o in ['', 'new', 'identical', 'modified', 'error', 'skipped'])
-            PaChip(o.isEmpty ? 'Toate' : _outcome[o]!, selected: (_filter.outcome ?? '') == o, onTap: () { setState(() => _filter = _filter.withOutcome(o.isEmpty ? null : o)); _loadRows(reset: true); }),
-          PaLinkButton('Arată toate', onTap: () => setState(() { _filter = const _Filter(); _rows.clear(); })),
+        if (_filter.entity != null || _filter.group != null) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          chips([
+            PaChip(str(_filter.label), selected: true, onTap: () {}),
+            PaLinkButton('Arată toate', onTap: () => setState(() { _filter = const _Filter(); _rows.clear(); })),
+          ]),
+          if (_filter.entity != null) Padding(padding: const EdgeInsets.only(top: 8), child: () {
+            const outcomes = ['', 'new', 'identical', 'modified', 'error', 'skipped'];
+            final cur = _filter.outcome ?? '';
+            return SlidingGroup(
+              index: outcomes.indexOf(cur),
+              count: outcomes.length,
+              indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+              tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+              builder: (_, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+                for (var i = 0; i < outcomes.length; i++)
+                  tab(i, Semantics(
+                    selected: cur == outcomes[i],
+                    child: PaPressable(
+                      onTap: () { setState(() => _filter = _filter.withOutcome(outcomes[i].isEmpty ? null : outcomes[i])); _loadRows(reset: true); },
+                      scale: 0.96,
+                      semanticLabel: outcomes[i].isEmpty ? 'Toate' : _outcome[outcomes[i]]!,
+                      child: Container(
+                        height: 40, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center,
+                        child: Text(outcomes[i].isEmpty ? 'Toate' : _outcome[outcomes[i]]!,
+                            style: PaType.text(14, weight: FontWeight.w600, color: cur == outcomes[i] ? Colors.white : Pa.b800, height: 1)),
+                      ),
+                    ),
+                  )),
+              ]),
+            );
+          }()),
         ]),
         if (!_listing) Text('Alege un tip din rezumat sau caută un om, ca să vezi rândurile.', style: PaType.sub)
         else if (_rowsError != null && _rows.isEmpty) PaError(message: regError(_rowsError!), onRetry: () => _loadRows(reset: true))
         else if (_rows.isEmpty && _rowsLoading) const PaSkeleton(height: 120)
         else if (_rows.isEmpty) Text('Niciun rând pentru căutarea asta.', style: PaType.sub)
-        else PaList(children: [
-          for (final r in _rows) _rowLine(r, inPreview, asMap(d['fields'])),
+        else PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AnimatedReorderList<Map<String, dynamic>>(
+            items: _rows,
+            keyOf: (r) => toInt(r['id']),
+            separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+            itemBuilder: (_, r) => _rowLine(r, inPreview, asMap(d['fields'])),
+          ),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
           Container(
             constraints: const BoxConstraints(minHeight: 60), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
-              Text('${_num(_rows.length)} din ${_num(_rowsTotal)}', style: PaType.hint),
+              AnimatedNumberText('${_num(_rows.length)} din ${_num(_rowsTotal)}', style: PaType.hint),
               if (_rowsTotal > _rows.length) PaButton('Vezi mai multe (încă ${(_rowsTotal - _rows.length).clamp(0, _page)} din $_rowsTotal)', kind: PaBtnKind.soft, size: PaBtnSize.sm,
                   onTap: _rowsLoading ? null : () => _loadRows()),
             ]),
           ),
-        ]),
+        ])),
       ]),
     ];
     return RegCol(gap: 14, [head, ...zones]);
@@ -434,10 +467,15 @@ class _ImportPreviewStepState extends State<ImportPreviewStep> {
         Text('În echipă: ${place(asMap(x['team']))}', style: PaType.sub),
         Text('În Excel: ${place(asMap(x['excel']))}', style: PaType.sub),
         if (x['blocked_by'] != null) Text('Rolul de ${asMap(x['excel'])['role']} îl are acum ${x['blocked_by']}. Schimbă-i întâi rolul în echipă, apoi aici.', style: PaType.hint)
-        else chips([
-          PaChip('Rămâne ca în echipă', selected: !_teamPicked.contains(toInt(x['person_id'])), onTap: _busy ? null : () => setState(() => _teamPicked.remove(toInt(x['person_id'])))),
-          PaChip('Ia din Excel', selected: _teamPicked.contains(toInt(x['person_id'])), onTap: _busy ? null : () => setState(() => _teamPicked.add(toInt(x['person_id'])))),
-        ]),
+        else PaSegmented(
+          mini: true,
+          items: const ['Rămâne ca în echipă', 'Ia din Excel'],
+          index: _teamPicked.contains(toInt(x['person_id'])) ? 1 : 0,
+          onChanged: (i) {
+            if (_busy) return;
+            setState(() => i == 1 ? _teamPicked.add(toInt(x['person_id'])) : _teamPicked.remove(toInt(x['person_id'])));
+          },
+        ),
       ]),
       if (changes.length > _teamShown) Align(alignment: Alignment.centerLeft, child: PaButton('Vezi încă ${(changes.length - _teamShown).clamp(0, 10)}', kind: PaBtnKind.soft, size: PaBtnSize.sm,
           onTap: () => setState(() => _teamShown += 10))),
@@ -475,7 +513,7 @@ class _ImportPreviewStepState extends State<ImportPreviewStep> {
         child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           ConstrainedBox(constraints: const BoxConstraints(minWidth: 240), child: details.isNotEmpty
               ? PaPressable(onTap: () => setState(() => _opened = opened ? null : toInt(r['id'])), semanticLabel: 'Detaliile rândului: $title',
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Flexible(child: text), const SizedBox(width: 6), Text(opened ? '▲' : '▼', style: PaType.text(10, color: Pa.soft))]))
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Flexible(child: text), const SizedBox(width: 6), MorphIcon(child: Text(opened ? '▲' : '▼', key: ValueKey(opened), style: PaType.text(10, color: Pa.soft)))]))
               : text),
           PaStatus(_outcome[outcome] ?? outcome, tone: toneOf(outcome)),
           if (own && s != null) PaButton('E aceeași persoană', size: PaBtnSize.sm, onTap: _busy ? null : () => _run(() => _matchOne(toInt(r['id']), _suggestionChoice(s)))),
@@ -513,8 +551,16 @@ class _DetailsState extends State<_Details> {
   bool _open = false;
   @override
   Widget build(BuildContext context) => PaCard(pad: true, child: RegCol(gap: 8, [
-        Align(alignment: Alignment.centerLeft, child: PaLinkButton(widget.title, onTap: () => setState(() => _open = !_open))),
-        if (_open) ...widget.children,
+        Align(alignment: Alignment.centerLeft, child: Semantics(expanded: _open, child: PaPressable(
+          onTap: () => setState(() => _open = !_open),
+          semanticLabel: widget.title,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(widget.title, style: PaType.text(13, weight: FontWeight.w600, color: Pa.b700, height: PaType.normalGeist)),
+            const SizedBox(width: 6),
+            MorphChevron(open: _open, child: const PaIcon('down', size: 15, color: Pa.b700)),
+          ]),
+        ))),
+        ExpandableSection(open: _open, child: RegCol(gap: 8, widget.children)),
       ]));
 }
 

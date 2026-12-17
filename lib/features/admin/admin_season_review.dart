@@ -6,6 +6,7 @@ import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
 import 'admin_home.dart' show refreshSignals;
 import 'ak_kit.dart';
+import '../../core/ui/motion.dart';
 
 // app/(admin)/admin/leadership/[id]/page.tsx: a season's results before they count —
 // frozen podiums, organizations championship (probes and places), and per-side approval.
@@ -34,6 +35,7 @@ class AdminSeasonReviewScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminSeasonReviewScreenState extends ConsumerState<AdminSeasonReviewScreen> {
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
   Map<String, dynamic>? _data;
   String _error = '';
 
@@ -43,6 +45,23 @@ class _AdminSeasonReviewScreenState extends ConsumerState<AdminSeasonReviewScree
     Future.microtask(() => refreshSignals(ref));
     _load();
   }
+
+  @override
+  void dispose() {
+    _undo.dispose();
+    super.dispose();
+  }
+
+  void _removeProbe(int seasonId, Map<String, dynamic> probe) => _undo.remove(
+        context,
+        probe['id'] as Object,
+        message: 'Proba a fost ștearsă.',
+        onError: (e) => toast(errMsg(e, 'Nu am putut șterge proba.'), error: true),
+        commit: () async {
+          await api.delete('/api/admin/season-review/$seasonId/probes/${toInt(probe['id'])}');
+          if (mounted) await _load();
+        },
+      );
 
   Future<void> _load() async {
     setState(() => _error = '');
@@ -157,15 +176,18 @@ class _AdminSeasonReviewScreenState extends ConsumerState<AdminSeasonReviewScree
       if (championship != null)
         AkSec(children: [
           Row(children: [
-            Expanded(child: Text('Probe (${probes.length})', style: akKicker)),
+            Expanded(child: AnimatedNumberText('Probe (${_undo.visible(probes, (p) => p['id'] as Object).length})', style: akKicker)),
             if (!orgsPublished)
               AkButton('Probă', small: true, icon: 'AddLine', onTap: () => _openAddProbe(seasonId)),
           ]),
-          if (probes.isEmpty)
+          if (_undo.visible(probes, (p) => p['id'] as Object).isEmpty)
             const AkEmpty('Adaugă probele campionatului (fizice, de cunoștințe…), apoi locurile fiecărei organizații.')
           else
-            for (final probe in probes)
-              _ProbeCard(
+            AnimatedReorderList<Map<String, dynamic>>(
+              items: _undo.visible(probes, (p) => p['id'] as Object),
+              keyOf: (p) => '${p['id']}',
+              spacing: 12,
+              itemBuilder: (context, probe) => _ProbeCard(
                 key: ValueKey(probe['id']),
                 seasonId: seasonId,
                 probe: probe,
@@ -173,7 +195,9 @@ class _AdminSeasonReviewScreenState extends ConsumerState<AdminSeasonReviewScree
                 locked: orgsPublished,
                 results: results.where((r) => toInt(r['probe_id']) == toInt(probe['id'])).toList(),
                 onChanged: _load,
+                onRemove: () => _removeProbe(seasonId, probe),
               ),
+            ),
         ]),
     ]);
   }
@@ -226,7 +250,7 @@ class _Podium extends StatelessWidget {
           title: str(row['name']),
           bold: true,
           clipTitle: true,
-          trailing: Text('${_fmtScore(row['score'])} p', style: akDisp(20, color: Pa.b700)),
+          trailing: AnimatedNumberText('${_fmtScore(row['score'])} p', style: akDisp(20, color: Pa.b700)),
         ),
     ]);
   }
@@ -260,7 +284,7 @@ class _Standings extends StatelessWidget {
             bold: true,
             clipTitle: true,
             sub: 'platformă ${_fmtScore(rows[i]['platform_score'])} · probe ${_fmtScore(rows[i]['probes_score'])}',
-            trailing: Text(_fmtScore(rows[i]['final_score']), style: akDisp(20, color: Pa.b700)),
+            trailing: AnimatedNumberText(_fmtScore(rows[i]['final_score']), style: akDisp(20, color: Pa.b700)),
           ),
         ],
         Padding(
@@ -284,13 +308,14 @@ class _ProbeCard extends StatefulWidget {
     required this.results,
     required this.locked,
     required this.onChanged,
+    required this.onRemove,
   });
   final int seasonId;
   final Map<String, dynamic> probe;
   final List<Map<String, dynamic>> eligible;
   final List<Map<String, dynamic>> results;
   final bool locked;
-  final VoidCallback onChanged;
+  final VoidCallback onChanged, onRemove;
   @override
   State<_ProbeCard> createState() => _ProbeCardState();
 }
@@ -360,19 +385,6 @@ class _ProbeCardState extends State<_ProbeCard> {
     }
   }
 
-  Future<void> _remove() async {
-    setState(() => _busy = true);
-    try {
-      await api.delete(_base);
-      toast('Proba a fost ștearsă.', success: true);
-      widget.onChanged();
-    } catch (e) {
-      toast(errMsg(e, 'Nu am putut șterge proba.'), error: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = widget.probe;
@@ -396,7 +408,7 @@ class _ProbeCardState extends State<_ProbeCard> {
             ]),
           ),
           if (!widget.locked)
-            AkIconButton('DeleteBin6Line', label: 'Șterge ${str(p['name'])}', enabled: !_busy, onTap: _remove),
+            AkIconButton('DeleteBin6Line', label: 'Șterge ${str(p['name'])}', enabled: !_busy, onTap: widget.onRemove),
         ]),
         if (widget.eligible.isEmpty)
           Text('Nicio organizație nu are încă nivelul minim.', style: akHint)

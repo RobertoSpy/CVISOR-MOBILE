@@ -2,7 +2,6 @@
 import 'package:cvisor/core/api/api.dart';
 import 'package:cvisor/core/i18n.dart';
 import 'package:cvisor/core/session.dart';
-import 'package:cvisor/core/ui/shell.dart';
 import 'package:cvisor/features/common/organization_editors.dart';
 import 'package:cvisor/features/organization/org_b_profile.dart';
 import 'package:cvisor/features/public/landing_motion.dart';
@@ -20,32 +19,23 @@ void main() {
     DictNotifier.initial = await loadDict('ro');
   });
 
-  testWidgets('credit stories: „Mai departe” stays above the tab bar on a phone with a status bar', (tester) async {
+  testWidgets('credit stories: the whole screen, with „Mai departe” clear of the gesture bar', (tester) async {
     // A Pixel-sized phone: 51 px status bar, 24 px gesture bar, the app header under the status bar.
     tester.view.physicalSize = const Size(411, 914);
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 51, bottom: 24);
     tester.view.viewPadding = const FakeViewPadding(top: 51, bottom: 24);
     addTearDown(tester.view.reset);
+    // No shell around it: the story has the screen to itself.
     await tester.pumpWidget(ProviderScope(
       overrides: [swr.overrideWith((ref, key) async => <String, dynamic>{})],
-      child: MaterialApp(
-        home: ShellScope(
-          hasTabbar: true,
-          child: Scaffold(
-            body: Column(children: [
-              const SizedBox(height: 51 + 64),
-              // As PaShell does it: the page no longer sees the top inset.
-              Expanded(child: Builder(builder: (context) => MediaQuery.removePadding(context: context, removeTop: true, child: const CreditStoriesScreen()))),
-            ]),
-          ),
-        ),
-      ),
+      child: const MaterialApp(home: CreditStoriesScreen()),
     ));
     await tester.pump(const Duration(seconds: 1));
     final button = tester.getRect(find.text('Mai departe'));
-    // The raised middle action of the tab bar starts 126 px above the bottom of this screen.
-    expect(button.bottom, lessThan(914 - 126));
+    // Low on the screen, above the 24 px gesture bar.
+    expect(button.bottom, lessThan(914 - 24));
+    expect(button.bottom, greaterThan(914 - 126));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

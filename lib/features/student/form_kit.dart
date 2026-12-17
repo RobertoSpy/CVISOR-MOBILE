@@ -37,7 +37,8 @@ class UiField extends StatelessWidget {
           ]),
         ),
         child,
-        if (error != null) Padding(padding: const EdgeInsets.only(left: 4, top: 6), child: Text(error!, style: PaType.text(12, weight: FontWeight.w500, color: const Color(0xFFEF4444), height: 16 / 12))),
+        ExpandableSection(open: error != null, alignment: Alignment.topLeft, child: error == null ? const SizedBox.shrink()
+            : Padding(padding: const EdgeInsets.only(left: 4, top: 6), child: Text(error!, style: PaType.text(12, weight: FontWeight.w500, color: const Color(0xFFEF4444), height: 16 / 12)))),
       ]);
 }
 
@@ -86,7 +87,7 @@ class _UiInputState extends State<UiInput> {
     return Opacity(
       opacity: widget.enabled ? 1 : .6,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: Motion.of(context, const Duration(milliseconds: 200)),
         constraints: const BoxConstraints(minHeight: 44),
         decoration: BoxDecoration(
           color: on ? Colors.white : const Color(0xD9FFFFFF), borderRadius: BorderRadius.circular(14), border: Border.all(color: border),
@@ -164,10 +165,13 @@ class UiCheck extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Container(
+              AnimatedContainer(
+                duration: Motion.of(context, Motion.fast),
                 width: boxSize, height: boxSize,
                 decoration: BoxDecoration(color: value ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(4), border: Border.all(color: value ? Pa.b600 : slate300)),
-                child: value ? Center(child: PaIcon('fiCheck', size: boxSize - 4, color: Colors.white, strokeWidth: 3)) : null,
+                child: MorphIcon(child: value
+                    ? Center(key: const ValueKey(true), child: PaIcon('fiCheck', size: boxSize - 4, color: Colors.white, strokeWidth: 3))
+                    : const SizedBox.shrink(key: ValueKey(false))),
               ),
               const SizedBox(width: 12),
               Expanded(child: Text(label, style: PaType.text(14, weight: weight, color: labelColor, height: 20 / 14))),
@@ -185,7 +189,7 @@ class _Pill extends StatelessWidget {
   static const minHeight = 44.0, padX = 16.0;
   @override
   Widget build(BuildContext context) => AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: Motion.of(context, const Duration(milliseconds: 200)),
         constraints: const BoxConstraints(minHeight: minHeight),
         padding: const EdgeInsets.symmetric(horizontal: padX - 1, vertical: 6),
         decoration: BoxDecoration(
@@ -244,14 +248,13 @@ class _SearchSelectState extends ConsumerState<SearchSelect> {
     final label = widget.options.where((o) => o.$1 == widget.value).map((o) => o.$2).firstOrNull;
     return Opacity(
       opacity: widget.enabled ? 1 : .6,
-      child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
+      child: PressScale(enabled: widget.enabled, child: GestureDetector(behavior: HitTestBehavior.opaque, 
         onTap: widget.enabled ? _show : null,
         child: KeyedSubtree(key: _key, child: _Pill(open: _open, child: Row(children: [
           Expanded(child: Text(label ?? widget.placeholder, style: PaType.text(14,
               weight: label == null ? FontWeight.w500 : FontWeight.w600, color: label == null ? slate400 : slate800, height: 1.375))),
           const SizedBox(width: 8),
-          AnimatedRotation(turns: _open ? .5 : 0, duration: const Duration(milliseconds: 200),
-              child: PaIcon('down', size: 14, color: _open ? Pa.b600 : slate400, strokeWidth: 2)),
+          MorphChevron(open: _open, child: PaIcon('down', size: 14, color: _open ? Pa.b600 : slate400, strokeWidth: 2)),
         ]))),
       )),
     );
@@ -511,33 +514,38 @@ class _CalendarState extends ConsumerState<_Calendar> {
       Row(children: [for (final day in days) Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 4),
           child: Text(day.toUpperCase(), textAlign: TextAlign.center, style: PaType.text(12, weight: FontWeight.w700, color: slate400, tracking: .3, height: 16 / 12))))]),
       const SizedBox(height: 4),
-      for (var r = 0; r < (cells.length / 7).ceil(); r++) Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Row(children: [
-          for (var c = 0; c < 7; c++) ...[
-            if (c > 0) const SizedBox(width: 4),
-            Expanded(child: () {
-              final i = r * 7 + c;
-              final iso = i < cells.length ? cells[i] : null;
-              if (iso == null) return const SizedBox(height: 36);
-              final disabled = _disabled(iso);
-              final selected = iso == widget.value;
-              final isToday = iso == today;
-              return PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
-                onTap: disabled ? null : () => Navigator.of(context).pop(iso),
-                child: Container(
-                  height: 36, alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected ? Pa.b600 : Colors.transparent, shape: BoxShape.circle,
-                    border: isToday && !selected ? Border.all(color: const Color(0xFF34D399)) : null,
-                    boxShadow: selected ? const [BoxShadow(color: Color(0x4D2563EB), blurRadius: 6, offset: Offset(0, 4))] : null,
-                  ),
-                  child: Text('${int.parse(iso.substring(8))}', style: PaType.text(14, weight: FontWeight.w600,
-                      color: selected ? Colors.white : disabled ? slate300 : isToday ? Pa.e600 : slate700, height: 1)),
-                ),
-              ));
-            }()),
-          ],
+      DirectionalSwitcher(
+        index: f.$1 * 12 + f.$2,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (var r = 0; r < (cells.length / 7).ceil(); r++) Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(children: [
+              for (var c = 0; c < 7; c++) ...[
+                if (c > 0) const SizedBox(width: 4),
+                Expanded(child: () {
+                  final i = r * 7 + c;
+                  final iso = i < cells.length ? cells[i] : null;
+                  if (iso == null) return const SizedBox(height: 36);
+                  final disabled = _disabled(iso);
+                  final selected = iso == widget.value;
+                  final isToday = iso == today;
+                  return PressScale(enabled: !disabled, child: GestureDetector(behavior: HitTestBehavior.opaque, 
+                    onTap: disabled ? null : () => Navigator.of(context).pop(iso),
+                    child: Container(
+                      height: 36, alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected ? Pa.b600 : Colors.transparent, shape: BoxShape.circle,
+                        border: isToday && !selected ? Border.all(color: const Color(0xFF34D399)) : null,
+                        boxShadow: selected ? const [BoxShadow(color: Color(0x4D2563EB), blurRadius: 6, offset: Offset(0, 4))] : null,
+                      ),
+                      child: Text('${int.parse(iso.substring(8))}', style: PaType.text(14, weight: FontWeight.w600,
+                          color: selected ? Colors.white : disabled ? slate300 : isToday ? Pa.e600 : slate700, height: 1)),
+                    ),
+                  ));
+                }()),
+              ],
+            ]),
+          ),
         ]),
       ),
       const SizedBox(height: 8),
@@ -545,7 +553,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
         padding: const EdgeInsets.only(top: 12),
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: slate100))),
         child: Row(children: [
-          Opacity(opacity: _disabled(today) ? .4 : 1, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
+          Opacity(opacity: _disabled(today) ? .4 : 1, child: PressScale(enabled: !_disabled(today), child: GestureDetector(behavior: HitTestBehavior.opaque, 
             onTap: _disabled(today) ? null : () => Navigator.of(context).pop(today),
             child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: Text(d.t('datePicker.today'), style: PaType.text(14, weight: FontWeight.w700, color: Pa.b600))),
           ))),

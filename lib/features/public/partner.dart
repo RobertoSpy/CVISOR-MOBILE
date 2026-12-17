@@ -1,6 +1,5 @@
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -11,7 +10,9 @@ import '../../core/environment.dart';
 import '../../core/format.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
+import '../../core/ui/select_field.dart';
 import '../../core/ui/widgets.dart';
+import '../common/profile_editor.dart' show paFieldDecoration, paFieldStyle, paLabeled;
 import '../common/qr_scanner.dart';
 import '../../core/exports/files.dart';
 import '../../core/exports/pdf_document.dart';
@@ -200,8 +201,8 @@ class _PartnerState extends State<PartnerScannerScreen> {
                   // In the installed app the link may open in the browser instead: the key can be pasted here.
                   if (!kIsWeb) ...[
                     const SizedBox(height: 16),
-                    TextField(controller: _keyInput, obscureText: true, autocorrect: false, enableSuggestions: false,
-                        decoration: const InputDecoration(labelText: 'Cheia de scanare')),
+                    paLabeled('Cheia de scanare', TextField(controller: _keyInput, obscureText: true, autocorrect: false, enableSuggestions: false,
+                        style: paFieldStyle, decoration: paFieldDecoration())),
                     const SizedBox(height: 16),
                     PaButton('Conectează locația', onTap: () => _load(_keyInput.text.trim())),
                   ],
@@ -229,15 +230,14 @@ class _PartnerState extends State<PartnerScannerScreen> {
                   'Deschide linkul de scanare primit de la echipa CVISOR. Linkul identifică locația ta și rămâne salvat pe acest telefon.',
                 ),
                 const SizedBox(height: 16),
-                TextField(
+                paLabeled('Cheia de scanare', TextField(
                   controller: _keyInput,
                   obscureText: true,
                   autocorrect: false,
                   enableSuggestions: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Cheia de scanare',
-                  ),
-                ),
+                  style: paFieldStyle,
+                  decoration: paFieldDecoration(),
+                )),
                 const SizedBox(height: 16),
                 PaButton(
                   'Conectează locația',
@@ -255,8 +255,8 @@ class _PartnerState extends State<PartnerScannerScreen> {
                   child: Column(
                     children: [
                       const Text('Azi'),
-                      Text(
-                        '${_summary!['today'] ?? 0}',
+                      AnimatedNumber(
+                        toInt(_summary!['today']),
                         style: PaType.disp(36),
                       ),
                     ],
@@ -266,8 +266,8 @@ class _PartnerState extends State<PartnerScannerScreen> {
                   child: Column(
                     children: [
                       const Text('Total studenți'),
-                      Text(
-                        '${_summary!['total'] ?? 0}',
+                      AnimatedNumber(
+                        toInt(_summary!['total']),
                         style: PaType.disp(36),
                       ),
                     ],
@@ -315,12 +315,12 @@ class _PartnerState extends State<PartnerScannerScreen> {
               children: [
                 Text('Ultimele reduceri', style: PaType.h3),
                 for (final row in asList(_summary!['recent']))
-                  PressScale(child: ListTile(
+                  ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(str(row['student_name'])),
                     subtitle: Text(str(row['reward_title'])),
                     trailing: Text('-${row['percent']}%'),
-                  )),
+                  ),
               ],
             ),
           ),
@@ -332,22 +332,23 @@ class _PartnerState extends State<PartnerScannerScreen> {
               children: [
                 Text('Raport lunar', style: PaType.h3),
                 const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
+                paLabeled('Luna raportului', PaSelectField(
+                  key: ValueKey(_month),
+                  title: 'Luna raportului',
                   initialValue: _month,
-                  decoration: const InputDecoration(
-                    labelText: 'Luna raportului',
-                  ),
-                  items: [
-                    for (final month in months)
-                      DropdownMenuItem(value: month, child: Text(month)),
-                  ],
+                  decoration: paFieldDecoration(),
+                  style: paFieldStyle,
+                  options: [for (final month in months) (month, month)],
                   onChanged: _reporting
                       ? null
-                      : (value) => setState(() {
-                          _month = value!;
-                          _report = null;
-                        }),
-                ),
+                      : (value) {
+                          if (value == null) return;
+                          setState(() {
+                            _month = value;
+                            _report = null;
+                          });
+                        },
+                )),
                 const SizedBox(height: 16),
                 PaButton(
                   'Generează raport',
@@ -376,7 +377,4 @@ class _PartnerState extends State<PartnerScannerScreen> {
 }
 
 /// A soft round glow: `radial-gradient(circle, c, transparent 68%)` under `blur-3xl`.
-Widget _glow(Color c) => ImageFiltered(
-      imageFilter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(radius: .7071, colors: [c, c.withValues(alpha: 0)], stops: const [0, .68]))),
-    );
+Widget _glow(Color c) => DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(radius: .7071, colors: [c, c.withValues(alpha: c.a * .5), c.withValues(alpha: 0)], stops: const [0, .42, .9])));

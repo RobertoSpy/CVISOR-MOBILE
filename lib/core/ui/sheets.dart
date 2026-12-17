@@ -252,6 +252,12 @@ class _ReportState extends ConsumerState<_Report> {
   final _text = TextEditingController();
   bool _loading = false, _sent = false;
 
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
   Future<void> _submit() async {
     final d = ref.read(dictProvider);
     if (_reason.isEmpty) return;

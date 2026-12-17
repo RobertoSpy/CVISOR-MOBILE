@@ -58,6 +58,12 @@ class _CvisorAppState extends ConsumerState<CvisorApp> with WidgetsBindingObserv
         textTheme: const TextTheme().apply(bodyColor: Pa.ink, displayColor: Pa.ink),
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
+        // Confirmation boxes look like the rest of CVisor, not stock Material.
+        dialogTheme: DialogThemeData(
+          backgroundColor: Colors.white, surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          titleTextStyle: PaType.disp(20, height: 1.2),
+        ),
         textSelectionTheme: const TextSelectionThemeData(cursorColor: Pa.b600, selectionColor: Pa.b200, selectionHandleColor: Pa.b600),
         pageTransitionsTheme: const PageTransitionsTheme(builders: {
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),

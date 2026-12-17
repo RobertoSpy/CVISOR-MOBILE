@@ -8,14 +8,25 @@ import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart' show PaPressable;
 import 'admin_home.dart' show refreshSignals;
 import 'ak_kit.dart';
+import '../../core/ui/motion.dart';
 
 // app/(admin)/admin/leadership: seasons, the leaderboard and its history.
 
 String _today() => bucharestDay();
-String _phase(Map<String, dynamic> s) => s['closed'] == true ? 'closed' : str(s['start_date']).substring(0, 10).compareTo(_today()) > 0 ? 'scheduled' : 'running';
+String _phase(Map<String, dynamic> s) {
+  if (s['closed'] == true) return 'closed';
+  final start = str(s['start_date']);
+  if (start.length < 10) return 'running';
+  return start.substring(0, 10).compareTo(_today()) > 0 ? 'scheduled' : 'running';
+}
 bool _awaitsApproval(Map<String, dynamic> s) => s['closed'] == true && (!truthy(s['students_published']) || !truthy(s['orgs_published']));
 String _day(Object? v) => roDate(v, 'd MMM y');
-int _daysLeft(String end) => (DateTime.parse(end.substring(0, 10)).difference(DateTime.parse(_today())).inHours / 24).ceil().clamp(0, 1 << 30);
+int _daysLeft(String end) {
+  if (end.length < 10) return 0;
+  final parsed = DateTime.tryParse(end.substring(0, 10));
+  if (parsed == null) return 0;
+  return (parsed.difference(DateTime.parse(_today())).inHours / 24).ceil().clamp(0, 1 << 30);
+}
 const _rankColors = [Pa.a700, Pa.muted, Color(0xFF92400E)];
 
 class AdminLeadershipScreen extends ConsumerStatefulWidget {
@@ -25,6 +36,7 @@ class AdminLeadershipScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
+  late final _undo = UndoableDelete<Object>()..addListener(() { if (mounted) setState(() {}); });
   Map<String, dynamic>? _overview;
   List<Map<String, dynamic>> _history = [], _seasons = [];
   String _error = '', _board = 'students';
@@ -32,6 +44,9 @@ class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
 
   @override
   void initState() { super.initState(); Future.microtask(() => refreshSignals(ref)); _load(); }
+
+  @override
+  void dispose() { _undo.dispose(); super.dispose(); }
 
   Future<void> _load() async {
     setState(() => _error = '');
@@ -63,15 +78,16 @@ class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
     }
   }
 
-  Future<void> _remove(Map<String, dynamic> s) async {
-    try {
-      await api.delete('/api/admin/seasons/${s['id']}');
-      toast('Sezonul a fost șters.', success: true);
-      _load();
-    } catch (e) {
-      toast(errMsg(e, 'Nu am putut șterge sezonul.'), error: true);
-    }
-  }
+  void _remove(Map<String, dynamic> s) => _undo.remove(
+        context,
+        s['id'] as Object,
+        message: 'Sezonul a fost șters.',
+        onError: (e) => toast(errMsg(e, 'Nu am putut șterge sezonul.'), error: true),
+        commit: () async {
+          await api.delete('/api/admin/seasons/${s['id']}');
+          if (mounted) await _load();
+        },
+      );
 
   void _form(Map<String, dynamic>? s) => showAkSheet(context, builder: (_) => _SeasonSheet(season: s, onSaved: _load));
 
@@ -80,7 +96,7 @@ class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
     final o = _overview;
     final running = _seasons.where((s) => _phase(s) == 'running').firstOrNull;
     final rows = o == null ? <Map<String, dynamic>>[] : asList(o[_board]);
-    final others = _seasons.where((s) => s['id'] != running?['id']).toList();
+    final others = _undo.visible(_seasons.where((s) => s['id'] != running?['id']).toList(), (s) => s['id'] as Object);
     final pending = _seasons.where(_awaitsApproval).toList();
     String? champion(String name) => _history.where((h) => h['seasonName'] == name).expand((h) => asList(h['winners']))
         .where((w) => toInt(w['rank']) == 1 && w['role'] == 'student').map((w) => str(w['fullName'])).firstOrNull;
@@ -120,51 +136,65 @@ class _AdminLeadershipScreenState extends ConsumerState<AdminLeadershipScreen> {
         Gap(children: [
           AkSec(children: [
             AkSeg<String>(value: _board, options: const [('students', 'Top studenți'), ('organizations', 'Top organizații')], onChanged: (v) => setState(() { _board = v; _shown = 10; })),
-            if (rows.isEmpty) const AkEmpty('Clasamentul apare după primele activități confirmate în sezon.')
-            else AkList(children: [
-              for (final r in rows.take(_shown)) AkRow(
-                onTap: () => _details(r),
-                leading: Row(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(width: 28, child: Text('${r['rankPosition']}', style: akDisp(22, color: toInt(r['rankPosition']) >= 1 && toInt(r['rankPosition']) <= 3 ? _rankColors[toInt(r['rankPosition']) - 1] : Pa.soft))),
-                  const SizedBox(width: 12),
-                  AkAvatar(name: str(r['displayName']), color: _board == 'students' ? Pa.b600 : Pa.e700),
-                ]),
-                title: str(r['displayName']), bold: true, clipTitle: true, clipSub: true,
-                sub: 'Nivel ${r['leadershipLevel']} · ${r['badgesCount']} insigne · top ${r['topPercent']}%',
-                trailing: Text('${r['score']} p', style: akDisp(20, color: Pa.b700)),
-              ),
-            ]),
+            DirectionalSwitcher(
+              index: _board == 'students' ? 0 : 1,
+              child: rows.isEmpty
+                  ? const AkEmpty('Clasamentul apare după primele activități confirmate în sezon.')
+                  : AkList(children: [
+                      AnimatedReorderList<Map<String, dynamic>>(
+                        items: rows.take(_shown).toList(),
+                        keyOf: (r) => '${r['userId']}',
+                        separator: const AkSep(),
+                        itemBuilder: (context, r) => AkRow(
+                          onTap: () => _details(r),
+                          leading: Row(mainAxisSize: MainAxisSize.min, children: [
+                            SizedBox(width: 28, child: Text('${r['rankPosition']}', style: akDisp(22, color: toInt(r['rankPosition']) >= 1 && toInt(r['rankPosition']) <= 3 ? _rankColors[toInt(r['rankPosition']) - 1] : Pa.soft))),
+                            const SizedBox(width: 12),
+                            AkAvatar(name: str(r['displayName']), color: _board == 'students' ? Pa.b600 : Pa.e700),
+                          ]),
+                          title: str(r['displayName']), bold: true, clipTitle: true, clipSub: true,
+                          sub: 'Nivel ${r['leadershipLevel']} · ${r['badgesCount']} insigne · top ${r['topPercent']}%',
+                          trailing: AnimatedNumberText('${r['score']} p', style: akDisp(20, color: Pa.b700)),
+                        ),
+                      ),
+                    ]),
+            ),
             if (rows.length > _shown) AkButton('Arată mai mulți', kind: AkBtnKind.ghost, block: true, onTap: () => setState(() => _shown += 20)),
             Text('La încheiere, clasamentul se îngheață și așteaptă aprobarea ta; abia după aprobare primii 3 studenți și primele 3 organizații (sau primele 3 din campionat) primesc premiile.${o['snapshotDate'] != null ? ' Clasament calculat pe ${_day(o['snapshotDate'])}.' : ''}', style: akHint),
           ]),
           AkSec(kicker: 'Istoric', children: [
             if (others.isEmpty) const AkEmpty('Niciun alt sezon încă.')
             else AkList(children: [
-              for (final s in others) () {
-                final p = _phase(s);
-                final winner = p == 'closed' ? champion(str(s['name'])) : null;
-                return AkRow(
-                  leading: AkAvatar(name: str(s['name']), color: p == 'scheduled' ? Pa.b400 : Pa.b800),
-                  title: str(s['name']), clipTitle: true,
-                  sub: p == 'closed' ? 'Încheiat${winner != null ? ' · campion: $winner' : ''}' : 'Programat · începe pe ${_day(s['start_date'])}',
-                  trailing: p == 'scheduled'
-                      ? Row(mainAxisSize: MainAxisSize.min, children: [
-                          AkIconButton('EditLine', label: 'Editează ${s['name']}', onTap: () => _form(s)),
-                          const SizedBox(width: 4),
-                          AkIconButton('DeleteBin6Line', label: 'Șterge ${s['name']}', onTap: () => showAkSheet(context, builder: (ctx) => AkSheet(
-                                title: 'Ștergi sezonul?',
-                                footer: [
-                                  AkButton('Renunță', kind: AkBtnKind.ghost, onTap: () => Navigator.of(ctx).pop()),
-                                  AkButton('Șterge', kind: AkBtnKind.danger, onTap: () { Navigator.of(ctx).pop(); _remove(s); }),
-                                ],
-                                children: [Text('${s['name']} nu a început încă, așa că nu se pierd puncte.', style: akSub)],
-                              ))),
-                        ])
-                      : _awaitsApproval(s)
-                          ? PaPressable(onTap: () => context.push('/admin/leadership/${s['id']}'), child: const AkTag('De aprobat', kind: AkTagKind.am))
-                          : PaPressable(onTap: () => context.push('/admin/leadership/${s['id']}'), child: const AkTag('Încheiat', kind: AkTagKind.plain)),
-                );
-              }(),
+              AnimatedReorderList<Map<String, dynamic>>(
+                items: others,
+                keyOf: (s) => '${s['id']}',
+                separator: const AkSep(),
+                itemBuilder: (context, s) {
+                  final p = _phase(s);
+                  final winner = p == 'closed' ? champion(str(s['name'])) : null;
+                  return AkRow(
+                    leading: AkAvatar(name: str(s['name']), color: p == 'scheduled' ? Pa.b400 : Pa.b800),
+                    title: str(s['name']), clipTitle: true,
+                    sub: p == 'closed' ? 'Încheiat${winner != null ? ' · campion: $winner' : ''}' : 'Programat · începe pe ${_day(s['start_date'])}',
+                    trailing: p == 'scheduled'
+                        ? Row(mainAxisSize: MainAxisSize.min, children: [
+                            AkIconButton('EditLine', label: 'Editează ${s['name']}', onTap: () => _form(s)),
+                            const SizedBox(width: 4),
+                            AkIconButton('DeleteBin6Line', label: 'Șterge ${s['name']}', onTap: () => showAkSheet(context, builder: (ctx) => AkSheet(
+                                  title: 'Ștergi sezonul?',
+                                  footer: [
+                                    AkButton('Renunță', kind: AkBtnKind.ghost, onTap: () => Navigator.of(ctx).pop()),
+                                    AkButton('Șterge', kind: AkBtnKind.danger, onTap: () { Navigator.of(ctx).pop(); _remove(s); }),
+                                  ],
+                                  children: [Text('${s['name']} nu a început încă, așa că nu se pierd puncte.', style: akSub)],
+                                ))),
+                          ])
+                        : _awaitsApproval(s)
+                            ? PaPressable(onTap: () => context.push('/admin/leadership/${s['id']}'), child: const AkTag('De aprobat', kind: AkTagKind.am))
+                            : PaPressable(onTap: () => context.push('/admin/leadership/${s['id']}'), child: const AkTag('Încheiat', kind: AkTagKind.plain)),
+                  );
+                },
+              ),
             ]),
             if (_history.isNotEmpty) AkList(children: [
               for (final h in _history) AkRow(
@@ -242,24 +272,31 @@ class _SeasonSheetState extends State<_SeasonSheet> {
             Expanded(child: AkField(label: 'Se încheie pe', child: AkDateField(title: 'Se încheie pe', value: _end, min: _start.isEmpty ? null : _start, onChanged: (v) => setState(() => _end = v)))),
           ]),
           AkCheck(title: 'Sezonul activ', hint: 'Doar un sezon poate fi activ; punctele de sezon se adună în el.', value: _active, onChanged: (v) => setState(() => _active = v)),
-          AkCheck(
-            title: 'Campionat între organizații',
-            hint: 'Opțional. Probele (fizice, de cunoștințe…) le introduci tu; scorul final al organizațiilor = 30% platformă + 70% probe.',
-            value: _hasChampionship,
-            enabled: !_championshipLocked,
-            onChanged: (v) => setState(() => _hasChampionship = v),
-          ),
-          if (_hasChampionship)
-            AkField(
-              label: 'Nivelul minim ca să intre în campionat',
-              child: AkSelect(
-                title: 'Nivelul minim ca să intre în campionat',
-                value: '$_minLevel',
-                enabled: !_championshipLocked,
-                options: [for (final l in [1, 2, 3, 4, 5]) ('$l', 'Nivelul $l', false)],
-                onChanged: (v) => setState(() => _minLevel = int.parse(v)),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AkCheck(
+              title: 'Campionat între organizații',
+              hint: 'Opțional. Probele (fizice, de cunoștințe…) le introduci tu; scorul final al organizațiilor = 30% platformă + 70% probe.',
+              value: _hasChampionship,
+              enabled: !_championshipLocked,
+              onChanged: (v) => setState(() => _hasChampionship = v),
+            ),
+            ExpandableSection(
+              open: _hasChampionship,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: AkField(
+                  label: 'Nivelul minim ca să intre în campionat',
+                  child: AkSelect(
+                    title: 'Nivelul minim ca să intre în campionat',
+                    value: '$_minLevel',
+                    enabled: !_championshipLocked,
+                    options: [for (final l in [1, 2, 3, 4, 5]) ('$l', 'Nivelul $l', false)],
+                    onChanged: (v) => setState(() => _minLevel = int.parse(v)),
+                  ),
+                ),
               ),
             ),
+          ]),
         ],
       );
 }

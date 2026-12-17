@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/widgets.dart';
 
 // Pieces the student screens share: levels, rewards picks, the student verification sheet.
@@ -98,8 +99,15 @@ class _VerifyStudentState extends ConsumerState<_VerifyStudent> {
   @override
   void initState() {
     super.initState();
-    _email.addListener(() => setState(() {}));
-    _code.addListener(() => setState(() {}));
+    _email.addListener(() { if (mounted) setState(() {}); });
+    _code.addListener(() { if (mounted) setState(() {}); });
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    super.dispose();
   }
 
   void _tickCooldown() {
@@ -145,14 +153,14 @@ class _VerifyStudentState extends ConsumerState<_VerifyStudent> {
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
     final v = 'verifyStudentModal';
-    final title = _step == 'code' ? d.t('common.enterCode') : _step == 'done' ? d.t('$v.verifiedBadge') : d.t('common.verifyStudent');
-    final err = _error.isEmpty ? null : PaNote(_error, tone: PaNoteTone.red);
-    final children = <Widget>[
-      Text(title, style: PaType.disp(24, height: 1.05)),
+    final errBox = ExpandableSection(open: _error.isNotEmpty, child: _error.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 14), child: PaNote(_error, tone: PaNoteTone.red)));
+    final stepItems = <Widget>[
       if (_step == 'email') ...[
         Text(d.t('$v.emailPrompt'), style: PaType.text(14, color: Pa.muted, height: 1.5)),
-        PaTextField(controller: _email, hint: 'nume@student.universitate.ro', keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email]),
-        ?err,
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          PaTextField(controller: _email, hint: 'nume@student.universitate.ro', keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email]),
+          errBox,
+        ]),
         PaButton(_busy ? d.t('$v.sending') : d.t('$v.sendCode'), size: PaBtnSize.lg, block: true, onTap: _busy || !_email.text.contains('@') ? null : _send),
         PaNote(null, tone: PaNoteTone.blue, child: Text.rich(TextSpan(children: [
           TextSpan(text: '${d.t('$v.helpTitle')} ', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -167,17 +175,19 @@ class _VerifyStudentState extends ConsumerState<_VerifyStudent> {
           TextSpan(text: _masked, style: const TextStyle(fontWeight: FontWeight.w700)),
           TextSpan(text: d.t('$v.codeValiditySuffix')),
         ])),
-        TextField(
-          controller: _code, keyboardType: TextInputType.number, maxLength: 6, textAlign: TextAlign.center,
-          autofillHints: const [AutofillHints.oneTimeCode],
-          onChanged: (s) { final c = s.replaceAll(RegExp(r'\D'), ''); if (c != s) _code.text = c; },
-          style: PaType.text(28, weight: FontWeight.w800, tracking: 11.2),
-          decoration: InputDecoration(counterText: '', hintText: '000000', hintStyle: PaType.text(28, weight: FontWeight.w800, color: Pa.soft, tracking: 11.2),
-              filled: true, fillColor: const Color(0xFFFBFDFF),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Pa.b100)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Pa.b600, width: 1.5))),
-        ),
-        ?err,
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TextField(
+            controller: _code, keyboardType: TextInputType.number, maxLength: 6, textAlign: TextAlign.center,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            onChanged: (s) { final c = s.replaceAll(RegExp(r'\D'), ''); if (c != s) _code.text = c; },
+            style: PaType.text(28, weight: FontWeight.w800, tracking: 11.2),
+            decoration: InputDecoration(counterText: '', hintText: '000000', hintStyle: PaType.text(28, weight: FontWeight.w800, color: Pa.soft, tracking: 11.2),
+                filled: true, fillColor: const Color(0xFFFBFDFF),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Pa.b100)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Pa.b600, width: 1.5))),
+          ),
+          errBox,
+        ]),
         PaButton(_busy ? d.t('$v.checking') : d.t('$v.verify'), size: PaBtnSize.lg, block: true, onTap: _busy || _code.text.length != 6 ? null : _confirm),
         Align(alignment: Alignment.centerLeft, child: PaLinkButton(
           _cooldown > 0 ? d.t('$v.resendIn', {'seconds': _cooldown}) : d.t('$v.changeEmail'),
@@ -193,9 +203,12 @@ class _VerifyStudentState extends ConsumerState<_VerifyStudent> {
         PaButton(d.t('$v.facultyChoose'), onTap: () { Navigator.of(context).pop(); context.go('/app/profile?section=studies'); }),
       ]),
     ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var i = 1; i < children.length; i++) ...[if (i > 1) const SizedBox(height: 14), children[i]],
-    ]);
+    return DirectionalSwitcher(
+      index: const ['email', 'code', 'done'].indexOf(_step).clamp(0, 2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < stepItems.length; i++) ...[if (i > 0) const SizedBox(height: 14), stepItems[i]],
+      ]),
+    );
   }
 }
 

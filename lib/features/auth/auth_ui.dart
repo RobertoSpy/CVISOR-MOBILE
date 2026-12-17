@@ -36,23 +36,81 @@ class SiteWordmark extends StatelessWidget {
       );
 }
 
-/// SiteHeader on phones: the floating pill with the brand and the menu button; the menu opens below it.
+/// SiteHeader on phones: guests get the floating translucent pill; signed-in users get a full-width
+/// authenticated app bar with their account pill, app navigation and quick settings/logout.
 class SiteHeader extends ConsumerStatefulWidget {
   const SiteHeader({super.key});
   @override
   ConsumerState<SiteHeader> createState() => _SiteHeaderState();
 }
 
+String _siteRoleLabel(Role? role, bool en) => switch (role) {
+      Role.admin => 'Admin',
+      Role.organization => en ? 'Organization' : 'Organizație',
+      Role.faculty => en ? 'Faculty' : 'Facultate',
+      Role.partner => en ? 'Partner' : 'Partener',
+      Role.student || null => 'Student',
+    };
+
+String _siteInitials(AuthUser user) {
+  final raw = user.fullName.trim().isNotEmpty ? user.fullName.trim() : user.email.trim();
+  final parts = raw.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p.characters.first.toUpperCase()).join();
+  return parts.isEmpty ? 'U' : parts;
+}
+
+String _siteShortName(AuthUser user, bool en) {
+  final first = user.firstName.trim();
+  if (first.isNotEmpty) return first;
+  final full = user.fullName.trim();
+  if (full.isNotEmpty) return full.split(RegExp(r'\s+')).first;
+  return _siteRoleLabel(user.role, en);
+}
+
 class _SiteHeaderState extends ConsumerState<SiteHeader> {
   bool _open = false;
+  bool _loggingOut = false;
+
+  Widget _avatar(AuthUser user, {double size = 28, double fontSize = 11}) {
+    final fallback = Center(child: Text(_siteInitials(user), style: PaType.text(fontSize, weight: FontWeight.w800, color: Colors.white, height: 1)));
+    final url = user.avatar;
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: Pa.brandGradient),
+      child: url != null && url.isNotEmpty
+          ? Image.network(mediaUrl(url), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback)
+          : fallback,
+    );
+  }
+
+  Future<void> _logout() async {
+    if (_loggingOut) return;
+    setState(() { _loggingOut = true; _open = false; });
+    try {
+      await ref.read(sessionProvider.notifier).logout();
+    } finally {
+      if (mounted) {
+        setState(() => _loggingOut = false);
+        context.go('/login');
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
+    final en = d.isEn;
     final user = ref.watch(sessionProvider).user;
     final top = MediaQuery.paddingOf(context).top;
-    final items = [
+    final guestItems = [
       ('/', d.t('siteNav.howItWorks')),
+      ('/evenimente', d.t('siteNav.events')),
+      ('/about', d.t('siteNav.about')),
+      ('/studies', d.t('siteNav.studies')),
+      ('/contact', d.t('siteNav.contact')),
+    ];
+    final authItems = [
       ('/evenimente', d.t('siteNav.events')),
       ('/about', d.t('siteNav.about')),
       ('/studies', d.t('siteNav.studies')),
@@ -62,11 +120,177 @@ class _SiteHeaderState extends ConsumerState<SiteHeader> {
       setState(() => _open = false);
       if (GoRouterState.of(context).uri.path != href) context.go(href);
     }
-    Widget sheetLink(String label, VoidCallback onTap) => PaPressable(
+    Widget sheetLink(String label, VoidCallback onTap, {String? icon, Color? color}) => PaPressable(
           onTap: onTap, scale: .98,
-          child: Container(height: 48, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.centerLeft,
-              child: Text(label, style: PaType.text(16, weight: FontWeight.w600))),
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.centerLeft,
+            child: Row(children: [
+              if (icon != null) ...[PaIcon(icon, size: 18, color: color ?? Pa.b700), const SizedBox(width: 10)],
+              Expanded(child: Text(label, style: PaType.text(16, weight: FontWeight.w600, color: color ?? Pa.ink))),
+            ]),
+          ),
         );
+
+    Widget langRow() => Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+          child: Row(children: [
+            Expanded(child: Text(d.t('siteNav.language').toUpperCase(), style: PaType.monoLabel(color: const Color(0xFF5B6A8A)))),
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+              child: SlidingTabIndicator(
+                index: d.locale == 'en' ? 1 : 0,
+                spacing: 4,
+                indicator: BoxDecoration(color: Pa.b600, borderRadius: BorderRadius.circular(999)),
+                tabs: [
+                  for (final (code, label) in const [('ro', 'RO'), ('en', 'EN')])
+                    Semantics(
+                      selected: d.locale == code,
+                      button: true,
+                      child: PaPressable(
+                        onTap: () => ref.read(dictProvider.notifier).setLocale(code),
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 52),
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          alignment: Alignment.center,
+                          child: AnimatedDefaultTextStyle(
+                            duration: Motion.of(context, Motion.fast),
+                            curve: Motion.curve,
+                            style: PaType.text(14, weight: FontWeight.w600, color: d.locale == code ? Colors.white : const Color(0xFF2A3754)),
+                            child: Text(label),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ]),
+        );
+
+    if (user != null) {
+      final home = roleHome(user.role);
+      final roleLabel = _siteRoleLabel(user.role, en);
+      final shortName = _siteShortName(user, en);
+      return Positioned(
+        top: 0, left: 0, right: 0,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ClipRect(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xF0FFFFFF),
+                  boxShadow: [BoxShadow(color: Color(0x14172B63), blurRadius: 18, offset: Offset(0, 6))],
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(14, top, 12, 0),
+                    child: SizedBox(
+                      height: 60,
+                      child: Row(children: [
+                        PaPressable(
+                          onTap: () => go(home), scale: .98, semanticLabel: d.t('siteNav.myAccount'),
+                          child: SizedBox(height: 44, child: Row(children: [
+                            const LogoBulb(),
+                            const SizedBox(width: 8),
+                            const SiteWordmark(size: 22),
+                          ])),
+                        ),
+                        const Spacer(),
+                        PaPressable(
+                          onTap: () => go(home), scale: .97, semanticLabel: '${d.t('siteNav.myAccount')}: $shortName',
+                          child: Container(
+                            height: 40,
+                            padding: const EdgeInsets.fromLTRB(5, 4, 12, 4),
+                            decoration: BoxDecoration(
+                              color: Pa.b50,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: Pa.b200),
+                            ),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              _avatar(user, size: 28, fontSize: 11),
+                              const SizedBox(width: 8),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 96),
+                                child: Text(shortName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                    style: PaType.text(13, weight: FontWeight.w700, color: Pa.ink, height: 1.1)),
+                              ),
+                            ]),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        PaPressable(
+                          onTap: () => setState(() => _open = !_open),
+                          semanticLabel: _open ? d.t('siteNav.closeMenu') : d.t('siteNav.openMenu'),
+                          child: Container(
+                            width: 40, height: 40,
+                            decoration: BoxDecoration(
+                              color: _open ? Pa.b50 : Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: _open ? Pa.b200 : Pa.b100),
+                            ),
+                            child: Center(child: MorphIcon(child: _open ? const PaIcon('close', key: ValueKey('x'), size: 20) : const _MenuGlyph(key: ValueKey('menu')))),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                  Container(height: 2.5, decoration: const BoxDecoration(gradient: Pa.brandGradient)),
+                ]),
+              ),
+            ),
+          ),
+          ExpandableSection(
+            open: _open,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFAFFFFFF), borderRadius: BorderRadius.circular(24), border: Border.all(color: Pa.b100), boxShadow: Pa.shadow),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16), border: Border.all(color: Pa.b100)),
+                    child: Row(children: [
+                      _avatar(user, size: 40, fontSize: 14),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(user.fullName.trim().isNotEmpty ? user.fullName.trim() : shortName,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink)),
+                        if (user.email.isNotEmpty)
+                          Text(user.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(12, color: Pa.muted)),
+                      ])),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(gradient: Pa.brandGradient, borderRadius: BorderRadius.circular(999)),
+                        child: Text(roleLabel, style: PaType.text(11, weight: FontWeight.w700, color: Colors.white, height: 1.1)),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 10),
+                  PaButton(en ? 'Back to app' : 'Înapoi în aplicație', icon: 'home', block: true, onTap: () => go(home)),
+                  const SizedBox(height: 4),
+                  sheetLink(en ? 'Settings' : 'Setări', () => go('/settings'), icon: 'settings'),
+                  Container(height: 1, margin: const EdgeInsets.fromLTRB(12, 8, 12, 6), color: Pa.b100),
+                  Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 2), child: Text(d.t('siteNav.pages').toUpperCase(), style: PaType.monoLabel(color: const Color(0xFF5B6A8A)))),
+                  for (final (href, label) in authItems) sheetLink(label, () => go(href)),
+                  Container(height: 1, margin: const EdgeInsets.fromLTRB(12, 8, 12, 6), color: Pa.b100),
+                  langRow(),
+                  Container(height: 1, margin: const EdgeInsets.fromLTRB(12, 6, 12, 4), color: Pa.b100),
+                  sheetLink(_loggingOut ? (en ? 'Logging out…' : 'Se deconectează…') : (en ? 'Log out' : 'Deconectare'), _logout, icon: 'logout', color: Pa.danger),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
+
     return Positioned(
       top: top + 14, left: 16, right: 16,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -93,50 +317,33 @@ class _SiteHeaderState extends ConsumerState<SiteHeader> {
                 PaPressable(
                   onTap: () => setState(() => _open = !_open), semanticLabel: _open ? d.t('siteNav.closeMenu') : d.t('siteNav.openMenu'),
                   child: Container(width: 44, height: 44, decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Pa.b100)),
-                      child: Center(child: MorphIcon(child: _open ? const PaIcon('x', key: ValueKey('x'), size: 20) : const _MenuGlyph(key: ValueKey('menu'))))),
+                      child: Center(child: MorphIcon(child: _open ? const PaIcon('close', key: ValueKey('x'), size: 20) : const _MenuGlyph(key: ValueKey('menu'))))),
                 ),
               ]),
             ),
           ),
         ),
         ]),
-        if (_open) ...[
-          const SizedBox(height: 8),
-          PaRise(child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xF5FFFFFF), borderRadius: BorderRadius.circular(28), border: Border.all(color: Pa.b100), boxShadow: Pa.shadow),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 4), child: Text(d.t('siteNav.pages').toUpperCase(), style: PaType.monoLabel(color: const Color(0xFF5B6A8A)))),
-              for (final (href, label) in items) sheetLink(label, () => go(href)),
-              Container(height: 1, margin: const EdgeInsets.fromLTRB(12, 10, 12, 6), color: Pa.b100),
-              Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 4), child: Text(d.t('siteNav.account').toUpperCase(), style: PaType.monoLabel(color: const Color(0xFF5B6A8A)))),
-              if (user != null)
-                Padding(padding: const EdgeInsets.only(top: 6), child: PaButton(d.t('siteNav.myAccount'), block: true, onTap: () => go(roleHome(user.role))))
-              else ...[
+        ExpandableSection(
+          open: _open,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xF5FFFFFF), borderRadius: BorderRadius.circular(28), border: Border.all(color: Pa.b100), boxShadow: Pa.shadow),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 4), child: Text(d.t('siteNav.pages').toUpperCase(), style: PaType.monoLabel(color: const Color(0xFF5B6A8A)))),
+                for (final (href, label) in guestItems) sheetLink(label, () => go(href)),
+                Container(height: 1, margin: const EdgeInsets.fromLTRB(12, 10, 12, 6), color: Pa.b100),
+                Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 4), child: Text(d.t('siteNav.account').toUpperCase(), style: PaType.monoLabel(color: const Color(0xFF5B6A8A)))),
                 sheetLink(d.t('siteNav.login'), () => go('/login')),
                 Padding(padding: const EdgeInsets.only(top: 6), child: PaButton(d.t('siteNav.register'), block: true, onTap: () => go('/register'))),
-              ],
-              Container(height: 1, margin: const EdgeInsets.fromLTRB(12, 10, 12, 6), color: Pa.b100),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-                child: Row(children: [
-                  Expanded(child: Text(d.t('siteNav.language').toUpperCase(), style: PaType.monoLabel(color: const Color(0xFF5B6A8A)))),
-                  for (final (code, label) in [('ro', 'RO'), ('en', 'EN')]) Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: PaPressable(
-                      onTap: () => ref.read(dictProvider.notifier).setLocale(code),
-                      child: Container(
-                        constraints: const BoxConstraints(minWidth: 56), height: 44, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center,
-                        decoration: BoxDecoration(color: d.locale == code ? Pa.b600 : Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: d.locale == code ? Pa.b600 : Pa.b100)),
-                        child: Text(label, style: PaType.text(14, weight: FontWeight.w600, color: d.locale == code ? Colors.white : const Color(0xFF2A3754))),
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
-            ]),
-          )),
-        ],
+                Container(height: 1, margin: const EdgeInsets.fromLTRB(12, 10, 12, 6), color: Pa.b100),
+                langRow(),
+              ]),
+            ),
+          ),
+        ),
       ]),
     );
   }
@@ -480,10 +687,10 @@ class AuthCheck extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 150), width: 16, height: 16,
+                duration: Motion.of(context, Motion.fast), curve: Motion.curve, width: 16, height: 16,
                 decoration: BoxDecoration(color: value ? const Color(0xFF059669) : Colors.white, borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: value ? const Color(0xFF10B981) : _slate400)),
-                child: value ? const Center(child: PaIcon('fiCheck', size: 10, color: Colors.white, strokeWidth: 3)) : null,
+                child: MorphIcon(child: value ? const Center(key: ValueKey('on'), child: PaIcon('fiCheck', size: 10, color: Colors.white, strokeWidth: 3)) : const SizedBox.shrink(key: ValueKey('off'))),
               ),
               const SizedBox(width: 10),
               Text(label, style: PaType.text(14, color: _slate600, height: 20 / 14)),

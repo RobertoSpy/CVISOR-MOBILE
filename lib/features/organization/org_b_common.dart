@@ -439,6 +439,9 @@ class OrgBInput extends StatelessWidget {
           horizontal: 14,
           vertical: 14,
         ),
+        // `.ctl` is 48 tall everywhere; the desktop web's compact density would take 8 px off.
+        visualDensity: VisualDensity.standard,
+        constraints: area ? null : const BoxConstraints(minHeight: 48),
         border: b(invalid ? Pa.danger : Pa.b100),
         enabledBorder: b(invalid ? Pa.danger : Pa.b100),
         disabledBorder: b(Pa.b100),
@@ -898,7 +901,10 @@ class _CalendarState extends State<OrgBCalendar> {
           ],
         ),
         const SizedBox(height: 4),
-        ...rows,
+        DirectionalSwitcher(
+          index: _view.year * 12 + _view.month,
+          child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+        ),
         const SizedBox(height: 14),
         Row(
           children: [

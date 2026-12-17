@@ -182,7 +182,7 @@ class _FacultyHomeScreenState extends ConsumerState<FacultyHomeScreen> {
               const SizedBox(width: 10),
               Expanded(child: _Bar(pct / 100)),
               const SizedBox(width: 10),
-              SizedBox(width: 74, child: Text('${fmtNum(d, value)} · $pct%', textAlign: TextAlign.right,
+              SizedBox(width: 74, child: AnimatedNumberText('${fmtNum(d, value)} · $pct%', textAlign: TextAlign.right,
                   style: PaType.num(PaType.monoLabel(color: Pa.ink, weight: FontWeight.w500)).copyWith(letterSpacing: 11 * .08))),
             ]));
           }),
@@ -263,7 +263,7 @@ class _Bar extends StatelessWidget {
           height: 8, color: Pa.b100,
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: value.clamp(0, 1)),
-            duration: const Duration(milliseconds: 1350), curve: const Interval(.185, 1, curve: Pa.ease),
+            duration: Motion.of(context, const Duration(milliseconds: 1350)), curve: const Interval(.185, 1, curve: Pa.ease),
             builder: (_, v, _) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: v,
                 child: DecoratedBox(decoration: BoxDecoration(gradient: Pa.fillGradient, borderRadius: BorderRadius.circular(999)))),
           ),
@@ -320,8 +320,8 @@ class _RankingStage extends ConsumerWidget {
               CssText((str(mine?['city']).isNotEmpty ? h('betweenCity', {'city': mine!['city']}) : h('between')).toUpperCase(),
                   style: PaType.monoLabel(color: Pa.e200, weight: FontWeight.w500)),
               if (mine != null && (ranking.place ?? 0) > 0) ...[
-                Text(h('place', {'n': ranking.place, 'pct': mine['engagement_rate']}), style: PaType.disp(34, height: .95, color: Colors.white, tracking: -.02)),
-                Text('${h('placeSub', {'engaged': mine['engaged_students'], 'total': mine['verified_students'], 'hours': fmtNum(d, toInt(mine['total_hours']))})}'
+                AnimatedNumberText(h('place', {'n': ranking.place, 'pct': mine['engagement_rate']}), style: PaType.disp(34, height: .95, color: Colors.white, tracking: -.02)),
+                AnimatedNumberText('${h('placeSub', {'engaged': mine['engaged_students'], 'total': mine['verified_students'], 'hours': fmtNum(d, toInt(mine['total_hours']))})}'
                     '${str(season['name']).isNotEmpty ? ' · ${season['name']}' : ''}', style: PaType.text(14, color: Pa.e50)),
               ] else
                 CssText(h('notRanked', {'count': data['min_students']}), style: PaType.text(15, color: Pa.e50)),

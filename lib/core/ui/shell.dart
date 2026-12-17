@@ -274,13 +274,12 @@ class PaHeaderButton extends StatelessWidget {
     return PaPressable(
         onTap: onTap, semanticLabel: label, scale: .94,
         child: Container(
-          width: circled ? (narrow ? 36 : 40) : (narrow ? 36 : 44), height: circled ? (narrow ? 36 : 40) : 44,
+          constraints: BoxConstraints(minWidth: circled ? (narrow ? 36 : 40) : (narrow ? 36 : 44)), height: circled ? (narrow ? 36 : 40) : 44,
           decoration: circled
-              ? BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Pa.b100), boxShadow: const [BoxShadow(color: Color(0x0F132A63), blurRadius: 2, offset: Offset(0, 1))])
+              ? BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100), boxShadow: const [BoxShadow(color: Color(0x0F132A63), blurRadius: 2, offset: Offset(0, 1))])
               : null,
-          child: Stack(children: [
-            const Positioned.fill(child: SizedBox()),
-            Center(child: PaIcon(icon, size: 22, color: Pa.ink)),
+          child: Stack(alignment: Alignment.center, children: [
+            RevealLabel(label: label, size: circled ? (narrow ? 36 : 40) : (narrow ? 36 : 44), onTap: onTap, color: Pa.ink, icon: PaIcon(icon, size: 22, color: Pa.ink)),
             if (dot) const Positioned(top: 10, right: 11, child: PaDot()),
           ]),
         ),
@@ -385,7 +384,8 @@ class PaShell extends ConsumerWidget {
               ),
             Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: page)),
           ]),
-          if (!wide) _TabBar(config: config, path: here),
+          // With the keyboard up the bar stays where it was, under it, instead of riding on top of the keys.
+          if (!wide && MediaQuery.viewInsetsOf(context).bottom == 0) _TabBar(config: config, path: here),
         ]),
       ),
     );
@@ -456,15 +456,21 @@ class _TabBar extends StatelessWidget {
     Widget center;
     if (config.actionIsTab) {
       final active = isNavActive(path, a.href);
-      final col = _RaisedTab(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          scan(a.locked ? 24 : 26),
-          const SizedBox(height: 3),
-          Text(a.label, style: PaType.text(11, weight: FontWeight.w600, color: active ? Pa.b700 : Pa.soft)),
-        ]),
-      );
+      final inner = Column(mainAxisSize: MainAxisSize.min, children: [
+        scan(a.locked ? 24 : 26),
+        const SizedBox(height: 3),
+        SizedBox(
+          height: 16.5,
+          child: OverflowBox(
+            minWidth: 0,
+            maxWidth: double.infinity,
+            child: Text(a.label, maxLines: 1, softWrap: false, style: PaType.text(11, weight: FontWeight.w600, color: active ? Pa.b700 : Pa.soft)),
+          ),
+        ),
+      ]);
+      final col = _RaisedTab(child: a.locked ? Opacity(opacity: .55, child: inner) : inner);
       center = Expanded(child: a.locked
-          ? Opacity(opacity: .55, child: Tooltip(message: config.lockedHint, child: col))
+          ? Tooltip(message: config.lockedHint, child: col)
           : PaPressable(onTap: () { if (!active) context.go(a.href); }, semanticLabel: a.label, child: col));
     } else {
       center = Expanded(child: Transform.translate(offset: const Offset(0, -13), child: Center(child: PaPressable(onTap: () => context.push(a.href), semanticLabel: a.label, child: scan(28)))));
@@ -487,7 +493,7 @@ class _TabBar extends StatelessWidget {
               final slots = [config.tabs[0].href, config.tabs[1].href, config.actionIsTab ? a.href : null, config.tabs[2].href, config.tabs[3].href];
               final open = slots.indexWhere((h) => h != null && h != config.profileHref && h != a.href && isNavActive(path, h));
               final slotW = c.maxWidth / slots.length;
-              return Stack(children: [
+              return Stack(clipBehavior: Clip.none, children: [
                 AnimatedPositioned(
                   duration: Motion.of(context, Motion.base),
                   curve: Motion.curve,

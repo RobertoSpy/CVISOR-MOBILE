@@ -120,7 +120,7 @@ class StudentEventCard extends ConsumerWidget {
     final soldOut = !expired && spots > 0 && toInt(opp['participant_count']) >= spots;
     final closed = expired ? d.s('$e.expired') : soldOut ? d.s('$e.soldOut') : null;
     final skills = ((opp['skills'] as List?) ?? const []).map((s) => '$s').toList();
-    final fg = official ? Colors.white : Pa.ink; // .hcard{color:var(--ink)}
+    final fg = Pa.ink; // clean white card matching React (.card.hcard)
 
     final cover = PaCover(
       tone: CoverTone.forType(type), seed: opp['id'] ?? 0, banner: opp['banner_image']?.toString(), height: 128,
@@ -135,7 +135,7 @@ class StudentEventCard extends ConsumerWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.play_arrow_rounded, size: 14, color: Pa.b800), const SizedBox(width: 3), Text(d.s('$e.video'), style: PaType.text(12, weight: FontWeight.w700, color: Pa.b800))]),
           )),
         Positioned(right: 12, bottom: 12, child: Semantics(
-          button: true, selected: saved, label: saved ? d.s('$e.unsave') : d.s('$e.save'),
+          container: true, button: true, selected: saved, label: saved ? d.s('$e.unsave') : d.s('$e.save'),
           child: PaPressable(
             onTap: () async {
               final done = await ref.read(savedEventsProvider.notifier).toggle(opp['id'], d.s('$e.saveFailed'));
@@ -157,7 +157,10 @@ class StudentEventCard extends ConsumerWidget {
         if (official) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-            decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Pa.b700, Pa.b600, Pa.e500], stops: [0, .55, 1]),
+              borderRadius: BorderRadius.circular(999),
+            ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const PaIcon('check', size: 12, color: Colors.white, strokeWidth: 3), const SizedBox(width: 5),
               Text(d.s('$e.official').toUpperCase(), style: PaType.text(11, weight: FontWeight.w800, color: Colors.white, tracking: .44)),
@@ -168,31 +171,31 @@ class StudentEventCard extends ConsumerWidget {
         Text(str(opp['title']), style: PaType.text(17, weight: FontWeight.w700, height: 1.25, color: fg)),
         const SizedBox(height: 6),
         Text([org, opp['location']].where((x) => x != null && '$x'.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: PaType.sub.copyWith(color: official ? const Color(0xD1FFFFFF) : Pa.muted)),
+            style: PaType.sub.copyWith(color: Pa.muted)),
         if (opp['audience'] == 'students' || ticketed || inCv || skills.isNotEmpty) ...[
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (opp['audience'] == 'students') official ? SkillChip(d.s('$e.studentsOnly'), onDark: true) : PaTag(d.s('$e.studentsOnly'), kind: PaTagKind.plain),
-            if (ticketed) official ? SkillChip(d.s('$e.tickets'), onDark: true) : PaTag(d.s('$e.tickets'), kind: PaTagKind.credit),
+            if (opp['audience'] == 'students') PaTag(d.s('$e.studentsOnly'), kind: PaTagKind.plain),
+            if (ticketed) PaTag(d.s('$e.tickets'), kind: PaTagKind.credit),
             if (inCv) Row(mainAxisSize: MainAxisSize.min, children: [
-              PaIcon('checkCircle', size: 14, color: official ? Colors.white : Pa.e700), const SizedBox(width: 4),
-              Text(d.s('$e.inCv'), style: PaType.text(12, weight: FontWeight.w600, color: official ? Colors.white : Pa.e700)),
+              const PaIcon('checkCircle', size: 14, color: Pa.e700), const SizedBox(width: 4),
+              Text(d.s('$e.inCv'), style: PaType.text(12, weight: FontWeight.w600, color: Pa.e700)),
             ]),
-            if (inCv) for (final s in skills.take(2)) SkillChip(s, onDark: official),
+            if (inCv) for (final s in skills.take(2)) SkillChip(s),
           ]),
         ],
       ]),
     );
 
     return PaPressable(
-      onTap: () => context.push(href ?? '/app/opportunities/${opp['id']}'), scale: .99,
+      onTap: () => context.push(href ?? '/app/opportunities/${opp['id']}'), scale: .96,
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: official ? null : Colors.white,
-          gradient: official ? const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(140), colors: [Pa.b800, Pa.b600, Pa.e500], stops: [0, .45, 1]) : null,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(22),
-          boxShadow: official ? const [BoxShadow(color: Color(0xB32563EB), blurRadius: 36, spreadRadius: -20, offset: Offset(0, 18))] : Pa.shadow,
+          border: official ? Border.all(color: Pa.b200, width: 1.5) : null,
+          boxShadow: Pa.shadow,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           closed != null ? ColorFiltered(colorFilter: const ColorFilter.matrix(_saturate55), child: cover) : cover,

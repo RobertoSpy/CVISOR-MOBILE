@@ -184,13 +184,13 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
               const SizedBox(width: 6),
               Container(height: 24, padding: const EdgeInsets.symmetric(horizontal: 9), alignment: Alignment.center,
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(100), colors: [Pa.b700, Pa.e500])),
-                  child: Text(c('level', {'n': progress.level}), style: PaType.text(12, weight: FontWeight.w700, color: Colors.white, height: 1))),
+                  child: AnimatedNumberText(c('level', {'n': progress.level}), style: PaType.text(12, weight: FontWeight.w700, color: Colors.white, height: 1))),
             ])),
           ])),
           const SizedBox(width: 10),
-          isFollowing
+          AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.centerRight, clipBehavior: Clip.none, child: isFollowing
               ? PaButton(d.s('events.following'), icon: 'check', kind: PaBtnKind.soft, size: PaBtnSize.sm, busy: false, onTap: _followBusy ? null : () => _toggleFollow(orgId, isFollowing))
-              : PaButton(c('follow'), size: PaBtnSize.sm, onTap: _followBusy ? null : () => _toggleFollow(orgId, isFollowing)),
+              : PaButton(c('follow'), size: PaBtnSize.sm, onTap: _followBusy ? null : () => _toggleFollow(orgId, isFollowing))),
         ]),
         if (tags.isNotEmpty || recognized) ...[
           const SizedBox(height: 10),
@@ -227,10 +227,13 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
         for (var i = 0; i < _tabs.length; i++)
           Semantics(selected: _tab == _tabs[i], child: PaPressable(
             onTap: () => setState(() => _tab = _tabs[i]), semanticLabel: c('tabs.${_tabs[i]}'),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200), height: 42, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: Text(c('tabs.${_tabs[i]}'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: PaType.text(13.5, weight: FontWeight.w600, color: _tab == _tabs[i] ? Pa.b800 : Pa.soft, height: PaType.normalGeist)),
+            child: Container(
+              height: 42, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: AnimatedDefaultTextStyle(
+                duration: Motion.of(context, Motion.fast),
+                style: PaType.text(13.5, weight: FontWeight.w600, color: _tab == _tabs[i] ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
+                child: Text(c('tabs.${_tabs[i]}'), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
             ),
           )),
       ])),
@@ -240,7 +243,7 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
           for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(height: 14), items[i]],
         ]);
     Widget betweenHead(String title, String hint, {double hintSize = 12}) => Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Expanded(child: Text(title, style: PaType.h3)), const SizedBox(width: 10), Text(hint, style: PaType.hint.copyWith(fontSize: hintSize)),
+          Expanded(child: Text(title, style: PaType.h3)), const SizedBox(width: 10), AnimatedNumberText(hint, style: PaType.hint.copyWith(fontSize: hintSize)),
         ]);
     final lbl = PaType.text(14, weight: FontWeight.w600, color: Pa.ink);
     final para = PaType.text(14, color: Pa.muted, height: 1.5);
@@ -253,7 +256,7 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
           if (bio.isNotEmpty) ...[
             Text(c('aboutUs'), style: lbl),
             const SizedBox(height: 8),
-            Text(bio, maxLines: _bioOpen ? null : 3, overflow: _bioOpen ? null : TextOverflow.ellipsis, style: PaType.text(14, color: Pa.muted, height: 1.55)),
+            AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topLeft, child: Text(bio, maxLines: _bioOpen ? null : 3, overflow: _bioOpen ? null : TextOverflow.ellipsis, style: PaType.text(14, color: Pa.muted, height: 1.55))),
             if (bio.length > 200) ...[const SizedBox(height: 8), Semantics(expanded: _bioOpen, child: PaLinkButton(_bioOpen ? c('readLess') : c('readAll'), onTap: () => setState(() => _bioOpen = !_bioOpen)))],
           ],
           if (_s(profile['history']).isNotEmpty) ...[
@@ -314,12 +317,34 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
           betweenHead(c('history'), past.length == 1 ? c('historyOne') : c('historyCount', {'n': past.length}), hintSize: 13),
           if (years.length > 1) ...[
             const SizedBox(height: 10),
-            Semantics(label: c('year'), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-              for (final (i, y) in years.indexed) ...[if (i > 0) const SizedBox(width: 8), _Chip36(y, selected: y == shownYear, onTap: () => setState(() => _year = y))],
-            ]))),
+            Semantics(label: c('year'), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SlidingGroup(
+              index: years.indexOf(shownYear ?? ''),
+              count: years.length,
+              tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+              indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+              builder: (context, tab) => Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final (i, y) in years.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  tab(i, Semantics(selected: y == shownYear, child: PaPressable(
+                    onTap: () => setState(() => _year = y),
+                    scale: .96, semanticLabel: y,
+                    child: Container(
+                      height: 36, padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        AnimatedDefaultTextStyle(
+                          duration: Motion.of(context, Motion.fast),
+                          style: PaType.text(14, weight: FontWeight.w600, color: y == shownYear ? Colors.white : Pa.b800, height: 1),
+                          child: Text(y),
+                        ),
+                      ]),
+                    ),
+                  ))),
+                ],
+              ]),
+            ))),
           ],
           const SizedBox(height: 10),
-          KeyedSubtree(key: ValueKey(shownYear), child: _Grid2(children: [
+          DirectionalSwitcher(index: years.indexOf(shownYear ?? '').clamp(0, years.length), child: _Grid2(children: [
             for (final (i, e) in history.indexed) PaRise(index: i, child: () {
               final archived = e['status'] == 'archived';
               final inner = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -368,7 +393,7 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
                     child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 56), child: Row(children: [
                       Expanded(child: Text(_s(dep['name']), style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink))),
                       const SizedBox(width: 10),
-                      AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 250), child: const PaIcon('down', size: 20, color: Pa.b300)),
+                      MorphChevron(open: open, child: const PaIcon('down', size: 20, color: Pa.b300)),
                     ])),
                   ),
                   ExpandableSection(open: open, child: Padding(padding: const EdgeInsets.only(bottom: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -426,9 +451,9 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(width: 44, height: 44, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)), child: Center(child: PaIcon(icon, color: fg))),
               const SizedBox(height: 6),
-              Text(title, style: PaType.text(14, weight: FontWeight.w700, color: locked ? Pa.soft : Pa.ink)),
+              AnimatedNumberText(title, style: PaType.text(14, weight: FontWeight.w700, color: locked ? Pa.soft : Pa.ink)),
               const SizedBox(height: 6),
-              Text(sub, style: PaType.text(12, color: locked ? Pa.soft : Pa.muted)),
+              AnimatedNumberText(sub, style: PaType.text(12, color: locked ? Pa.soft : Pa.muted)),
             ]),
           );
       final points = toInt(profile['points']);
@@ -439,9 +464,9 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
                 child: Center(child: AnimatedNumberText('${progress.level}', style: PaType.disp(30, height: 1, color: Colors.white, tracking: -.02)))),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c('levelOf', {'n': progress.level, 'max': levelPoints.length}), style: PaType.disp(24, height: 1, tracking: -.02)),
+              AnimatedNumberText(c('levelOf', {'n': progress.level, 'max': levelPoints.length}), style: PaType.disp(24, height: 1, tracking: -.02)),
               const SizedBox(height: 4),
-              Text(progress.next != null ? c('toNext', {'points': points < 0 ? 0 : points, 'cost': progress.cost, 'next': progress.level + 1}) : c('maxLevel'), style: PaType.sub),
+              AnimatedNumberText(progress.next != null ? c('toNext', {'points': points < 0 ? 0 : points, 'cost': progress.cost, 'next': progress.level + 1}) : c('maxLevel'), style: PaType.sub),
             ])),
           ]),
           const SizedBox(height: 12),
@@ -492,22 +517,4 @@ class _Grid2 extends StatelessWidget {
           ])),
         ],
       ]);
-}
-
-/// `.chip` at 36 tall (the year switch of the history).
-class _Chip36 extends StatelessWidget {
-  const _Chip36(this.label, {required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Semantics(selected: selected, child: PaPressable(
-        onTap: onTap, scale: .96, semanticLabel: label,
-        child: Container(
-          height: 36, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center,
-          decoration: BoxDecoration(color: selected ? null : Colors.white, gradient: selected ? Pa.chipGradient : null, borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: selected ? Colors.transparent : Pa.b100)),
-          child: Text(label, style: PaType.text(14, weight: FontWeight.w600, color: selected ? Colors.white : Pa.b800, height: 1)),
-        ),
-      ));
 }

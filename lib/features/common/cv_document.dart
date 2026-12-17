@@ -118,17 +118,20 @@ class CvDocument extends ConsumerWidget {
 
     // type: headings in the display face (condensed inside the app), text in Geist, slate colours
     // The compiled site's styles: h1 24/32 bold, h2 18/28, h3 14/20 bold, slate-900; the display face inside the app only.
-    TextStyle h1() => _cvHeading(24, 32 / 24, embedded, FontWeight.w700);
+    // `.ui-page-title` is tracking-tight (-.025em) on the public page too; the app's display style already is.
+    TextStyle h1() => embedded ? _cvHeading(24, 32 / 24, true, FontWeight.w700)
+        : _cvHeading(24, 32 / 24, false, FontWeight.w700).copyWith(letterSpacing: 24 * -.025);
     TextStyle h2() => _cvHeading(18, 28 / 18, embedded, FontWeight.w600);
     TextStyle h3() => _cvHeading(14, 20 / 14, embedded, FontWeight.w700);
     TextStyle t(double size, {FontWeight w = FontWeight.w400, Color color = _s700, double? lh}) => PaType.text(size, weight: w, color: color, height: lh ?? (size == 12 ? 16 / 12 : size == 14 ? 20 / 14 : 1.5));
-    Widget section(String title, List<Widget> children, {Widget? trailing}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    // `gap` is the section's space-y; a child's own top padding (the site's pt-1) comes on top of it.
+    Widget section(String title, List<Widget> children, {Widget? trailing, double gap = 8}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             padding: const EdgeInsets.only(bottom: 4),
             decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _s900))),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: Text(title.toUpperCase(), style: h2())), ?trailing]),
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: gap),
           ...children,
         ]);
     Widget link(String text, VoidCallback onTap, {Color color = _s500}) => PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap,
@@ -136,8 +139,8 @@ class CvDocument extends ConsumerWidget {
 
     final contact = <Widget>[
       _iconText('pin', location, t(12, w: FontWeight.w500, color: _s600)),
-      if (str(profile['email']).isNotEmpty) PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => launchUrl(Uri.parse('mailto:${profile['email']}')), child: _iconText('mail', str(profile['email']), t(12, w: FontWeight.w500, color: _blue700)))),
-      if (str(profile['mobile_phone']).isNotEmpty) _iconText('phone', [profile['mobile_phone_prefix'], profile['mobile_phone']].where((x) => x != null && '$x'.isNotEmpty).join(' '), t(12, w: FontWeight.w500, color: _blue700)),
+      if (str(profile['email']).isNotEmpty) PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => launchUrl(Uri.parse('mailto:${profile['email']}')), child: _iconText('mail', str(profile['email']), t(12, w: FontWeight.w500, color: _s600)))),
+      if (str(profile['mobile_phone']).isNotEmpty) _iconText('phone', [profile['mobile_phone_prefix'], profile['mobile_phone']].where((x) => x != null && '$x'.isNotEmpty).join(' '), t(12, w: FontWeight.w500, color: _s600)),
       if (university.isNotEmpty) Text(university, style: t(12, w: FontWeight.w600, color: _s700)),
     ];
     final social = asMap(profile['social']).entries.where((e) => e.value is String && RegExp(r'^https?://', caseSensitive: false).hasMatch(e.value)).toList();
@@ -176,7 +179,7 @@ class CvDocument extends ConsumerWidget {
           ],
         ]),
       ),
-      if (bio.isNotEmpty) section(c('summary'), [Padding(padding: const EdgeInsets.only(top: 4), child: Text(bio, style: t(12, color: _s700, lh: 1.625)))]),
+      if (bio.isNotEmpty) section(c('summary'), [Padding(padding: const EdgeInsets.only(top: 4), child: Text(bio, style: t(12, color: _s700, lh: 1.625)))], gap: 6),
       if (education.isNotEmpty) section(c('education'), [
         for (final (i, e) in education.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 4 : 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(str(e['school'], c('educationFallback')), style: h3()),
@@ -184,7 +187,7 @@ class CvDocument extends ConsumerWidget {
           // `.cv-entry.space-y-0.5`: 2px between the lines of an entry
           if (str(e['faculty']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(str(e['faculty']), style: t(12, w: FontWeight.w600, color: _s700))),
           if (str(e['degree']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(degreeLabel(str(e['degree'])), style: t(12, color: _s600))),
-          if (str(e['details']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text('• ${e['details']}', style: t(12, color: _s600, lh: 1.625))),
+          if (str(e['details']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• ${e['details']}', style: t(12, color: _s600, lh: 1.625))), // + pt-0.5
         ])),
       ]),
       if (work.isNotEmpty) section(l == 'ro' ? 'Experiență profesională' : 'Work experience', [
@@ -245,7 +248,7 @@ class CvDocument extends ConsumerWidget {
             Padding(padding: const EdgeInsets.only(top: 2), child: link(c('certificateLine', {'hours': _hours(cert['total_minutes'], l), 'org': str(m['org_name'])}), () => context.push('/document/${cert['verify_uuid']}'))),
         ])),
       ]),
-      if (entries.isNotEmpty) section(c('activities'), [Padding(padding: const EdgeInsets.only(top: 6), child: _Entries(entries: entries, d: d, embedded: embedded))]),
+      if (entries.isNotEmpty) section(c('activities'), [Padding(padding: const EdgeInsets.only(top: 6), child: _Entries(entries: entries, d: d, embedded: embedded))], gap: 4),
       if (languages.isNotEmpty) section(c('languages'), [
         const SizedBox(height: 4),
         for (final x in languages) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text.rich(TextSpan(style: t(12, color: _s700), children: [
@@ -270,7 +273,7 @@ class CvDocument extends ConsumerWidget {
           )]),
         ],
         if (declared.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          SizedBox(height: verifiedSkills.isNotEmpty ? 12 : 4), // space-y-2 and the group's pt-1
           Text(c('declaredSkills').toUpperCase(), style: t(12, w: FontWeight.w800, color: _s500).copyWith(letterSpacing: .6)),
           const SizedBox(height: 4),
           Wrap(spacing: 6, runSpacing: 6, children: [for (final s in declared) Container(
@@ -279,7 +282,7 @@ class CvDocument extends ConsumerWidget {
             child: Text(s, style: t(12, w: FontWeight.w500, color: _s800)),
           )]),
         ],
-      ]),
+      ], gap: 10),
       if (metrics.isNotEmpty && (toDouble(metrics['hours_volunteered']) > 0 || entries.isNotEmpty)) Container(
         padding: const EdgeInsets.only(top: 8),
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: _s200))),

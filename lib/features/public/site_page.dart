@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +11,7 @@ import '../../core/ui/shell.dart' show GradientText;
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../core/external_links.dart';
+import 'landing_motion.dart' show PaperEased, paperScreenTop;
 import 'paper_ribbon.dart';
 import '../../core/ui/logo_bulb.dart';
 import '../../core/ui/widgets.dart' show PaPressable;
@@ -26,6 +26,7 @@ class PublicPage extends ConsumerWidget {
     this.scrollController,
     this.top = 128,
     this.ribbon = false,
+    this.ribbonOnPhones = false,
     this.tail = 48,
     this.ribbonHeight,
     this.side = 20,
@@ -48,6 +49,8 @@ class PublicPage extends ConsumerWidget {
   final double tail;
   /// SiteShell `ribbon`: the folded paper ribbon and the `.sub-main` glow behind the content.
   final bool ribbon;
+  /// The folded strips are drawn on narrow screens only where asked (the landing).
+  final bool ribbonOnPhones;
   /// Where the first section starts under the floating header (`.hero` pages use 124).
   final double top;
   final ScrollController? scrollController;
@@ -66,13 +69,13 @@ class PublicPage extends ConsumerWidget {
             ?header,
             // SiteShell's <main>: the ribbon and the glow cover the content and its bottom padding, not the footer.
             Stack(children: [
-              if (ribbon) Positioned.fill(child: PaperBackdrop(height: ribbonHeight)),
+              if (ribbon) Positioned.fill(child: PaperBackdrop(height: ribbonHeight, legs: ribbonOnPhones || MediaQuery.sizeOf(context).width >= 640)),
               Padding(
                 padding: EdgeInsets.fromLTRB(side, (header == null ? MediaQuery.paddingOf(context).top : 0) + top, side, tail),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: maxWidth),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                    child: RepaintBoundary(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
                   ),
                 ),
               ),
@@ -81,6 +84,8 @@ class PublicPage extends ConsumerWidget {
             ]),
           ),
         ),
+        // The page scrolls under a solid strip, so its text never runs into the clock and the battery.
+        if (showSiteHeader) Positioned(top: 0, left: 0, right: 0, height: MediaQuery.paddingOf(context).top, child: const ColoredBox(color: Pa.ground)),
         if (showSiteHeader) const SiteHeader(),
       ],
     ),
@@ -416,22 +421,29 @@ class _FooterWaves extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(child: SizedBox(
     height: 280,
-    child: Flow(
-      delegate: _FooterWaveLayout(context, MediaQuery.sizeOf(context).height, Scrollable.maybeOf(context)?.position),
-      children: [
-        for (final part in ['wa', 'wb', 'wc', 'edge'])
-          SvgPicture.asset('assets/images/footer-$part.svg', fit: BoxFit.fill),
-      ],
+    child: PaperEased(
+      scroll: Scrollable.maybeOf(context)?.position,
+      target: (context) {
+        final top = paperScreenTop(context.findRenderObject());
+        if (top == null) return null;
+        final viewport = MediaQuery.sizeOf(context).height;
+        return (((viewport - top - 10) / (viewport * .6)).clamp(0.0, 1.0), top + 280 < 0 || top > viewport);
+      },
+      builder: (context, reveal) => Flow(
+        delegate: _FooterWaveLayout(reveal),
+        children: [
+          for (final part in ['wa', 'wb', 'wc', 'edge'])
+            SvgPicture.asset('assets/images/footer-$part.svg', fit: BoxFit.fill),
+        ],
+      ),
     ),
   ));
 }
 
 class _FooterWaveLayout extends FlowDelegate {
-  _FooterWaveLayout(this.context, this.viewport, this.position) : super(repaint: position);
+  _FooterWaveLayout(this.reveal);
 
-  final BuildContext context;
-  final double viewport;
-  final ScrollPosition? position;
+  final double reveal;
 
   @override
   BoxConstraints getConstraintsForChild(int index, BoxConstraints constraints) =>
@@ -439,10 +451,6 @@ class _FooterWaveLayout extends FlowDelegate {
 
   @override
   void paintChildren(FlowPaintingContext flow) {
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    final top = box.localToGlobal(Offset.zero).dy + 10;
-    final reveal = ((viewport - top) / (viewport * .6)).clamp(0.0, 1.0);
     const travel = [140.0, 200.0, 260.0];
     for (var index = 0; index < travel.length; index++) {
       flow.paintChild(index, transform: Matrix4.translationValues(0, 80 + travel[index] * (1 - reveal), 0));
@@ -451,8 +459,7 @@ class _FooterWaveLayout extends FlowDelegate {
   }
 
   @override
-  bool shouldRepaint(_FooterWaveLayout oldDelegate) =>
-      oldDelegate.position != position || oldDelegate.viewport != viewport || oldDelegate.context != context;
+  bool shouldRepaint(_FooterWaveLayout oldDelegate) => oldDelegate.reveal != reveal;
 }
 
 
@@ -501,10 +508,7 @@ class _ViewfinderCorner extends CustomPainter {
 /// The app frame's ambient light: a blue glow off the top left, an emerald one on the right, both blurred.
 class AppGlows extends StatelessWidget {
   const AppGlows({super.key});
-  static Widget _glow(Color c) => ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-        child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(radius: .7071, colors: [c, c.withValues(alpha: 0)], stops: const [0, .68]))),
-      );
+  static Widget _glow(Color c) => DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(radius: .7071, colors: [c, c.withValues(alpha: c.a * .5), c.withValues(alpha: 0)], stops: const [0, .42, .9])));
   @override
   Widget build(BuildContext context) => IgnorePointer(child: ClipRect(child: Stack(clipBehavior: Clip.none, children: [
         Positioned(left: -192, top: -256, width: 736, height: 736, child: _glow(const Color(0x423B82F6))),

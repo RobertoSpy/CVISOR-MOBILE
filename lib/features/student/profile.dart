@@ -11,6 +11,7 @@ import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/pa_icon.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../organization/org_b_volunteer.dart' show OrgBStudentPreview;
@@ -201,14 +202,14 @@ class _ProfileCompletion extends ConsumerWidget {
     final noPhoto = missing.any((m) => m.$1 == 'avatar');
     return PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Expanded(child: Text(d.s('profile.completed', {'pct': pct}), style: PaType.title)),
+        Expanded(child: AnimatedNumberText(d.s('profile.completed', {'pct': pct}), style: PaType.title)),
         PaMono(d.s(reached ? 'profile.thresholdReached' : 'profile.thresholdMissing', {'n': studentCompletionThreshold})),
       ]),
       const SizedBox(height: 10),
       // .barwrap: an 8px b100 bar, the blue-to-emerald fill, a 2x14 ink mark at the threshold.
       SizedBox(height: 8, child: LayoutBuilder(builder: (context, c) => Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: Pa.b100, borderRadius: BorderRadius.circular(999)))),
-        Positioned(left: 0, top: 0, bottom: 0, width: c.maxWidth * pct.clamp(0, 100) / 100,
+        AnimatedPositioned(duration: Motion.of(context, Motion.base), curve: Motion.curve, left: 0, top: 0, bottom: 0, width: c.maxWidth * pct.clamp(0, 100) / 100,
             child: DecoratedBox(decoration: BoxDecoration(gradient: Pa.fillGradient, borderRadius: BorderRadius.circular(999)))),
         Positioned(left: c.maxWidth * studentCompletionThreshold / 100, top: -3, width: 2, height: 14,
             child: DecoratedBox(decoration: BoxDecoration(color: Pa.ink, borderRadius: BorderRadius.circular(2)))),

@@ -37,6 +37,9 @@ class StudentProfileEditors extends ConsumerStatefulWidget {
 }
 
 class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
+  // Removing the picture can be taken back for a few seconds (rule 13).
+  final _undo = UndoableDelete<Object>();
+
   /// Opens the editor of a preview section (the web's ProfileSection names: `studies`, `photo`, …).
   void open(String section) {
     if (_working) return;
@@ -592,16 +595,11 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
             str(widget.profile['avatarUrl']),
           ),
         ).isNotEmpty)
-          PressScale(child: TextButton(
+          PressScale(enabled: !_working, child: TextButton(
             onPressed: _working
                 ? null
-                : () => _run(
-                    () => _save({
-                      'avatar_url': '',
-                      'avatarUrl': '',
-                      'avatarDataUrl': '',
-                    }),
-                  ),
+                : () => _undo.remove(context, 'avatar', message: d.t('profileWizard.basics.deleteAvatar'),
+                    commit: () => _run(() => _save({'avatar_url': '', 'avatarUrl': '', 'avatarDataUrl': ''}))),
             child: Text(d.t('profileWizard.basics.deleteAvatar')),
           )),
       ],
@@ -665,9 +663,16 @@ class _NameNotesState extends ConsumerState<_NameNotes> {
         'days': d.t(widget.daysLeft == 1 ? 'common.dayCount' : 'common.dayCountPlural', {'count': widget.daysLeft}),
       }), tone: PaNoteTone.amber),
     ];
-    if (children.isEmpty) return const SizedBox.shrink();
-    return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, c) in children.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 8), child: c),
-    ]));
+    return AnimatedSize(
+      duration: Motion.of(context, Motion.base),
+      curve: Motion.curve,
+      alignment: Alignment.topCenter,
+      clipBehavior: Clip.none,
+      child: children.isEmpty
+          ? const SizedBox.shrink()
+          : Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, c) in children.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 8), child: c),
+            ])),
+    );
   }
 }

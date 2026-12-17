@@ -56,7 +56,7 @@ Api _phone(Map<String, dynamic>? Function() session) {
 }
 
 /// Runs the real router, session and screens the way main.dart does (animations off), and reports where the app opens.
-Future<String> _openApp(WidgetTester tester, {Duration wait = const Duration(seconds: 1), bool allowLanding = false}) async {
+Future<String> _openApp(WidgetTester tester, {Duration wait = const Duration(seconds: 1), bool allowLanding = false, Future<void> Function()? inspect}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -73,6 +73,7 @@ Future<String> _openApp(WidgetTester tester, {Duration wait = const Duration(sec
   }
   if (!allowLanding) expect(seen.where((p) => p == '/'), isEmpty, reason: 'the landing page was shown on the way: $seen');
   final at = router.routerDelegate.currentConfiguration.uri.path;
+  await inspect?.call();
   // Close the app: the screens' own timers end with it.
   await tester.pumpWidget(const SizedBox());
   container.dispose();
@@ -103,6 +104,22 @@ void main() {
       });
       Api.I = _phone(() => null);
       expect(await _openApp(tester), home);
+    });
+  }
+
+  for (final MapEntry(key: role, value: tab) in {'student': 'Evenimente', 'admin': 'Utilizatori', 'partner': 'Statistici'}.entries) {
+    testWidgets('$role: the bottom bar stays under the keyboard', (tester) async {
+      Api.I = _phone(() => {'user': {'id': 1, 'role': role, 'email': 'x@cvisor.test'}});
+      await _openApp(tester, inspect: () async {
+        expect(find.text(tab), findsWidgets);
+        final before = tester.widgetList(find.text(tab)).length;
+        tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+        await tester.pump();
+        expect(tester.widgetList(find.text(tab)).length, before - 1, reason: 'the bar rode up with the keyboard');
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pump();
+        expect(tester.widgetList(find.text(tab)).length, before);
+      });
     });
   }
 

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,7 +29,9 @@ const _slate200 = Color(0xFFE2E8F0), _slate100 = Color(0xFFF1F5F9);
 /// For the admin account the web renders it in the public look instead (AdminShell content="nx"):
 /// ambient glows, a back pill, a 30px title and one `.ui-card` with 24px padding.
 class _Standalone extends ConsumerWidget {
-  const _Standalone({required this.title, this.subtitle, required this.child});
+  const _Standalone({required this.title, this.subtitle, required this.child, this.plain = false});
+  /// The child brings its own cards, so it is not wrapped in one.
+  final bool plain;
   final String title;
   final String? subtitle;
   final Widget child;
@@ -44,7 +45,7 @@ class _Standalone extends ConsumerWidget {
         Expanded(child: Text(title, style: PaType.stitle)),
       ]),
       if (subtitle != null) CssText(subtitle!, style: PaType.sub.copyWith(fontSize: 14)),
-      PaCard(pad: true, child: child),
+      plain ? child : PaCard(pad: true, child: child),
     ]);
   }
 }
@@ -56,10 +57,7 @@ class _AdminStandalone extends StatelessWidget {
   final Widget child;
 
   // A radial light that fades out at 68% of the corner distance, softened by blur-3xl (64px).
-  static Widget _glow(Color c) => ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-        child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(radius: .7071, colors: [c, c.withValues(alpha: 0)], stops: const [0, .68]))), // CSS `circle` reaches the farthest corner
-      );
+  static Widget _glow(Color c) => DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(radius: .7071, colors: [c, c.withValues(alpha: c.a * .5), c.withValues(alpha: 0)], stops: const [0, .42, .9])));
 
   @override
   Widget build(BuildContext context) {
@@ -289,10 +287,20 @@ class _CookiesState extends ConsumerState<CookiesScreen> {
   /// saveCookiePreferencesBackend: POST for the signed-in account, always kept on the device too.
   Future<void> _save(bool analytics, String consent) async {
     setState(() => _saving = true);
-    try { if (ref.read(sessionProvider).signedIn) await api.post('/api/auth/cookie-preferences', {'analytics': analytics, 'marketing': false}); } catch (_) {}
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_prefsKey, jsonEncode({'necessary': true, 'analytics': analytics, 'marketing': false, 'updatedAt': DateTime.now().toIso8601String()}));
-    await p.setString(_consentKey, consent);
+    var failed = false;
+    try {
+      if (ref.read(sessionProvider).signedIn) {
+        await api.post('/api/auth/cookie-preferences', {'analytics': analytics, 'marketing': false});
+      }
+    } catch (e) {
+      failed = true;
+      toast(e is ApiError ? e.message : (ref.read(dictProvider).isEn ? 'Could not save cookie preferences.' : 'Nu am putut salva preferințele cookie.'), error: true);
+    }
+    if (!failed) {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_prefsKey, jsonEncode({'necessary': true, 'analytics': analytics, 'marketing': false, 'updatedAt': DateTime.now().toIso8601String()}));
+      await p.setString(_consentKey, consent);
+    }
     await _read();
     if (mounted) setState(() => _saving = false);
   }
@@ -302,54 +310,47 @@ class _CookiesState extends ConsumerState<CookiesScreen> {
     final d = ref.watch(dictProvider);
     final t = DateTime.tryParse(_updatedAt ?? '');
     final updated = t == null ? '-' : fmtDate(t, d.isEn ? 'dd/MM/yyyy, HH:mm:ss' : 'dd.MM.yyyy, HH:mm:ss', d.locale, capitalize: false);
-    Widget head(String title, String desc) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // The web's h3: Bricolage 16/24 in slate-900 with its mb-0.5 (as the compiled site applies it).
-          Text(title, style: PaType.disp(16, height: 24 / 16, color: const Color(0xFF0F172A))),
-          const SizedBox(height: 2),
-          CssText(desc, style: PaType.text(14, weight: FontWeight.w500, color: _slate600, height: 20 / 14)), // text-sm: 14/20
-        ]);
-    final label = PaType.text(12, color: _slate500, tracking: 1.2);
+    // The web's `.stack` gap between the children; the admin's `.ui-card` section has none.
+    final gap = !widget.embedded && ref.watch(sessionProvider).user?.role == Role.admin ? 0.0 : 8.0;
+    // One card per category: name and switch on one line, the explanation below on the full width.
+    Widget category(String title, String desc, {required bool value, ValueChanged<bool>? onChanged, String? tag}) => Container(padding: const EdgeInsets.all(16), decoration: _uiCard(), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(title, style: PaType.disp(16, height: 24 / 16, color: const Color(0xFF0F172A)))),
+            const SizedBox(width: 12),
+            if (tag != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFFA7F3D0))),
+                child: Text(tag, style: PaType.text(12, weight: FontWeight.w700, color: const Color(0xFF047857), height: 16 / 12)),
+              )
+            else
+              PaSwitch(value: value, onChanged: onChanged, label: title),
+          ]),
+          const SizedBox(height: 6),
+          CssText(desc, style: PaType.text(14, color: _slate600, height: 1.625)), // text-sm leading-relaxed
+        ]));
+    final note = PaType.text(12, color: _slate500, height: 1.625);
     final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(padding: const EdgeInsets.all(20), decoration: _uiCard(), child: Row(children: [
-        Expanded(child: head(d.t('cookie.necessary'), d.t('cookie.necessaryDesc'))),
-        const SizedBox(width: 16),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width < 640 ? 90 : double.infinity),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFFA7F3D0))),
-            child: Text(d.t('cookie.alwaysOn').toUpperCase(), textAlign: TextAlign.center, textWidthBasis: TextWidthBasis.longestLine, style: PaType.text(12, weight: FontWeight.w900, color: const Color(0xFF047857), tracking: 1.2, height: 16 / 12)),
-          ),
-        ),
-      ])),
-      const SizedBox(height: 16),
-      PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
+      category(d.t('cookie.necessary'), d.t('cookie.necessaryDesc'), value: true, tag: d.t('cookie.alwaysOn')),
+      SizedBox(height: gap),
+      // The web's card is the switch's `<label>`: a tap anywhere on it toggles.
+      PressScale(child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _analytics = !_analytics),
-        child: Container(padding: const EdgeInsets.all(20), decoration: _uiCard().copyWith(borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))]) /* rounded-2xl shadow-sm */, child: Row(children: [
-          Expanded(child: head(d.t('cookie.analytics'), d.t('cookie.analyticsDesc'))),
-          const SizedBox(width: 16),
-          Container(
-            width: 13, height: 13,
-            decoration: BoxDecoration(color: _analytics ? const Color(0xFF2563EB) : Colors.white, borderRadius: BorderRadius.circular(2), border: Border.all(color: _analytics ? const Color(0xFF2563EB) : const Color(0xFF767676))),
-            child: _analytics ? const Center(child: PaIcon('check', size: 10, color: Colors.white, strokeWidth: 3)) : null,
-          ),
-        ])),
+        child: category(d.t('cookie.analytics'), d.t('cookie.analyticsDesc'), value: _analytics, onChanged: (v) => setState(() => _analytics = v)),
       )),
-      const SizedBox(height: 24),
-      const Divider(height: 1, thickness: 1, color: _slate100),
-      const SizedBox(height: 24),
-      Wrap(spacing: 12, runSpacing: 12, children: [
-        PaButton(_saving ? d.t('cookie.saving') : d.t('cookie.savePreferences'), size: PaBtnSize.ui, onTap: _saving ? null : () => _save(_analytics, 'custom')),
-        PaButton(d.t('cookie.acceptEverything'), kind: PaBtnKind.secondary, size: PaBtnSize.ui, onTap: _saving ? null : () => _save(true, 'accepted')),
-        PaButton(d.t('cookie.onlyNecessary'), kind: PaBtnKind.secondary, size: PaBtnSize.ui, onTap: _saving ? null : () => _save(false, 'declined')),
-        PaButton(d.t('cookie.openBanner'), kind: PaBtnKind.secondary, size: PaBtnSize.ui, onTap: _saving ? null : () => showCookieBanner(context, analytics: _analytics, onSave: _save)),
-      ]),
-      const SizedBox(height: 20),
-      Text('${d.t('cookie.lastUpdated')}: $updated'.toUpperCase(), style: label),
-      const SizedBox(height: 4),
-      Text(d.t('cookie.note').toUpperCase(), style: label),
+      SizedBox(height: gap + 8), // pt-2
+      PaButton(_saving ? d.t('cookie.saving') : d.t('cookie.savePreferences'), size: PaBtnSize.ui, block: true, onTap: _saving ? null : () => _save(_analytics, 'custom')),
+      const SizedBox(height: 10),
+      PaButton(d.t('cookie.acceptEverything'), kind: PaBtnKind.secondary, size: PaBtnSize.ui, block: true, onTap: _saving ? null : () => _save(true, 'accepted')),
+      const SizedBox(height: 10),
+      PaButton(d.t('cookie.onlyNecessary'), kind: PaBtnKind.secondary, size: PaBtnSize.ui, block: true, onTap: _saving ? null : () => _save(false, 'declined')),
+      SizedBox(height: gap + 8), // pt-2
+      Text('${d.t('cookie.lastUpdated')}: $updated', textAlign: TextAlign.center, style: note),
+      SizedBox(height: gap),
+      Text(d.t('cookie.note'), textAlign: TextAlign.center, style: note),
     ]);
-    return widget.embedded ? content : _Standalone(title: d.t('cookie.settingsTitle'), subtitle: d.t('cookie.body'), child: content);
+    return widget.embedded ? content : _Standalone(plain: true, title: d.t('cookie.settingsTitle'), subtitle: d.t('cookie.body'), child: content);
   }
 }
 
@@ -539,10 +540,16 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
     final d = ref.watch(dictProvider);
     final en = d.isEn;
     String when(Object? v) => fmtDate(v, 'd MMM yyyy, HH:mm', en ? 'en_GB' : 'ro', capitalize: false);
-    Widget line(String label, String value, {bool strong = false}) => Text.rich(TextSpan(children: [
-          TextSpan(text: label, style: const TextStyle(color: _slate500)),
-          TextSpan(text: value, style: strong ? const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF1E293B)) : null),
-        ]), style: PaType.text(12, weight: FontWeight.w500, color: _slate600, height: 16 / 12)); // text-xs = 12/16
+    // Every fact on its own row, labels in one column: the cards read the same whatever the values are.
+    Widget fact(String label, String value) => Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 112, child: Text(label, style: PaType.text(13, color: _slate500, height: 1.375))), // grid-cols-[7rem_…] gap-x-2
+            const SizedBox(width: 8),
+            Expanded(child: Text(value, style: PaType.text(13, weight: FontWeight.w600, color: const Color(0xFF1E293B), height: 1.375))),
+          ]),
+        );
+    IconData deviceIcon(String name) => RegExp('android|iphone|ipad|ios|mobil', caseSensitive: false).hasMatch(name) ? Icons.smartphone_rounded : Icons.laptop_rounded;
 
     final manager = _loading
         ? const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -555,15 +562,7 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
             PaSkeleton(height: 92, radius: 18),
           ])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // ActiveSessionsManager: h3 `text-lg font-black text-slate-900 mb-1`.
-            Text(en ? 'Active Sessions' : 'Sesiuni active', style: PaType.disp(18, weight: FontWeight.w900, color: _slate900, height: 28 / 18)),
-            const SizedBox(height: 4),
-            Text(en
-                ? 'Manage your active sessions and devices. You can revoke any session to log out on that device.'
-                : 'Gestionează sesiunile și dispozitivele tale active. Poți revoca orice sesiune pentru a te deconecta pe acel dispozitiv.',
-                style: PaType.text(14, color: _slate600, height: 1.625)),
             if (_error != null) ...[
-              const SizedBox(height: 24),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: _uiCard(color: const Color(0xFFFEF2F2), border: const Color(0xFFFECACA)),
@@ -575,39 +574,37 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
                 ]),
               ),
             ],
-            if (_success != null) ...[const SizedBox(height: 24), _alert(_success!, ok: true)],
+            if (_success != null) ...[if (_error != null) const SizedBox(height: 24), _alert(_success!, ok: true)], // space-y-6
             if (_error == null) ...[
-              // space-y-6 after the two 22.75px lines Flutter rounds up to 23, and the h3's line box: 2px less here keeps the cards on the web's rows.
-              const SizedBox(height: 22),
+              if (_success != null) const SizedBox(height: 24),
               if (_sessions.isEmpty)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 32), child: Text(en ? 'No active sessions' : 'Nicio sesiune activă',
                     textAlign: TextAlign.center, style: PaType.text(16, weight: FontWeight.w500, color: _slate500)))
               else
-                for (final (i, s) in _sessions.indexed) ...[
-                  if (i > 0) const SizedBox(height: 12),
-                  Container(padding: const EdgeInsets.all(20), decoration: _uiCard(), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Container(width: 10, height: 10, decoration: BoxDecoration(color: const Color(0xFF10B981), shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: .2), spreadRadius: 4)])),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text(str(s['displayName']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(14, weight: FontWeight.w700, color: _slate900, height: 20 / 14))),
-                      ]),
-                      const SizedBox(height: 8),
-                      line(en ? 'IP Address: ' : 'Adresa IP: ', str(s['ipAddress']).isEmpty ? 'N/A' : str(s['ipAddress']), strong: true),
-                      const SizedBox(height: 4),
-                      line(en ? 'Last Activity: ' : 'Ultima activitate: ', when(s['lastActivityAt'])),
-                      const SizedBox(height: 4),
-                      line(en ? 'Logged in: ' : 'Conectat: ', when(s['createdAt'])),
-                    ])),
-                    const SizedBox(width: 16),
+                AnimatedReorderList<Map<String, dynamic>>(
+                  items: _sessions,
+                  spacing: 12,
+                  keyOf: (s) => str(s['id']),
+                  itemBuilder: (_, s) => Container(padding: const EdgeInsets.all(16), decoration: _uiCard(), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Container(width: 40, height: 40, alignment: Alignment.center,
+                          decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12)),
+                          child: Icon(deviceIcon(str(s['displayName'])), size: 22, color: const Color(0xFF1D4ED8))),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(str(s['displayName']), maxLines: 2, overflow: TextOverflow.ellipsis, style: PaType.text(15, weight: FontWeight.w700, color: _slate900, height: 1.375))),
+                    ]),
+                    const SizedBox(height: 6), // with the row's own 6: mt-3
+                    fact(en ? 'Last active' : 'Activ ultima dată', when(s['lastActivityAt'])),
+                    fact(en ? 'Signed in' : 'Conectat din', when(s['createdAt'])),
+                    fact(en ? 'IP address' : 'Adresa IP', str(s['ipAddress']).isEmpty ? 'N/A' : str(s['ipAddress'])),
+                    const SizedBox(height: 14),
                     _RevokeButton(
-                      label: _revoking == str(s['id']) ? (en ? 'Revoking...' : 'Se revocă...') : (en ? 'Revoke' : 'Revocă'),
+                      label: _revoking == str(s['id']) ? (en ? 'Signing out...' : 'Se deconectează...') : (en ? 'Sign out this device' : 'Deconectează dispozitivul'),
                       busy: _revoking == str(s['id']),
                       onTap: () => _revoke(str(s['id'])),
                     ),
                   ])),
-                ],
+                ),
             ],
             if (_sessions.length > 1) ...[
               const SizedBox(height: 24),
@@ -624,14 +621,11 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
                       gradient: _revoking == 'logout_other' ? null : const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFD97706)])),
                   child: Text(_revoking == 'logout_other'
                       ? (en ? 'Logging out...' : 'Se deconectează...')
-                      : (en ? 'Logout From All Other Devices' : 'Deconectare de pe toate celelalte dispozitive'),
+                      : (en ? 'Sign out all other devices' : 'Deconectează celelalte dispozitive'),
                       textAlign: TextAlign.center,
                       style: PaType.text(14, weight: FontWeight.w700, color: _revoking == 'logout_other' ? const Color(0xFF94A3B8) : Colors.white)),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(en ? 'This will log you out on all devices except this one' : 'Aceasta te va deconecta pe toate dispozitivele, cu excepția acestuia',
-                  textAlign: TextAlign.center, style: PaType.text(12, weight: FontWeight.w500, color: _slate500)),
             ],
           ]);
 
@@ -642,11 +636,13 @@ class _SessionsState extends ConsumerState<SessionsScreen> {
            'Păstrează o parolă puternică și schimb-o periodic.', 'Evită autentificarea de pe Wi-Fi public sau calculatoare partajate.'];
 
     return _Standalone(
+      plain: true,
       title: en ? 'Active sessions' : 'Sesiuni active',
-      subtitle: en ? 'Review all connected devices and remove sessions you no longer trust.' : 'Verifică toate dispozitivele conectate și elimină sesiunile în care nu mai ai încredere.',
+      subtitle: en ? 'Devices signed in to your account.' : 'Dispozitivele conectate la contul tău.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(padding: const EdgeInsets.all(20), decoration: _uiCard(color: const Color(0xB3FFFFFF)), child: manager),
-        const SizedBox(height: 32),
+        manager,
+        // mt-8, plus the `.stack` gap outside the admin's section.
+        SizedBox(height: ref.watch(sessionProvider).user?.role == Role.admin ? 32 : 40),
         Container(
           padding: const EdgeInsets.all(20),
           decoration: _uiCard(color: const Color(0x80EFF6FF), border: const Color(0xFFDBEAFE)),
@@ -776,25 +772,28 @@ class _CookieBannerState extends ConsumerState<_CookieBanner> {
                 )),
               ])),
               const SizedBox(height: 8),
-              if (_customize) Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: const Color(0xCCFFFFFF), borderRadius: BorderRadius.circular(16), border: Border.all(color: _slate200)),
-                child: Column(children: [
-                  Row(children: [
-                    Expanded(child: Text(d.t('cookie.necessary'), style: PaType.text(12, weight: FontWeight.w600, color: _slate900, height: 16 / 12))),
-                    Text(d.t('cookie.active').toUpperCase(), style: PaType.text(12, weight: FontWeight.w700, color: const Color(0xFF059669), height: 16 / 12, tracking: .6)),
-                  ]),
-                  const SizedBox(height: 6),
-                  PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
-                    onTap: () => setState(() => _analytics = !_analytics),
-                    child: Row(children: [
-                      Expanded(child: Text(d.t('cookie.analytics'), style: PaType.text(12, weight: FontWeight.w500, color: const Color(0xFF334155), height: 16 / 12))),
-                      Checkbox(value: _analytics, onChanged: (v) => setState(() => _analytics = v == true), activeColor: const Color(0xFF10B981),
-                          visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              ExpandableSection(
+                open: _customize,
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0xCCFFFFFF), borderRadius: BorderRadius.circular(16), border: Border.all(color: _slate200)),
+                  child: Column(children: [
+                    Row(children: [
+                      Expanded(child: Text(d.t('cookie.necessary'), style: PaType.text(12, weight: FontWeight.w600, color: _slate900, height: 16 / 12))),
+                      Text(d.t('cookie.active').toUpperCase(), style: PaType.text(12, weight: FontWeight.w700, color: const Color(0xFF059669), height: 16 / 12, tracking: .6)),
                     ]),
-                  )),
-                ]),
+                    const SizedBox(height: 6),
+                    PressScale(child: GestureDetector(behavior: HitTestBehavior.opaque, 
+                      onTap: () => setState(() => _analytics = !_analytics),
+                      child: Row(children: [
+                        Expanded(child: Text(d.t('cookie.analytics'), style: PaType.text(12, weight: FontWeight.w500, color: const Color(0xFF334155), height: 16 / 12))),
+                        Checkbox(value: _analytics, onChanged: (v) => setState(() => _analytics = v == true), activeColor: const Color(0xFF10B981),
+                            visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                      ]),
+                    )),
+                  ]),
+                ),
               ),
               Row(children: [
                 Expanded(child: button(d.t('cookie.acceptAll'), () => _done(true, 'accepted'))),

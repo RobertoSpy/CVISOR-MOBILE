@@ -5,7 +5,31 @@ import 'package:flutter/material.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/ui/motion.dart';
+import '../../core/ui/select_field.dart';
 import '../../core/ui/widgets.dart';
+
+// The sheet forms look like the rest of CVisor (`.field` + `.ctl`): a 14/600 label over a rounded, softly filled control.
+
+InputDecoration paFieldDecoration({String? hint, bool counter = false}) {
+  OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c, width: w));
+  return InputDecoration(
+    hintText: hint, hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft),
+    filled: true, fillColor: const Color(0xFFFBFDFF), isDense: true, counterText: counter ? null : '',
+    counterStyle: PaType.text(12, color: Pa.soft),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    border: b(Pa.b100), enabledBorder: b(Pa.b100), disabledBorder: b(Pa.b100), focusedBorder: b(Pa.b600, 1.5),
+    errorStyle: PaType.text(12.5, color: Pa.danger), errorBorder: b(Pa.danger), focusedErrorBorder: b(Pa.danger, 1.5),
+  );
+}
+
+TextStyle get paFieldStyle => PaType.text(15, weight: FontWeight.w500, color: Pa.ink);
+
+Widget paLabeled(String label, Widget field, {bool required = false}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text.rich(TextSpan(text: label, children: [if (required) const TextSpan(text: ' *', style: TextStyle(color: Pa.danger))]), style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
+      const SizedBox(height: 6),
+      field,
+    ]);
 
 /// The same section editor for every role; the caller owns its API payload and validation rules.
 class ProfileField {
@@ -174,88 +198,85 @@ class _EditorState extends State<_Editor> {
     final values = _values;
     List<(String, String)> optionsOf(ProfileField f) => f.optionsFor?.call(values) ?? f.options;
     bool enabledOf(ProfileField f) => f.enabled && (f.enabledWhen?.call(values) ?? true);
+    Widget fieldWidget(ProfileField field) => Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: field.toggle
+              ? Row(children: [
+                  Expanded(child: Text(field.label, style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink))),
+                  const SizedBox(width: 12),
+                  PaSwitch(value: _controllers[field.key]!.text == 'true', onChanged: _saving || !field.enabled ? null : (v) => setState(() {
+                    _controllers[field.key]!.text = v ? 'true' : '';
+                    // Ongoing: the end date goes, as on the web.
+                    if (v) { for (final f in widget.fields) { if (f.hideWhen == field.key) _controllers[f.key]!.clear(); } }
+                  })),
+                ])
+              : field.options.isNotEmpty || field.optionsFor != null
+              ? paLabeled(field.label, required: field.required, PaSelectField(
+                  // Rebuilt when its options or its value change from another field.
+                  key: field.optionsFor == null && field.onPicked == null ? null
+                      : ValueKey('${field.key}|${optionsOf(field).map((o) => o.$1).join(',')}|${_controllers[field.key]!.text}'),
+                  title: field.label,
+                  initialValue:
+                      optionsOf(field).any(
+                        (o) => o.$1 == _controllers[field.key]!.text,
+                      )
+                      ? _controllers[field.key]!.text
+                      : null,
+                  options: optionsOf(field),
+                  decoration: paFieldDecoration(),
+                  style: paFieldStyle,
+                  onChanged: _saving || !enabledOf(field)
+                      ? null
+                      : (value) => setState(() {
+                            _controllers[field.key]!.text = value ?? '';
+                            field.onPicked?.call(value ?? '').forEach((k, v) => _controllers[k]?.text = v);
+                          }),
+                  validator: (value) =>
+                      field.required && (value?.isEmpty ?? true)
+                      ? field.label
+                      : field.validator?.call(value ?? ''),
+                ))
+              : paLabeled(field.label, required: field.required, TextFormField(
+                  controller: _controllers[field.key],
+                  maxLines: field.lines,
+                  maxLength: field.maxLength,
+                  enabled: !_saving && enabledOf(field),
+                  keyboardType: field.keyboard,
+                  style: paFieldStyle,
+                  decoration: paFieldDecoration(counter: field.lines > 1),
+                  validator: (value) =>
+                      field.required &&
+                          (value == null || value.trim().isEmpty)
+                      ? field.label
+                      : field.validator?.call(value?.trim() ?? ''),
+                )),
+        );
     return Form(
     key: _form,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final field in widget.fields)
-          if (_visible(field, values)) Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: field.toggle
-                ? Row(children: [
-                    Expanded(child: Text(field.label, style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink))),
-                    const SizedBox(width: 12),
-                    PaSwitch(value: _controllers[field.key]!.text == 'true', onChanged: _saving || !field.enabled ? null : (v) => setState(() {
-                      _controllers[field.key]!.text = v ? 'true' : '';
-                      // Ongoing: the end date goes, as on the web.
-                      if (v) { for (final f in widget.fields) { if (f.hideWhen == field.key) _controllers[f.key]!.clear(); } }
-                    })),
-                  ])
-                : field.options.isNotEmpty || field.optionsFor != null
-                ? DropdownButtonFormField<String>(
-                    // Rebuilt when its options or its value change from another field.
-                    key: field.optionsFor == null && field.onPicked == null ? null
-                        : ValueKey('${field.key}|${optionsOf(field).map((o) => o.$1).join(',')}|${_controllers[field.key]!.text}'),
-                    initialValue:
-                        optionsOf(field).any(
-                          (o) => o.$1 == _controllers[field.key]!.text,
-                        )
-                        ? _controllers[field.key]!.text
-                        : null,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: field.label),
-                    items: [
-                      for (final option in optionsOf(field))
-                        DropdownMenuItem(
-                          value: option.$1,
-                          child: Text(
-                            option.$2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: _saving || !enabledOf(field)
-                        ? null
-                        : (value) => setState(() {
-                              _controllers[field.key]!.text = value ?? '';
-                              field.onPicked?.call(value ?? '').forEach((k, v) => _controllers[k]?.text = v);
-                            }),
-                    validator: (value) =>
-                        field.required && (value?.isEmpty ?? true)
-                        ? field.label
-                        : field.validator?.call(value ?? ''),
-                  )
-                : TextFormField(
-                    controller: _controllers[field.key],
-                    maxLines: field.lines,
-                    maxLength: field.maxLength,
-                    enabled: !_saving && enabledOf(field),
-                    keyboardType: field.keyboard,
-                    decoration: InputDecoration(
-                      labelText: field.label,
-                      alignLabelWithHint: field.lines > 1,
-                    ),
-                    validator: (value) =>
-                        field.required &&
-                            (value == null || value.trim().isEmpty)
-                        ? field.label
-                        : field.validator?.call(value?.trim() ?? ''),
-                  ),
-          ),
+          if (field.hideWhen != null || field.visibleWhen != null)
+            ExpandableSection(open: _visible(field, values), child: fieldWidget(field))
+          else
+            fieldWidget(field),
         if (widget.footer != null)
           ListenableBuilder(
             listenable: Listenable.merge(_controllers.values.toList()),
             builder: (context, _) => widget.footer!({for (final e in _controllers.entries) e.key: e.value.text.trim()}),
           ),
-        if (_error != null)
-          Padding(
+        ExpandableSection(
+          open: _error != null,
+          alignment: Alignment.topLeft,
+          child: _error == null ? const SizedBox.shrink() : Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
               _error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
+        ),
         PaButton(widget.saveLabel, block: true, busy: _saving, onTap: _save),
       ],
     ),

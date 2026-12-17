@@ -446,7 +446,7 @@ class _CompletionCard extends ConsumerWidget {
     const h = 'orgApp.home';
     return PaCard(pad: true, child: OaStack(gap: 10, children: [
       Row(children: [
-        Expanded(child: Text(d.t('$h.completion', {'pct': pct}), style: PaType.title)),
+        Expanded(child: AnimatedNumberText(d.t('$h.completion', {'pct': pct}), style: PaType.title)),
         PaLinkButton(d.t('$h.completeCta'), link: true, onTap: () => context.go('/organization/profile')),
       ]),
       PaFill(pct / 100),
@@ -679,7 +679,7 @@ class _OaStatsSectionState extends ConsumerState<OaStatsSection> {
             mode: _mode, smoothing: 3,
           ),
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 8, children: [
-            Text(d.t('$c.periodTotal', {'n': total, 'what': label.toLowerCase()}), style: PaType.hint),
+            AnimatedNumberText(d.t('$c.periodTotal', {'n': total, 'what': label.toLowerCase()}), style: PaType.hint),
             Semantics(label: d.t('$c.chartType'), child: SizedBox(width: 132, child: PaSegmented(
               mini: true, items: [d.t('$c.bars'), d.t('$c.trend')], index: _mode == 'bar' ? 0 : 1,
               onChanged: (i) => setState(() => _mode = i == 0 ? 'bar' : 'trend'),
@@ -697,26 +697,33 @@ class _OaStatsSectionState extends ConsumerState<OaStatsSection> {
       else if (top.isEmpty)
         Text(d.t('$c.empty'), style: PaType.sub)
       else
-        PaList(children: [
-          for (var i = 0; i < top.length; i++) PaRise(index: i, child: Material(color: Colors.transparent, child: PressScale(child: InkWell(
-            onTap: () => context.push('/organization/opportunities/${top[i]['id']}'),
-            hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 60),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(children: [
-                SizedBox(width: 22, child: Text('${i + 1}', style: PaType.num(PaType.disp(20, color: Pa.b700, tracking: -.02)))),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(str(top[i]['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.title.copyWith(color: Pa.ink)),
-                  Text(d.t('$c.topRow', {'views': toInt(top[i]['view_count']), 'apps': toInt(top[i]['applicant_count']), 'shares': toInt(top[i]['share_count'])}), style: PaType.sub),
-                ])),
-                const SizedBox(width: 12),
-                PaStatus(oaPct(toInt(top[i]['applicant_count']), toInt(top[i]['view_count'])), tone: PaStTone.ok),
-              ]),
-            ),
-          )))),
-        ]),
+        PaCard(child: AnimatedReorderList<(int, Map<String, dynamic>)>(
+          items: [for (var i = 0; i < top.length; i++) (i, top[i])],
+          keyOf: (entry) => toInt(entry.$2['id']),
+          separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+          itemBuilder: (_, entry) {
+            final i = entry.$1;
+            final item = entry.$2;
+            return Material(color: Colors.transparent, child: PressScale(child: InkWell(
+              onTap: () => context.push('/organization/opportunities/${item['id']}'),
+              hoverColor: Pa.b50, highlightColor: Pa.b50, splashColor: Colors.transparent,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 60),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(children: [
+                  SizedBox(width: 22, child: AnimatedNumberText('${i + 1}', style: PaType.num(PaType.disp(20, color: Pa.b700, tracking: -.02)))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(str(item['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.title.copyWith(color: Pa.ink)),
+                    Text(d.t('$c.topRow', {'views': toInt(item['view_count']), 'apps': toInt(item['applicant_count']), 'shares': toInt(item['share_count'])}), style: PaType.sub),
+                  ])),
+                  const SizedBox(width: 12),
+                  PaStatus(oaPct(toInt(item['applicant_count']), toInt(item['view_count'])), tone: PaStTone.ok),
+                ]),
+              ),
+            )));
+          },
+        )),
       Text(d.t('$c.topHint'), style: PaType.hint),
     ]);
 

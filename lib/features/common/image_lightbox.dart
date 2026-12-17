@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/api/api.dart';
 import '../../core/i18n.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/pa_icon.dart';
 
 // shared/components/media/BannerZoom.tsx + ImageLightbox.tsx.
@@ -39,7 +40,7 @@ class BannerZoom extends ConsumerWidget {
           child: MouseRegion(
             cursor: SystemMouseCursors.zoomIn,
             child: Stack(children: [
-              Positioned(right: 16, bottom: bottom, child: ClipOval(child: BackdropFilter(
+              Positioned(right: 16, bottom: bottom, child: PressScale(child: ClipOval(child: BackdropFilter(
                 filter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
                 child: Container(
                   width: 36, height: 36,
@@ -47,7 +48,7 @@ class BannerZoom extends ConsumerWidget {
                   alignment: Alignment.center,
                   child: SvgPicture.string(_zoomIcon, width: 18, height: 18),
                 ),
-              ))),
+              )))),
             ]),
           ),
         ),
@@ -60,7 +61,7 @@ class BannerZoom extends ConsumerWidget {
 /// A profile photo that opens full size when tapped; without a photo it stays as it is.
 Widget zoomablePhoto(BuildContext context, {required String src, required String alt, required Widget child}) => src.trim().isEmpty
     ? child
-    : Semantics(button: true, label: alt, child: GestureDetector(onTap: () => openImageLightbox(context, src: src.trim(), alt: alt), child: child));
+    : Semantics(button: true, label: alt, child: PressScale(child: GestureDetector(onTap: () => openImageLightbox(context, src: src.trim(), alt: alt), child: child)));
 
 Future<void> openImageLightbox(BuildContext context, {required String src, required String alt}) {
   final reduced = MediaQuery.disableAnimationsOf(context);
@@ -216,7 +217,7 @@ class _ImageLightboxState extends ConsumerState<ImageLightbox> {
               child: Semantics(
                 button: true,
                 label: d.t('bannerCrop.close'),
-                child: GestureDetector(
+                child: PressScale(child: GestureDetector(
                   onTap: () => Navigator.of(context).pop(),
                   child: Container(
                     width: 44, height: 44,
@@ -224,7 +225,7 @@ class _ImageLightboxState extends ConsumerState<ImageLightbox> {
                     alignment: Alignment.center,
                     child: const PaIcon('close', size: 22, color: Colors.white, strokeWidth: 2),
                   ),
-                ),
+                )),
               ),
             ),
           ]);

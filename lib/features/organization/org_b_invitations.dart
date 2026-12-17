@@ -51,10 +51,16 @@ class _OrgBInvitationsScreenState extends ConsumerState<OrgBInvitationsScreen> {
         Expanded(child: Text(d.t('$c.title'), style: PaType.stitle)),
       ]),
       Text(d.t('$c.lead'), style: PaType.sub),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final id in ['all', ..._statuses])
-          _CountChip(d.t('$c.filters.$id'), counts[id] ?? 0, selected: _filter == id, onTap: () => setState(() { _filter = id; _shown = _page; })),
-      ]),
+      SlidingGroup(
+        index: ['all', ..._statuses].indexOf(_filter),
+        count: _statuses.length + 1,
+        indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+        tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+        builder: (_, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (idx, id) in ['all', ..._statuses].indexed)
+            tab(idx, _CountChip(d.t('$c.filters.$id'), counts[id] ?? 0, selected: _filter == id, onTap: () => setState(() { _filter = id; _shown = _page; }))),
+        ]),
+      ),
       if (state.hasError && !state.hasValue)
         OrgBLoadError(message: d.t('$c.loadFailed'), onRetry: () => ref.invalidate(swr(key(_invitationsKey))))
       else if (!state.hasValue)
@@ -63,8 +69,11 @@ class _OrgBInvitationsScreenState extends ConsumerState<OrgBInvitationsScreen> {
         Padding(padding: const EdgeInsets.symmetric(vertical: 24),
             child: Text(d.t(_filter == 'all' ? '$c.empty' : '$c.emptyFilter'), textAlign: TextAlign.center, style: PaType.text(14, color: Pa.muted)))
       else
-        orgBStack(gap: 8, [
-          for (final i in visible.take(_shown)) () {
+        AnimatedReorderList<Map<String, dynamic>>(
+          items: visible.take(_shown).toList(),
+          keyOf: (i) => i['id'] ?? '${i['email']}-${i['sent_at']}',
+          spacing: 8,
+          itemBuilder: (_, i) {
             final status = str(i['status']);
             // The student's name once they joined, else the name the organization wrote in its import.
             final name = str(i['student_name'], str(i['invited_name']));
@@ -82,8 +91,8 @@ class _OrgBInvitationsScreenState extends ConsumerState<OrgBInvitationsScreen> {
               const SizedBox(width: 10),
               PaStatus(d.t('$c.status.$status'), tone: _tones[status] ?? PaStTone.info),
             ]));
-          }(),
-        ]),
+          },
+        ),
       if (visible.length > _shown) PaButton(d.t('$c.more'), kind: PaBtnKind.soft, onTap: () => setState(() => _shown += _page)),
       Text(d.t('$c.expiryNote'), textAlign: TextAlign.center, style: PaType.hint),
     ]);
@@ -106,10 +115,6 @@ class _CountChip extends StatelessWidget {
       child: Container(
         height: 40,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: selected ? null : Colors.white, gradient: selected ? Pa.chipGradient : null, borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: selected ? Colors.transparent : Pa.b100),
-        ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Text(label, style: PaType.text(14, weight: FontWeight.w600, color: color, height: PaType.normalGeist)),
           const SizedBox(width: 6),

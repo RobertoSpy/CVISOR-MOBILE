@@ -139,7 +139,7 @@ class _RoleDepartment extends ConsumerWidget {
         onRole(v);
         if (_wholeOrgRoles.contains(v) && department != _noDepartment) onDepartment(_noDepartment);
       })),
-      if (role == _customRole) OrgBField(label: customLabel, child: OrgBInput(controller: custom, maxLength: 100, hint: customPh)),
+      ExpandableSection(open: role == _customRole, child: OrgBField(label: customLabel, child: OrgBInput(controller: custom, maxLength: 100, hint: customPh))),
       if (wholeOrg)
         Text(d.isEn ? 'The president, the vice-president and the secretary general serve the whole organization, so they are in no department.' : 'Președintele, vicepreședintele și secretarul general țin de toată organizația, deci nu țin de un departament.', style: PaType.hint)
       else
@@ -397,9 +397,27 @@ class _OffboardState extends ConsumerState<_Offboard> {
     final count = widget.ids.length;
     return orgBSheetBody([
       Text(d.t('$c.confirmDescription', {'count': count}), style: PaType.text(14, color: Pa.muted, height: 1.5)),
-      OrgBField(label: d.t('$c.reason'), child: orgBChips([
-        for (final (v, k) in orgBExitCategories) PaChip(d.t('volunteerExit.$k'), selected: _category == v, onTap: () => setState(() => _category = v)),
-      ])),
+      OrgBField(label: d.t('$c.reason'), child: SlidingGroup(
+        index: orgBExitCategories.indexWhere((e) => e.$1 == _category),
+        count: orgBExitCategories.length,
+        indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+        tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+        builder: (_, tab) => orgBChips([
+          for (var i = 0; i < orgBExitCategories.length; i++)
+            tab(i, Semantics(
+              selected: _category == orgBExitCategories[i].$1,
+              child: PaPressable(
+                onTap: () => setState(() => _category = orgBExitCategories[i].$1),
+                scale: 0.96,
+                semanticLabel: d.t('volunteerExit.${orgBExitCategories[i].$2}'),
+                child: Container(
+                  height: 40, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center,
+                  child: Text(d.t('volunteerExit.${orgBExitCategories[i].$2}'), style: PaType.text(14, weight: FontWeight.w600, color: _category == orgBExitCategories[i].$1 ? Colors.white : Pa.b800, height: 1)),
+                ),
+              ),
+            )),
+        ]),
+      )),
       ValueListenableBuilder(valueListenable: _note, builder: (_, _, _) => OrgBField(
         label: d.t('$c.detailsLabel'), hint: '${_note.text.length}/500', hintRight: true,
         child: OrgBInput(controller: _note, minLines: 3, maxLength: 500, hint: d.t('$c.visibleHint')),
@@ -781,7 +799,13 @@ class _BulkImportState extends ConsumerState<_BulkImport> {
   @override
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
-    if (_unknown != null) return _unknownStep(d, _unknown!);
+    return DirectionalSwitcher(
+      index: _unknown != null ? 1 : 0,
+      child: _unknown != null ? _unknownStep(d, _unknown!) : _inputStep(d),
+    );
+  }
+
+  Widget _inputStep(Dict d) {
     final r = _result;
     final ok = toInt(r?['invitedCount']) > 0;
     final errors = asList(r?['errors']);
@@ -814,7 +838,7 @@ class _BulkImportState extends ConsumerState<_BulkImport> {
           const SizedBox(height: 6),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Text(d.t('$c.rolesHint'), style: PaType.hint)),
-            if (_lines > 0) ...[const SizedBox(width: 10), Text('$_lines ${d.t('$c.linesDetected')}', style: PaType.num(PaType.hint.copyWith(fontWeight: FontWeight.w700)))],
+            if (_lines > 0) ...[const SizedBox(width: 10), AnimatedNumberText('$_lines ${d.t('$c.linesDetected')}', style: PaType.num(PaType.hint.copyWith(fontWeight: FontWeight.w700)))],
           ]),
         ]),
       ),

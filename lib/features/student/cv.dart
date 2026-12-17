@@ -148,7 +148,7 @@ class _StudentCvScreenState extends ConsumerState<StudentCvScreen> {
                 toDouble(e['duration_hours']) > 0 ? '${e['duration_hours']} h' : null, sessions.isNotEmpty ? d.s('cv.sessions', sessions) : null].where((x) => x != null && x.toString().isNotEmpty).join(' · '), style: PaType.sub),
             ])),
             const SizedBox(width: 12),
-            Semantics(selected: featured, child: PaIconButton('star', small: true, flat: true, label: featured ? d.s('cv.featured') : d.s('cv.feature'),
+            Semantics(selected: featured, child: PaIconButton('star', small: true, flat: true, fill: featured, label: featured ? d.s('cv.featured') : d.s('cv.feature'),
                 color: featured ? Pa.a500 : Pa.b300, onTap: () => _toggleFeatured(e))),
           ]),
           const SizedBox(height: 12),
@@ -310,14 +310,13 @@ class _StudentCvScreenState extends ConsumerState<StudentCvScreen> {
           if (skills.isNotEmpty) ...[
             const SizedBox(height: 12),
             for (final (i, s) in skills.take(3).indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 10), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [Expanded(child: Text(s.key, style: PaType.sub)), PaMono('${s.value}')]),
+              Row(children: [Expanded(child: Text(s.key, style: PaType.sub)), AnimatedNumberText('${s.value}', style: PaType.monoLabel(color: Pa.soft, weight: FontWeight.w500, height: 1.5))]),
               const SizedBox(height: 4),
-              ClipRRect(borderRadius: BorderRadius.circular(999), child: Container(height: 8, color: Pa.b100, alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(widthFactor: (s.value / skills.first.value).clamp(0, 1), child: const DecoratedBox(decoration: BoxDecoration(gradient: Pa.fillGradient), child: SizedBox.expand())))),
+              PaFill((s.value / skills.first.value).clamp(0, 1), thin: true, track: Pa.b100),
             ])),
           ],
         ])),
-        PaSegmented(items: [for (final t in tabs) '${t.$2} · ${t.$3}'], index: tabs.indexWhere((t) => t.$1 == _tab), onChanged: (i) => setState(() => _tab = tabs[i].$1)),
+        PaSegmented(counting: true, items: [for (final t in tabs) '${t.$2} · ${t.$3}'], index: tabs.indexWhere((t) => t.$1 == _tab), onChanged: (i) => setState(() => _tab = tabs[i].$1)),
         DirectionalSwitcher(index: tabs.indexWhere((t) => t.$1 == _tab), child: PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: entryList))),
         Text(d.s('cv.note'), textAlign: TextAlign.center, style: PaType.hint),
       ],
@@ -386,7 +385,7 @@ class _DescriptionSheetState extends ConsumerState<_DescriptionSheet> {
       const SizedBox(height: 14),
       Row(children: [
         Expanded(child: Text(d.s('cv.appearsUnder'), style: PaType.hint)),
-        Text(d.s('cv.countLabel', {'n': c.text.length}), style: PaType.num(PaType.hint)),
+        AnimatedNumberText(d.s('cv.countLabel', {'n': c.text.length}), style: PaType.hint),
       ]),
       const SizedBox(height: 14),
       Text(d.s('cv.ideas'), style: PaType.hint),
@@ -420,7 +419,6 @@ class PaSegmentedIcons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = items.length;
-    final reduced = MediaQuery.disableAnimationsOf(context);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(16)),
@@ -433,8 +431,8 @@ class PaSegmentedIcons extends StatelessWidget {
             children: [
               if (count > 0 && slotW > 0)
                 AnimatedPositioned(
-                  duration: Duration(milliseconds: reduced ? 0 : 240),
-                  curve: const Cubic(0.2, 0.85, 0.25, 1),
+                  duration: Motion.of(context, Motion.base),
+                  curve: Motion.curve,
                   left: active * (slotW + gap),
                   top: 0,
                   bottom: 0,
@@ -458,7 +456,11 @@ class PaSegmentedIcons extends StatelessWidget {
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           PaIcon(items[i].$1, size: 14, color: i == index ? Pa.b800 : Pa.soft),
                           const SizedBox(width: 4),
-                          Text(items[i].$2, style: PaType.text(mini ? 12 : 13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist)),
+                          AnimatedDefaultTextStyle(
+                            duration: Motion.of(context, Motion.fast),
+                            style: PaType.text(mini ? 12 : 13.5, weight: FontWeight.w600, color: i == index ? Pa.b800 : Pa.soft, height: PaType.normalGeist),
+                            child: Text(items[i].$2),
+                          ),
                         ]),
                       ),
                     ),

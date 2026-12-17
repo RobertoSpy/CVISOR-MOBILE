@@ -95,11 +95,11 @@ class NotificationsScreen extends ConsumerWidget {
       return !t.isBefore(startOfToday) ? DateFormat('HH:mm', loc).format(t) : DateFormat(en ? 'EEE d MMM' : 'EEE, d MMM', loc).format(t);
     }
 
-    final head = Row(children: [
+    Widget buildHead(List<Map<String, dynamic>> visibleList) => Row(children: [
       PaBack(href: backHref),
       const SizedBox(width: 12),
       Expanded(child: Text(n('title'), style: PaType.stitle)),
-      if (list.any((x) => !truthy(x['is_read']))) ...[
+      if (visibleList.any((x) => !truthy(x['is_read']))) ...[
         const SizedBox(width: 12),
         PaButton(n('markAllRead'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => _update(ref, () => api.patch('/api/notifications/read-all'))),
       ],
@@ -134,35 +134,47 @@ class NotificationsScreen extends ConsumerWidget {
         )))),
         Padding(
           padding: const EdgeInsets.only(top: 12, right: 12),
-          child: PaIconButton('trash', small: true, flat: true, background: Colors.transparent, color: Pa.soft, label: n('delete'),
+          child: PaIconButton('trash', small: true, flat: true, iconSize: 16, background: Colors.transparent, color: Pa.soft, label: n('delete'),
               onTap: () => undo.remove(context, item['id'] as Object, message: en ? 'Notification deleted' : 'Notificare ștearsă', undoLabel: en ? 'Undo' : 'Anulează',
                   onError: (_) => toast(en ? 'Could not update notifications. Try again.' : 'Nu am putut actualiza notificările. Încearcă din nou.', error: true),
-                  commit: () async { await api.delete('/api/notifications/${item['id']}'); try { revalidate(ref, notificationsKey); } catch (_) {} })),
+                  commit: () async {
+                    await api.delete('/api/notifications/${item['id']}');
+                    try { revalidate(ref, notificationsKey); ref.read(unreadProvider.notifier).poll(); } catch (_) {}
+                  })),
         ),
       ]);
     }
 
     return UndoScope(builder: (context, undo) {
+    final allVisible = undo.isHidden('all') ? const <Map<String, dynamic>>[] : undo.visible(list, (x) => x['id'] as Object);
     // The phone app is installed already: no "install the app for push notifications" card here.
-    final children = <Widget>[head];
+    final children = <Widget>[buildHead(allVisible)];
     if (v.hasError && !v.hasValue) {
       children.add(LoadError(message: en ? 'Could not load notifications.' : 'Nu am putut încărca notificările.', retry: en ? 'Retry' : 'Reîncearcă',
           onRetry: () => revalidate(ref, notificationsKey)));
     } else if (!v.hasValue) {
       children.add(const PaSkeleton(height: 280));
-    } else if (list.isEmpty || undo.isHidden('all')) {
+    } else if (list.isEmpty) {
       children.add(PaCard(pad: true, child: Text(n('noNotifications'), textAlign: TextAlign.center, style: PaType.title)));
     } else {
-      for (final (label, items) in groups.where((g) => undo.visible(g.$2, (x) => x['id'] as Object).isNotEmpty)) {
-        children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          student ? PaMono(label) : Text(label, style: PaType.text(14, weight: FontWeight.w600, color: Pa.soft)),
-          const SizedBox(height: 8),
-          PaList(children: [AnimatedReorderList<Map<String, dynamic>>(items: undo.visible(items, (x) => x['id'] as Object), keyOf: (x) => x['id'] as Object, separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)), itemBuilder: (context, item) => row(item, undo))]),
-        ]));
-      }
-      children.add(Center(child: PaLinkButton(n('deleteAll'), color: Pa.danger, onTap: () => undo.remove(context, 'all', message: en ? 'Notifications deleted' : 'Notificări șterse', undoLabel: en ? 'Undo' : 'Anulează',
-          onError: (_) => toast(en ? 'Could not update notifications. Try again.' : 'Nu am putut actualiza notificările. Încearcă din nou.', error: true),
-          commit: () async { await api.delete('/api/notifications'); try { revalidate(ref, notificationsKey); } catch (_) {} }))));
+      children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ExpandableSection(open: allVisible.isEmpty, child: PaCard(pad: true, child: Text(n('noNotifications'), textAlign: TextAlign.center, style: PaType.title))),
+        for (final (label, items) in groups.where((g) => g.$2.isNotEmpty)) () {
+          final visible = undo.isHidden('all') ? const <Map<String, dynamic>>[] : undo.visible(items, (x) => x['id'] as Object);
+          return ExpandableSection(open: visible.isNotEmpty, child: Padding(padding: const EdgeInsets.only(bottom: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            student ? PaMono(label) : Text(label, style: PaType.text(14, weight: FontWeight.w600, color: Pa.soft)),
+            const SizedBox(height: 8),
+            PaList(children: [AnimatedReorderList<Map<String, dynamic>>(items: visible, keyOf: (x) => x['id'] as Object, separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)), itemBuilder: (context, item) => row(item, undo))]),
+          ])));
+        }(),
+        ExpandableSection(open: allVisible.isNotEmpty, child: Center(child: PaLinkButton(n('deleteAll'), color: Pa.danger, onTap: () => undo.remove(context, 'all', message: en ? 'Notifications deleted' : 'Notificări șterse', undoLabel: en ? 'Undo' : 'Anulează',
+            releaseOnCommit: true,
+            onError: (_) => toast(en ? 'Could not update notifications. Try again.' : 'Nu am putut actualiza notificările. Încearcă din nou.', error: true),
+            commit: () async {
+              await api.delete('/api/notifications');
+              try { final _ = await ref.refresh(swr(notificationsKey).future); ref.read(unreadProvider.notifier).poll(); } catch (_) {}
+            })))),
+      ]));
     }
 
     return PaPage(narrow: !student, onRefresh: () async => revalidate(ref, notificationsKey), children: children);

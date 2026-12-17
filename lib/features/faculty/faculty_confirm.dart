@@ -213,7 +213,7 @@ class _FacultyConfirmScreenState extends ConsumerState<FacultyConfirmScreen> {
       if (roster == null && !_loadError) const PaSkeleton(height: 240),
       if (roster != null) ...[
         if (_isProgram) Row(children: [
-          Expanded(child: Text(c('held', {'n': _held}), style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink))),
+          Expanded(child: AnimatedNumberText(c('held', {'n': _held}), style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink))),
           if (_pendingTotal > 0 && _held > 0) PaLinkButton(c('selectGood', {'pct': (_good * 100).round()}), onTap: _selectGood),
         ]),
         if (toInt(roster['accepted']) == 0)
@@ -240,7 +240,7 @@ class _FacultyConfirmScreenState extends ConsumerState<FacultyConfirmScreen> {
                 child: PaButton(c('more'), kind: PaBtnKind.soft, onTap: _loadingMore == 'pending' ? null : () => _loadMore('pending'))),
           ])),
         if (toInt(roster['present']) > 0) FacStack(children: [
-          Text(c('already', {'n': roster['present']}), style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
+          AnimatedNumberText(c('already', {'n': roster['present']}), style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
           PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final (i, p) in _done.indexed) ...[
               if (i > 0) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
@@ -310,9 +310,16 @@ class TickBox extends StatelessWidget {
   final bool on;
   @override
   Widget build(BuildContext context) => AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: Motion.of(context, Motion.fast),
+        curve: Motion.curve,
         width: 26, height: 26,
         decoration: BoxDecoration(color: on ? Pa.e500 : Colors.white, borderRadius: BorderRadius.circular(9), border: Border.all(color: on ? Pa.e500 : Pa.b300, width: 2)),
-        child: const Center(child: PaIcon('check', size: 15, color: Colors.white, strokeWidth: 2.6)),
+        child: Center(
+          child: MorphIcon(
+            child: on
+                ? const PaIcon('check', key: ValueKey('on'), size: 15, color: Colors.white, strokeWidth: 2.6)
+                : const SizedBox.shrink(key: ValueKey('off')),
+          ),
+        ),
       );
 }

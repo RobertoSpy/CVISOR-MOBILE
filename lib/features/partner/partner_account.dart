@@ -155,7 +155,7 @@ class _PartnerAccountScreenState extends ConsumerState<PartnerAccountScreen> {
               ]),
             ),
             const SizedBox(width: 12),
-            const PaIcon('chevron', size: 18, color: Pa.soft),
+            const PaIcon('chevron', size: 18, color: Pa.ink),
           ]),
         ),
         PaCard(
@@ -237,27 +237,36 @@ class _ProfileField extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(spec.label, style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink, height: 1.5)),
       const SizedBox(height: 6),
-      TextField(
-        controller: controller,
-        focusNode: focusNode,
-        keyboardType: spec.keyboard,
-        maxLines: spec.long ? 3 : 1,
-        maxLength: spec.max,
-        maxLengthEnforcement: MaxLengthEnforcement.enforced,
-        style: PaType.text(15, weight: FontWeight.w500, height: spec.long ? 1.5 : PaType.normalGeist),
-        decoration: InputDecoration(
-          counterText: '',
-          hintText: spec.placeholder,
-          hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft, height: spec.long ? 1.5 : PaType.normalGeist),
-          filled: true,
-          fillColor: const Color(0xFFFBFDFF),
-          isDense: true,
-          // `.pa .ctl`: min-height 48, padding 12px 14px; `textarea.ctl`: min-height 100.
-          constraints: BoxConstraints(minHeight: spec.long ? 100 : 48),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          border: border(Pa.b100),
-          enabledBorder: border(Pa.b100),
-          focusedBorder: border(Pa.b600, 1.5),
+      // `.pa .ctl`: 48 tall, 12px 14px; `textarea.ctl`: 100 tall. The height is set here, so the platform's
+      // visual density cannot shrink the outline.
+      Theme(
+        data: Theme.of(context).copyWith(visualDensity: VisualDensity.standard),
+        child: SizedBox(
+          height: spec.long ? 100 : null,
+          child: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            keyboardType: spec.keyboard,
+            expands: spec.long,
+            maxLines: spec.long ? null : 1,
+            textAlignVertical: spec.long ? TextAlignVertical.top : null,
+            maxLength: spec.max,
+            maxLengthEnforcement: MaxLengthEnforcement.enforced,
+            style: PaType.text(15, weight: FontWeight.w500, height: spec.long ? 1.5 : PaType.normalGeist),
+            decoration: InputDecoration(
+              counterText: '',
+              hintText: spec.placeholder,
+              hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft, height: spec.long ? 1.5 : PaType.normalGeist),
+              filled: true,
+              fillColor: const Color(0xFFFBFDFF),
+              isDense: true,
+              // Material adds 4px beside an outlined field: 11 puts the text where the web's 1 + 14 does.
+              contentPadding: EdgeInsets.symmetric(horizontal: 11, vertical: spec.long ? 12 : 14.25),
+              border: border(Pa.b100),
+              enabledBorder: border(Pa.b100),
+              focusedBorder: border(Pa.b600, 1.5),
+            ),
+          ),
         ),
       ),
       if (status != null) ...[

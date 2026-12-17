@@ -75,12 +75,20 @@ class _AffiliationRequestsState extends ConsumerState<AffiliationRequests> {
     Widget answered(List<Map<String, dynamic>> list, String title, bool approve) => FacStack(children: [
           PaMono(title),
           FacList(children: [
-            for (final (i, item) in list.indexed) FacRow(
-              leading: FacAv(text: facInitials(str(item['name'])), color: facTints[(i + 1) % facTints.length]),
-              title: str(item['name']), titleEllipsis: true,
-              sub: approve ? a('statusRejected') : o('since', {'date': since(item['reviewedAt'])}), subEllipsis: true,
-              trailing: PaButton(approve ? a('approve') : d.t('facultyApp.badges.withdraw'), kind: PaBtnKind.soft, size: PaBtnSize.sm,
-                  onTap: _busyId == toInt(item['orgId']) ? null : () => _review(item, approve ? 'approved' : 'rejected')),
+            AnimatedReorderList<(int, Map<String, dynamic>)>(
+              items: list.indexed.toList(),
+              keyOf: (x) => '${x.$2['orgId']}',
+              separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)),
+              itemBuilder: (context, x) {
+                final (i, item) = x;
+                return FacRow(
+                  leading: FacAv(text: facInitials(str(item['name'])), color: facTints[(i + 1) % facTints.length]),
+                  title: str(item['name']), titleEllipsis: true,
+                  sub: approve ? a('statusRejected') : o('since', {'date': since(item['reviewedAt'])}), subEllipsis: true,
+                  trailing: PaButton(approve ? a('approve') : d.t('facultyApp.badges.withdraw'), kind: PaBtnKind.soft, size: PaBtnSize.sm,
+                      onTap: _busyId == toInt(item['orgId']) ? null : () => _review(item, approve ? 'approved' : 'rejected')),
+                );
+              },
             ),
           ]),
         ]);
@@ -89,25 +97,33 @@ class _AffiliationRequestsState extends ConsumerState<AffiliationRequests> {
       FacStack(children: [
         PaMono(o('pending')),
         if (pending.isEmpty) PaCard(pad: true, child: Text(a('pendingEmpty'), style: PaType.sub))
-        else for (final (i, item) in pending.indexed) PaCard(
-          pad: true,
-          child: FacStack(gap: 10, children: [
-            Row(children: [
-              FacAv(text: facInitials(str(item['name'])), size: 46, fontSize: 15, color: facTints[(i + 2) % facTints.length]),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(str(item['name']), style: PaType.title),
-                Text('${o('claims', {'faculty': item['facultyName']})} · ${truthy(item['isVerified']) ? o('verified') : a('notVerifiedByCvisor')}', style: PaType.sub),
-                Text(str(item['email']), maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: PaType.hint),
-              ])),
-            ]),
-            if (str(item['headline']).isNotEmpty) Text(str(item['headline']), maxLines: 3, overflow: TextOverflow.ellipsis, style: PaType.sub),
-            Row(children: [
-              Expanded(child: PaButton(a('approve'), kind: PaBtnKind.em, block: true, onTap: _busyId == toInt(item['orgId']) ? null : () => _review(item, 'approved'))),
-              const SizedBox(width: 8),
-              PaButton(a('reject'), kind: PaBtnKind.ghost, onTap: _busyId == toInt(item['orgId']) ? null : () => _review(item, 'rejected')),
-            ]),
-          ]),
+        else AnimatedReorderList<(int, Map<String, dynamic>)>(
+          items: pending.indexed.toList(),
+          keyOf: (x) => '${x.$2['orgId']}',
+          spacing: 10,
+          itemBuilder: (context, x) {
+            final (i, item) = x;
+            return PaCard(
+              pad: true,
+              child: FacStack(gap: 10, children: [
+                Row(children: [
+                  FacAv(text: facInitials(str(item['name'])), size: 46, fontSize: 15, color: facTints[(i + 2) % facTints.length]),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(str(item['name']), style: PaType.title),
+                    Text('${o('claims', {'faculty': item['facultyName']})} · ${truthy(item['isVerified']) ? o('verified') : a('notVerifiedByCvisor')}', style: PaType.sub),
+                    Text(str(item['email']), maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: PaType.hint),
+                  ])),
+                ]),
+                if (str(item['headline']).isNotEmpty) Text(str(item['headline']), maxLines: 3, overflow: TextOverflow.ellipsis, style: PaType.sub),
+                Row(children: [
+                  Expanded(child: PaButton(a('approve'), kind: PaBtnKind.em, block: true, onTap: _busyId == toInt(item['orgId']) ? null : () => _review(item, 'approved'))),
+                  const SizedBox(width: 8),
+                  PaButton(a('reject'), kind: PaBtnKind.ghost, onTap: _busyId == toInt(item['orgId']) ? null : () => _review(item, 'rejected')),
+                ]),
+              ]),
+            );
+          },
         ),
         if (pending.isNotEmpty) Text(a('pendingHint'), style: PaType.hint),
       ]),
@@ -171,7 +187,7 @@ class _OfficialPartnersState extends ConsumerState<OfficialPartners> {
     } else if (partners.isEmpty) {
       body = PaCard(pad: true, child: Text(o('partnersEmpty'), style: PaType.sub));
     } else {
-      body = FacList(children: [AnimatedReorderList<(int, Map<String, dynamic>)>(items: partners.indexed.toList(), keyOf: (x) => x.$2['org_id'] as Object, itemBuilder: (context, x) => Builder(builder: (context) {
+      body = FacList(children: [AnimatedReorderList<(int, Map<String, dynamic>)>(items: partners.indexed.toList(), keyOf: (x) => x.$2['org_id'] as Object, separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)), itemBuilder: (context, x) => Builder(builder: (context) {
         final (i, p) = x;
         return FacRow(
           leading: FacAv(text: facInitials(str(p['org_name'])), color: facTints[i % facTints.length]),

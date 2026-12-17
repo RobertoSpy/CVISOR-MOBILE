@@ -210,7 +210,8 @@ class _PartnerShellState extends ConsumerState<PartnerShell> {
             PaPhoneBar(onHome: () => context.go(partnerHome), actions: const []),
             Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: body)),
           ]),
-          Positioned(
+          // With the keyboard up the bar stays where it was, under it, instead of riding on top of the keys.
+          if (MediaQuery.viewInsetsOf(context).bottom == 0) Positioned(
             left: 12,
             right: 12,
             bottom: 14 + bottom,

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../../core/api/api.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart';
 import '../student/form_kit.dart' show UiDatePicker;
 import 'reg_kit.dart';
@@ -179,17 +181,38 @@ class _OrgReportScreenState extends State<_OrgReportScreen> {
     final formColumn = RegCol(gap: 14, [
       PaCard(pad: true, textColor: Pa.ink, child: RegCol(gap: 12, [
         Text('Perioada', style: PaType.h3),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (id, label) in const [
+        () {
+          const presets = [
             ('month', 'Luna trecută'),
             ('quarter', 'Trimestrul trecut'),
             ('year', 'Anul trecut'),
             ('custom', 'Altă perioadă'),
-          ])
-            PaChip(label, selected: _preset == id, onTap: () => _pickPreset(id)),
-        ]),
-        if (_preset == 'custom')
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ];
+          return SlidingGroup(
+            index: presets.indexWhere((p) => p.$1 == _preset),
+            count: presets.length,
+            indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+            tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+            builder: (_, tab) => Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < presets.length; i++)
+                tab(i, Semantics(
+                  selected: _preset == presets[i].$1,
+                  child: PaPressable(
+                    onTap: () => _pickPreset(presets[i].$1),
+                    scale: 0.96,
+                    semanticLabel: presets[i].$2,
+                    child: Container(
+                      height: 40, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center,
+                      child: Text(presets[i].$2, style: PaType.text(14, weight: FontWeight.w600, color: _preset == presets[i].$1 ? Colors.white : Pa.b800, height: 1)),
+                    ),
+                  ),
+                )),
+            ]),
+          );
+        }(),
+        ExpandableSection(
+          open: _preset == 'custom',
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: RegCol(gap: 6, [
               Text('De la', style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
               UiDatePicker(
@@ -216,6 +239,7 @@ class _OrgReportScreenState extends State<_OrgReportScreen> {
               ),
             ])),
           ]),
+        ),
         if (_error != null)
           PaError(message: regError(_error!, 'Datele nu au putut fi încărcate.'), onRetry: _loadData)
         else if (_loading && _data == null)
@@ -223,8 +247,8 @@ class _OrgReportScreenState extends State<_OrgReportScreen> {
         else if (_data != null)
           RegCol(gap: 6, [
             Text('Se completează singur din CVISOR', style: PaType.text(14, weight: FontWeight.w700, color: Pa.ink)),
-            Text('${toInt(totals['events'])} evenimente, ${toInt(totals['attended'])} prezențe confirmate, ${toInt(totals['unique_attendees'])} participanți unici', style: PaType.sub),
-            Text(
+            AnimatedNumberText('${toInt(totals['events'])} evenimente, ${toInt(totals['attended'])} prezențe confirmate, ${toInt(totals['unique_attendees'])} participanți unici', style: PaType.sub),
+            AnimatedNumberText(
               '${toInt(totals['volunteers_active'])} voluntari activi, ${toInt(totals['volunteers_new'])} noi${toInt(totals['hours_minutes']) > 0 ? ' · ${fmtMinutes(totals['hours_minutes'])} confirmate în registru, de la ${toInt(totals['hours_people'])} voluntari' : ''}',
               style: PaType.sub,
             ),
@@ -265,6 +289,7 @@ class _OrgReportScreenState extends State<_OrgReportScreen> {
         PaButton(
           _showPreview ? 'Ascunde previzualizarea PDF' : 'Previzualizare, cu antetul',
           icon: 'eye',
+          trailing: MorphChevron(open: _showPreview, child: const PaIcon('down', size: 16, color: Pa.b700)),
           kind: PaBtnKind.soft,
           block: true,
           onTap: () => setState(() {
@@ -272,13 +297,17 @@ class _OrgReportScreenState extends State<_OrgReportScreen> {
             _showPreview = !_showPreview;
           }),
         ),
-        if (_showPreview)
-          RegPdfView(
-            key: ValueKey('org-report-preview-${_previewDraft.hashCode}'),
-            path: regPath(widget.access.orgId, 'org-report/preview'),
-            name: 'raport-activitate',
-            draft: _previewDraft,
-          ),
+        ExpandableSection(
+          open: _showPreview,
+          child: _showPreview
+              ? RegPdfView(
+                  key: ValueKey('org-report-preview-${_previewDraft.hashCode}'),
+                  path: regPath(widget.access.orgId, 'org-report/preview'),
+                  name: 'raport-activitate',
+                  draft: _previewDraft,
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     ]);
 

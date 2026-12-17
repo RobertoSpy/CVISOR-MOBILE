@@ -8,10 +8,9 @@ import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/cover.dart';
-import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
-import 'home.dart' show PaChipSq, PaPane;
+import 'home.dart' show PaPane;
 import 'rewards.dart';
 import 'student_common.dart';
 import '../../core/ui/motion.dart';
@@ -53,7 +52,8 @@ class StudentCreditsScreen extends ConsumerStatefulWidget {
 }
 
 class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
-  late String _tab = widget.tab == 'season' ? 'season' : 'credits';
+  // Wallet, discounts, history and the season: one section at a time.
+  late String _tab = widget.tab == 'season' ? 'season' : 'wallet';
   String _historyDir = 'all';
   int _historyPage = 1;
   String _query = '';
@@ -61,7 +61,6 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
   String _sort = 'recommended';
   int _visible = _pageSize;
   String _boardTab = 'students';
-  bool _historyOpen = false;
   final _search = TextEditingController();
   final _walletKey = GlobalKey();
   late bool _scrollToWallet = widget.fragment == 'wallet';
@@ -116,7 +115,7 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
     void openDetail(Map<String, dynamic> r) => openRewardSheet(context, ref, reward: r, level: level, verified: verified);
     void act(Map<String, dynamic> r) => r['card'] != null ? openRewardPass(context, ref, r) : openDetail(r);
 
-    Widget creditsTab() {
+    (Widget, Widget) creditsSections() {
       final balanceCard = Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), boxShadow: Pa.shadow,
@@ -130,36 +129,42 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Container(height: 24, padding: const EdgeInsets.symmetric(horizontal: 9), alignment: Alignment.center,
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), gradient: const LinearGradient(colors: [Pa.b700, Pa.e500])),
-                  child: Text(c('levelN', {'n': level}), style: PaType.text(12, weight: FontWeight.w700, color: Colors.white, height: 1))),
-              if (myRank != null) ...[const SizedBox(height: 6), PaStatus(c('rankN', {'n': myRank}))],
+                  child: AnimatedNumberText(c('levelN', {'n': level}), style: PaType.text(12, weight: FontWeight.w700, color: Colors.white, height: 1))),
+              if (myRank != null) ...[const SizedBox(height: 6), PaStatus(c('rankN', {'n': myRank}), counting: true)],
             ]),
           ]),
           const SizedBox(height: 14),
           if (progress.next != null) ...[
             _Bar(progress.pct / 100, amber: true),
             const SizedBox(height: 14),
-            Text(c('toNext', {'n': progress.remaining, 'level': progress.level + 1}), style: PaType.sub),
+            AnimatedNumberText(c('toNext', {'n': progress.remaining, 'level': progress.level + 1}), style: PaType.sub),
           ] else Text(c('maxLevel'), style: PaType.sub),
-          // One hint line: "+N earned · −N spent" (it replaced the two tiles).
-          if (history != null) ...[
-            const SizedBox(height: 14),
-            Text.rich(TextSpan(style: PaType.hint, children: [
-              WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: AnimatedNumberText('+${n(toInt(history['earned']))}', style: PaType.hint.copyWith(fontWeight: FontWeight.w700, color: Pa.e700))),
-              TextSpan(text: ' ${c('earned').toLowerCase()} · '),
-              WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: AnimatedNumberText('−${n(toInt(history['spent']))}', style: PaType.hint.copyWith(fontWeight: FontWeight.w700))),
-              TextSpan(text: ' ${c('spent').toLowerCase()}'),
-            ])),
-          ],
+          ExpandableSection(open: history != null, child: history == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 14), child:
+            Row(children: [
+              for (final (i, (label, value, color)) in [(c('earned'), '+${n(toInt(history['earned']))}', Pa.e700), (c('spent'), '−${n(toInt(history['spent']))}', Pa.ink)].indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .8), borderRadius: BorderRadius.circular(14)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    AnimatedNumberText(value, style: PaType.disp(24, height: 1.1, color: color)),
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.hint),
+                  ]),
+                )),
+              ],
+            ]),
+          )),
         ]),
       );
 
       // The two things people come for: how to earn more and how it works (`.grid2`, gap 10).
       final openRules = asList(history?['rules']).where((r) => !truthy(r['completed'])).length;
       final shortcuts = Row(children: [
-        Expanded(child: PaButton(c('earnShort'), icon: 'plus', block: true, onTap: () => context.push('/app/credits/castiga'),
+        // Narrow side padding: on a 390px phone the site's labels run into the CSS padding instead of being cut.
+        Expanded(child: PaButton(c('earnShort'), icon: 'plus', block: true, padX: 2, onTap: () => context.push('/app/credits/castiga'),
             trailing: openRules > 0 ? PaCount(openRules) : null)),
         const SizedBox(width: 10),
-        Expanded(child: PaButton(c('howShort'), icon: 'sparkle', kind: PaBtnKind.soft, block: true, onTap: () => context.push('/app/credits/cum'))),
+        Expanded(child: PaButton(c('howShort'), icon: 'sparkle', kind: PaBtnKind.soft, block: true, padX: 2, onTap: () => context.push('/app/credits/cum'))),
       ]);
 
       final walletCount = list.where((r) => r['card'] != null).length;
@@ -174,6 +179,10 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
         Row(children: [Expanded(child: Text(c('wallet'), style: PaType.h3)), PaCount(walletCount)]),
         const SizedBox(height: 8),
         WalletCards(rewards: list, onOpen: (r) => openRewardPass(context, ref, r)),
+        if (walletCount == 0 && list.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          PaButton(d.isEn ? 'See the discounts' : 'Vezi reducerile', icon: 'gift', kind: PaBtnKind.soft, block: true, onTap: () => setState(() => _tab = 'rewards')),
+        ],
       ]);
 
       final streakCard = PaCard(child: Container(
@@ -183,24 +192,46 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
           const PaIco('fire', tone: PaIcoTone.amber),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(c('streak', {'n': streak}), style: PaType.title.copyWith(color: Pa.ink)),
-            Text(nextBonus != null ? c('streakNext', {'n': nextBonus - streak, 'bonus': nextBonus}) : c('streakStart'), style: PaType.sub),
+            AnimatedNumberText(c('streak', {'n': streak}), style: PaType.title.copyWith(color: Pa.ink)),
+            AnimatedNumberText(nextBonus != null ? c('streakNext', {'n': nextBonus - streak, 'bonus': nextBonus}) : c('streakStart'), style: PaType.sub),
           ])),
         ]),
       ));
 
-      final discounts = <Widget>[PaMono(c('discountsIn'))];
+      final discounts = <Widget>[];
       if (list.length >= 4) {
         discounts.addAll([
           PaSearchField(hint: c('search'), controller: _search, onChanged: (v) => setState(() { _query = v; _visible = _pageSize; })),
           Bleed(child: SingleChildScrollView(
             scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(children: [
-              for (final (id, label) in [('all', c('hAll')), ('mine', c('wallet'))]) ...[
-                if (id != 'all') const SizedBox(width: 8),
-                PaChipSq(label, selected: _filter == id, onTap: () => setState(() { _filter = id; _visible = _pageSize; })),
-              ],
-            ]),
+            child: () {
+              final opts = [('all', c('hAll')), ('mine', c('wallet'))];
+              return SlidingGroup(
+                index: opts.indexWhere((o) => o.$1 == _filter),
+                count: opts.length,
+                tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Pa.b100)),
+                indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(10)),
+                builder: (context, tab) => Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (final (i, (id, label)) in opts.indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    tab(i, Semantics(selected: _filter == id, child: PaPressable(
+                      onTap: () => setState(() { _filter = id; _visible = _pageSize; }),
+                      scale: .96, semanticLabel: label,
+                      child: Container(
+                        height: 36, padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          AnimatedDefaultTextStyle(
+                            duration: Motion.of(context, Motion.fast),
+                            style: PaType.text(13, weight: FontWeight.w600, color: _filter == id ? Colors.white : Pa.b800, height: 1),
+                            child: Text(label),
+                          ),
+                        ]),
+                      ),
+                    ))),
+                  ],
+                ]),
+              );
+            }(),
           )),
           PaSegmented(mini: true, index: ['recommended', 'discount', 'price'].indexOf(_sort), onChanged: (i) => setState(() => _sort = ['recommended', 'discount', 'price'][i]),
               items: [d.t('rewardsPage.sortRecommended'), d.t('rewardsPage.sortDiscount'), d.t('rewardsPage.sortPrice')]),
@@ -219,11 +250,11 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
           PaButton(c('clear'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => setState(() { _query = ''; _search.clear(); _filter = 'all'; })),
         ])));
       } else {
+        final page = shown.take(_visible).toList();
         discounts.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final (i, r) in shown.take(_visible).indexed) ...[
-            if (i > 0) const SizedBox(height: 8),
-            PaRise(index: i % 4, child: RewardRow(reward: r, verified: verified, onDetails: () => openDetail(r), onAction: () => act(r))),
-          ],
+          // A new sort or filter moves the rows from where they were (micro-ui rule 10).
+          AnimatedReorderList<Map<String, dynamic>>(items: page, keyOf: (r) => '${r['id']}', spacing: 8,
+              itemBuilder: (context, r) => PaRise(index: page.indexOf(r).clamp(0, 1000) % 4, child: RewardRow(reward: r, verified: verified, onDetails: () => openDetail(r), onAction: () => act(r)))),
           if (shown.length > _visible) ...[const SizedBox(height: 8), PaButton(c('more'), kind: PaBtnKind.soft, onTap: () => setState(() => _visible += _pageSize))],
         ]));
       }
@@ -234,12 +265,12 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
       final pages = (total / (ps < 1 ? 1 : ps)).ceil();
       final reconciled = truthy(history?['reconciled']);
       String l10n(dynamic v) => str(asMap(v)[lang]);
-      // `details.card.pad.credits-history`: closed by default, the summary is the h3 and a chevron.
       final historyBody = <Widget>[
         PaSegmented(mini: true, index: ['all', 'earned', 'spent'].indexOf(_historyDir), items: [c('hAll'), c('hEarned'), c('hSpent')],
             onChanged: (i) => setState(() { _historyDir = ['all', 'earned', 'spent'][i]; _historyPage = 1; })),
         if (history != null && !reconciled) PaNote(c('notReconciled'), tone: PaNoteTone.amber),
       ];
+      final head = historyBody.length;
       if (historyV.hasError && !historyV.hasValue) {
         historyBody.add(LoadError(message: c('loadFailed'), onRetry: () => revalidate(ref, historyK)));
       } else if (history == null) {
@@ -271,30 +302,15 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
       if (history != null && total > ps) {
         historyBody.add(Row(children: [
           PaButton('', icon: 'back', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _historyPage <= 1 ? null : () => setState(() => _historyPage--)),
-          Expanded(child: Text('$_historyPage / $pages', textAlign: TextAlign.center, style: PaType.num(PaType.hint))),
+          Expanded(child: AnimatedNumberText('$_historyPage / $pages', textAlign: TextAlign.center, style: PaType.num(PaType.hint))),
           PaButton('', icon: 'chevron', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _historyPage >= pages ? null : () => setState(() => _historyPage++)),
         ]));
       }
       Widget stack(List<Widget> items, [double gap = 8]) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var i = 0; i < items.length; i++) ...[if (i > 0) SizedBox(height: gap), items[i]],
           ]);
-      final historyCard = PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PaPressable(
-          onTap: () => setState(() => _historyOpen = !_historyOpen), semanticLabel: c('history'),
-          child: Row(children: [
-            Expanded(child: Text(c('history'), style: PaType.h3)),
-            AnimatedRotation(turns: _historyOpen ? .5 : 0, duration: const Duration(milliseconds: 250), child: const PaIcon('down', color: Pa.ink)),
-          ]),
-        ),
-        AnimatedSize(
-          duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 260),
-          curve: Pa.ease,
-          alignment: Alignment.topCenter,
-          child: _historyOpen
-              ? Padding(padding: const EdgeInsets.only(top: 12), child: stack(historyBody))
-              : const SizedBox.shrink(),
-        ),
-      ]));
+      // Another filter or page slides in from the side it lies on (rule 9).
+      final entries = DirectionalSwitcher(index: ['all', 'earned', 'spent'].indexOf(_historyDir) * 100000 + _historyPage, child: stack(historyBody.sublist(head)));
       final levels = history == null ? null : Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: Pa.b50, borderRadius: BorderRadius.circular(18)),
@@ -309,8 +325,11 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
         ]),
       );
 
-      // On a phone `.split.rev` stacks the side column (balance, shortcuts, wallet, streak) above the main one.
-      return stack([balanceCard, shortcuts, if (walletCount > 0) wallet, streakCard, stack(discounts), historyCard, ?levels], 14);
+      return (stack([balanceCard, shortcuts], 10), switch (_tab) {
+        'rewards' => stack(discounts),
+        'history' => stack([...historyBody.take(head), entries]),
+        _ => stack([wallet, streakCard, ?levels], 14),
+      });
     }
 
     Widget seasonTab() {
@@ -329,14 +348,14 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(str(season['name']), style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
           const SizedBox(height: 10),
-          Text(truthy(season['closed']) ? s('closed') : daysLeft == 0 ? s('endsToday') : s('ends', {'n': daysLeft ?? 0}), style: PaType.sub),
+          AnimatedNumberText(truthy(season['closed']) ? s('closed') : daysLeft == 0 ? s('endsToday') : s('ends', {'n': daysLeft ?? 0}), style: PaType.sub),
           const SizedBox(height: 10),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(s('yourPlace'), style: PaType.hint),
               AnimatedNumberText(myRank != null ? '#$myRank' : '–', style: PaType.disp(44, height: 1, color: Pa.b700, tracking: -.02)),
             ])),
-            if (me != null) PaStatus(s('points', {'n': n(toInt(me['current_score']))}), tone: PaStTone.ok),
+            if (me != null) PaStatus(s('points', {'n': n(toInt(me['current_score']))}), tone: PaStTone.ok, counting: true),
           ]),
           if (myRank == null) ...[const SizedBox(height: 10), Text(isVerified ? s('notRanked') : s('verifyToJoin'), style: PaType.hint)],
           if (!isVerified) ...[const SizedBox(height: 10), PaButton(c('verifyFirst'), size: PaBtnSize.sm, onTap: () => openVerifyStudentSheet(context, ref))],
@@ -347,40 +366,49 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
         const SizedBox(height: 14),
         PaSegmented(index: _boardTab == 'students' ? 0 : 1, items: [s('students'), s('orgs')], onChanged: (i) => setState(() => _boardTab = i == 0 ? 'students' : 'orgs')),
         const SizedBox(height: 14),
-        if (rows.isEmpty) PaCard(pad: true, child: Text(s('empty'), style: PaType.sub))
-        else DirectionalSwitcher(index: _boardTab == 'students' ? 0 : 1, child: PaList(children: [
-          AnimatedReorderList<Map<String, dynamic>>(items: rows, keyOf: (row) => '${row['user_id']}', separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)), itemBuilder: (context, row) => Builder(builder: (_) {
-            final mine = '${row['user_id']}' == '${user?.id}';
-            final rank = toInt(row['rank_position']);
-            return Container(
-              color: mine ? Pa.b50 : null,
-              constraints: const BoxConstraints(minHeight: 60),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Row(children: [
-                SizedBox(width: 28, child: AnimatedNumberText('$rank', style: PaType.text(15, weight: FontWeight.w700, color: rank <= 3 ? Pa.a700 : Pa.soft))),
-                const SizedBox(width: 12),
-                PaAvatar(name: str(row['display_name'], '?'), size: 38),
-                const SizedBox(width: 12),
-                Expanded(child: Text('${str(row['display_name'])}${mine ? ' · ${s('you')}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.title.copyWith(color: Pa.ink))),
-                const SizedBox(width: 12),
-                AnimatedNumberText(n(toInt(row['current_score'])), style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink)),
-              ]),
-            );
-          })),
-        ])),
+        DirectionalSwitcher(
+          index: _boardTab == 'students' ? 0 : 1,
+          child: rows.isEmpty
+              ? PaCard(pad: true, child: Text(s('empty'), style: PaType.sub))
+              : PaList(children: [
+                  AnimatedReorderList<Map<String, dynamic>>(items: rows, keyOf: (row) => '${row['user_id']}', separator: const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider(height: 1, thickness: 1, color: Pa.line)), itemBuilder: (context, row) => Builder(builder: (_) {
+                    final mine = '${row['user_id']}' == '${user?.id}';
+                    final rank = toInt(row['rank_position']);
+                    return Container(
+                      color: mine ? Pa.b50 : null,
+                      constraints: const BoxConstraints(minHeight: 60),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      child: Row(children: [
+                        SizedBox(width: 28, child: AnimatedNumberText('$rank', style: PaType.text(15, weight: FontWeight.w700, color: rank <= 3 ? Pa.a700 : Pa.soft))),
+                        const SizedBox(width: 12),
+                        PaAvatar(name: str(row['display_name'], '?'), size: 38),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text('${str(row['display_name'])}${mine ? ' · ${s('you')}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.title.copyWith(color: Pa.ink))),
+                        const SizedBox(width: 12),
+                        AnimatedNumberText(n(toInt(row['current_score'])), style: PaType.text(15, weight: FontWeight.w700, color: Pa.ink)),
+                      ]),
+                    );
+                  })),
+                ]),
+        ),
         const SizedBox(height: 14),
         Text(s('prize'), textAlign: TextAlign.center, style: PaType.hint),
       ]);
     }
 
+    const tabs = ['wallet', 'rewards', 'history', 'season'];
+    final index = tabs.indexOf(_tab);
+    final sections = _tab == 'season' ? null : creditsSections();
     return PaPage(onRefresh: _refresh, children: [
       Row(children: [
         const PaBack(href: '/app/profile'),
         const SizedBox(width: 12),
         Expanded(child: Text(c('title'), style: PaType.stitle)),
       ]),
-      PaSegmented(index: _tab == 'credits' ? 0 : 1, items: [c('tabCredits'), c('tabSeason')], onChanged: (i) => setState(() => _tab = i == 0 ? 'credits' : 'season')),
-      DirectionalSwitcher(index: _tab == 'credits' ? 0 : 1, child: _tab == 'credits' ? creditsTab() : seasonTab()),
+      if (sections != null) sections.$1,
+      PaSegmented(mini: true, index: index, items: [c('wallet'), d.isEn ? 'Discounts' : 'Reduceri', d.isEn ? 'History' : 'Istoric', c('tabSeason')],
+          onChanged: (i) => setState(() => _tab = tabs[i])),
+      DirectionalSwitcher(index: index, child: KeyedSubtree(key: ValueKey(_tab), child: sections?.$2 ?? seasonTab())),
     ]);
   }
 }
@@ -398,7 +426,7 @@ class _Bar extends StatelessWidget {
           height: 8, color: amber ? const Color(0xFFFEF0C7) : Pa.b100,
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: value.clamp(0, 1)),
-            duration: const Duration(milliseconds: 1100), curve: Pa.ease,
+            duration: Motion.of(context, const Duration(milliseconds: 1100)), curve: Pa.ease,
             builder: (_, x, _) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: x,
                 child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(999),
                     color: amber ? Pa.a500 : null, gradient: amber ? null : Pa.fillGradient))),
@@ -483,7 +511,8 @@ class _CreditStoriesScreenState extends ConsumerState<CreditStoriesScreen> with 
     final mq = MediaQuery.of(context);
     final wide = mq.size.width >= 768;
     // On a phone the story fills what is left between the header and the floating tab bar, so its buttons stay reachable.
-    final bar = ShellScope.tabbarOf(context) ? 96 + mq.padding.bottom : 0.0;
+    // It has the whole screen on a phone, so only the status bar and the gesture area are kept free.
+    final safe = wide ? EdgeInsets.zero : mq.padding;
 
     Widget story(double height) => LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth;
@@ -500,17 +529,17 @@ class _CreditStoriesScreenState extends ConsumerState<CreditStoriesScreen> with 
           onPointerCancel: (_) => _pause(false),
           child: Stack(children: [
             for (final (i, size) in _circles.indexed) AnimatedPositioned(
-              duration: const Duration(milliseconds: 600), curve: Pa.ease,
+              duration: Motion.of(context, const Duration(milliseconds: 600)), curve: Pa.ease,
               left: w * .65 - size / 2, top: 120 + (_index % 2) * 50 + (560 - size) / 2, width: size, height: size,
-              child: AnimatedContainer(duration: const Duration(milliseconds: 600), decoration: BoxDecoration(shape: BoxShape.circle,
+              child: AnimatedContainer(duration: Motion.of(context, const Duration(milliseconds: 600)), decoration: BoxDecoration(shape: BoxShape.circle,
                   color: [tone.c1, tone.c2, tone.c3, tone.c4][i % 4],
                   // .storyring: box-shadow -10px 14px 0 rgba(16,40,120,.10)
                   boxShadow: const [BoxShadow(color: Color(0x1A102878), offset: Offset(-10, 14))])),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+              padding: EdgeInsets.fromLTRB(20, 16 + safe.top, 20, 28 + safe.bottom),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: height - 44),
+                constraints: BoxConstraints(minHeight: height - 44 - safe.vertical),
                 child: IntrinsicHeight(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
                     for (var i = 0; i < slides.length; i++) ...[
@@ -527,7 +556,8 @@ class _CreditStoriesScreenState extends ConsumerState<CreditStoriesScreen> with 
                     // p.mono inside .story takes `.story p` (17px, line 1.5) with the mono face and b800
                     Expanded(child: Text.rich(TextSpan(style: PaType.monoLabel(size: 17, color: Pa.b800, weight: FontWeight.w500), children: [
                       TextSpan(text: '${st('title').toUpperCase()} · '),
-                      TextSpan(text: '${_index + 1}/${slides.length}', style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+                      WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic,
+                          child: AnimatedNumberText('${_index + 1}/${slides.length}', style: PaType.monoLabel(size: 17, color: Pa.b800, weight: FontWeight.w500))),
                     ]))),
                     PaIconButton('close', label: st('close'), onTap: _close),
                   ]),
@@ -536,7 +566,7 @@ class _CreditStoriesScreenState extends ConsumerState<CreditStoriesScreen> with 
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: Pa.shadow),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(Dict.interpolate(str(slide['big']), values), style: PaType.disp(84, height: 1, tracking: -.04)),
+                      AnimatedNumberText(Dict.interpolate(str(slide['big']), values), style: PaType.disp(84, height: 1, tracking: -.04)),
                       const SizedBox(height: 14),
                       Text(str(slide['title']), style: PaType.disp(34, height: 1)),
                       const SizedBox(height: 14),
@@ -553,21 +583,20 @@ class _CreditStoriesScreenState extends ConsumerState<CreditStoriesScreen> with 
               ),
             ),
             // .tap: the left and right 40% between the bars and the buttons
-            Positioned(left: 0, top: 60, bottom: 110, width: w * .4, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _go((_index - 1).clamp(0, last))))),
-            Positioned(right: 0, top: 60, bottom: 110, width: w * .4, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: next))),
+            Positioned(left: 0, top: 60 + safe.top, bottom: 110 + safe.bottom, width: w * .4, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _go((_index - 1).clamp(0, last))))),
+            Positioned(right: 0, top: 60 + safe.top, bottom: 110 + safe.bottom, width: w * .4, child: PressScale(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: next))),
           ]),
         ),
       );
     });
 
-    // Match the mobile story on the site while keeping the actions above the native tab bar.
-    return LayoutBuilder(builder: (_, area) {
-      final viewportRoom = mq.size.height - 176 - mq.padding.bottom;
-      final available = area.maxHeight - bar;
-      final room = viewportRoom < available ? viewportRoom : available;
-      final height = wide ? 640.0 : room < 560 ? 560.0 : room;
-      return PaPage(padding: wide ? null : EdgeInsets.only(bottom: bar), gap: 0, children: [story(height)]);
-    });
+    return Material(
+      color: wide ? Pa.ground : tone.from,
+      child: LayoutBuilder(builder: (_, area) {
+        if (wide) return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: story(640))));
+        return SingleChildScrollView(child: story(area.maxHeight < 560 ? 560 : area.maxHeight));
+      }),
+    );
   }
 }
 

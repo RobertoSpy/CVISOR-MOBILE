@@ -115,7 +115,10 @@ class WalletCards extends ConsumerWidget {
     final d = ref.watch(dictProvider);
     final cards = rewards.where((r) => r['card'] != null).toList();
     if (cards.isEmpty) return PaCard(pad: true, child: Text(d.s('credits.walletEmpty'), style: PaType.sub.copyWith(fontSize: 14)));
-    return SizedBox(
+    // A card bought or used up grows or shrinks the stack in place.
+    return AnimatedContainer(
+      duration: Motion.of(context, Motion.base),
+      curve: Motion.curve,
       height: 176 + (cards.length - 1) * 48,
       child: Stack(children: [
         for (final (i, r) in cards.indexed) Positioned(
@@ -414,10 +417,8 @@ class _RewardPassState extends ConsumerState<_RewardPass> with WidgetsBindingObs
           const SizedBox(height: 10),
           Row(mainAxisSize: MainAxisSize.min, children: [const PaIcon('pin', size: 14, color: Pa.soft), const SizedBox(width: 4), Flexible(child: Text(str(partner['address']), style: PaType.hint))]),
         ],
-        if (_error.isNotEmpty || expired) ...[
-          const SizedBox(height: 10),
-          PaButton(p('refresh'), icon: 'clock', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _refresh),
-        ],
+        ExpandableSection(open: _error.isNotEmpty || expired, child: Center(child: Padding(padding: const EdgeInsets.only(top: 10),
+            child: PaButton(p('refresh'), icon: 'clock', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _refresh)))),
       ]),
       Text(p('hint'), textAlign: TextAlign.center, style: PaType.hint),
       PaButton(p('done'), size: PaBtnSize.lg, block: true, onTap: () => Navigator.of(context).pop()),

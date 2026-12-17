@@ -1,3 +1,4 @@
+import 'core/app_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,7 +37,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     if (!_authPaths.contains(router.state.uri.path)) router.go('/login?redirect=${Uri.encodeQueryComponent(here)}');
   };
 
-  router = GoRouter(
+  router = AppRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/',
     refreshListenable: listenable,
@@ -64,8 +65,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
       }
       // middleware.ts:135-137 + redirectByRole: a signed-in user on /login, /register* or /forgot-password
-      // goes to a safe ?redirect, else to the role's home.
-      if (user != null && (path == '/login' || path == '/forgot-password' || path == '/register' || path.startsWith('/register/'))) {
+      // goes to a safe ?redirect, else to the role's home (except /forgot-password?from=settings).
+      final forgotFromSettings = path == '/forgot-password' && state.uri.queryParameters['from'] == 'settings';
+      if (user != null && !forgotFromSettings && (path == '/login' || path == '/forgot-password' || path == '/register' || path.startsWith('/register/'))) {
         return safeRedirect(state.uri.queryParameters['redirect'], user.role) ?? roleHome(user.role);
       }
       // middleware.ts: the home page sends a signed-in user straight to their dashboard (also on app start).
@@ -75,7 +77,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (_, _) => const LandingScreen()),
       GoRoute(path: '/splash', builder: (_, _) => const _Splash()),
-      GoRoute(path: '/login', pageBuilder: (c, s) => _fade(s, LoginScreen(redirect: s.uri.queryParameters['redirect'], error: s.uri.queryParameters['error']))),
+      GoRoute(path: '/login', pageBuilder: (c, s) => _slide(s, LoginScreen(redirect: s.uri.queryParameters['redirect'], error: s.uri.queryParameters['error']))),
       GoRoute(path: '/register', pageBuilder: (c, s) => _slide(s, RegisterChoiceScreen(ref: s.uri.queryParameters['ref'], redirect: s.uri.queryParameters['redirect']))),
       GoRoute(path: '/register/cont', pageBuilder: (c, s) => _slide(s, RegisterAccountScreen(ref: s.uri.queryParameters['ref'], redirect: s.uri.queryParameters['redirect'], email: s.uri.queryParameters['email']))),
       GoRoute(path: '/register/verify', pageBuilder: (c, s) => _slide(s, VerifyEmailScreen(email: s.uri.queryParameters['email'], flow: s.uri.queryParameters['flow'], redirect: s.uri.queryParameters['redirect']))),
@@ -102,8 +104,6 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-Page<void> _fade(GoRouterState s, Widget child) => CustomTransitionPage(key: s.pageKey, child: child,
-    transitionsBuilder: (_, a, _, c) => FadeTransition(opacity: a, child: c));
 Page<void> _slide(GoRouterState s, Widget child) => CupertinoPage(key: s.pageKey, child: child);
 
 /// While the session is checked: the bulb on the ground.

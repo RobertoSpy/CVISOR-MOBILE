@@ -174,6 +174,85 @@ class _SlidingTabIndicatorState extends State<SlidingTabIndicator> {
   }
 }
 
+/// Rule 2 for tabs that are not one row (wrapping chips, a grid): the same single indicator, drawn behind the tab
+/// [index] of whatever layout [builder] makes. Wrap tab `i` with `tab(i, child)` and give the tabs no fill of their
+/// own: [tabBackground] draws the resting look under the indicator.
+class SlidingGroup extends StatefulWidget {
+  const SlidingGroup({super.key, required this.index, required this.count, required this.indicator, this.tabBackground, required this.builder});
+  final int index, count;
+  final Decoration indicator;
+  final Decoration? tabBackground;
+  final Widget Function(BuildContext context, Widget Function(int i, Widget child) tab) builder;
+  @override
+  State<SlidingGroup> createState() => _SlidingGroupState();
+}
+
+class _SlidingGroupState extends State<SlidingGroup> {
+  final _root = GlobalKey();
+  late List<GlobalKey> _keys = List.generate(widget.count, (_) => GlobalKey());
+  List<Rect> _rects = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(SlidingGroup old) {
+    super.didUpdateWidget(old);
+    if (old.count != widget.count) _keys = List.generate(widget.count, (_) => GlobalKey());
+    _schedule();
+  }
+
+  void _schedule() => WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+
+  void _measure() {
+    if (!mounted) return;
+    final root = _root.currentContext?.findRenderObject() as RenderBox?;
+    if (root == null || !root.hasSize) return;
+    final rects = <Rect>[];
+    for (final key in _keys) {
+      final box = key.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      rects.add(box.localToGlobal(Offset.zero, ancestor: root) & box.size);
+    }
+    var same = rects.length == _rects.length;
+    for (var i = 0; same && i < rects.length; i++) {
+      same = rects[i] == _rects[i];
+    }
+    if (!same) setState(() => _rects = rects);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final index = widget.index;
+    final rest = widget.tabBackground;
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) { _schedule(); return true; },
+      child: Stack(key: _root, fit: StackFit.passthrough, children: [
+        if (rest != null)
+          for (final r in _rects) Positioned.fromRect(rect: r, child: DecoratedBox(decoration: rest)),
+        if (index >= 0 && index < _rects.length)
+          AnimatedPositioned(
+            key: const ValueKey('indicator'),
+            duration: Motion.of(context, Motion.base),
+            curve: Motion.curve,
+            left: _rects[index].left,
+            top: _rects[index].top,
+            width: _rects[index].width,
+            height: _rects[index].height,
+            child: DecoratedBox(decoration: widget.indicator),
+          ),
+        KeyedSubtree(
+          key: const ValueKey('tabs'),
+          child: widget.builder(context, (i, child) => KeyedSubtree(key: _keys[i], child: SizeChangedLayoutNotifier(child: child))),
+        ),
+      ]),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Rule 3: number counter.
 
@@ -333,29 +412,67 @@ class _AnimatedNumberTextState extends State<AnimatedNumberText> {
 // Rule 4: expanding cards.
 
 /// The part of a card that "show more" reveals: it grows the card already on screen (height and fade), and
-/// closing halfway reverses from the current height.
-class ExpandableSection extends StatelessWidget {
+/// closing halfway reverses from the current height. When settled open, no clip wraps the child so rounded
+/// card shadows stay clean and transparent in the corners.
+class ExpandableSection extends StatefulWidget {
   const ExpandableSection({super.key, required this.open, required this.child, this.alignment = Alignment.topCenter});
   final bool open;
   final Widget child;
   final AlignmentGeometry alignment;
   @override
-  Widget build(BuildContext context) {
+  State<ExpandableSection> createState() => _ExpandableSectionState();
+}
+
+class _ExpandableSectionState extends State<ExpandableSection> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.base, value: widget.open ? 1 : 0);
+
+  @override
+  void didUpdateWidget(ExpandableSection old) {
+    super.didUpdateWidget(old);
+    if (widget.open == old.open) return;
     final d = Motion.of(context, Motion.base);
-    return ClipRect(
-      child: AnimatedSize(
-        duration: d,
-        curve: Motion.curve,
-        alignment: alignment,
-        child: AnimatedOpacity(
-          opacity: open ? 1 : 0,
-          duration: d,
-          curve: Motion.curve,
-          child: open ? child : const SizedBox(width: double.infinity),
-        ),
-      ),
-    );
+    _c.duration = d;
+    if (d == Duration.zero) {
+      _c.value = widget.open ? 1 : 0;
+    } else if (widget.open) {
+      _c.forward();
+    } else {
+      _c.reverse();
+    }
   }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (context, child) {
+          if (_c.isDismissed && !widget.open) return const SizedBox(width: double.infinity, height: 0);
+          if (_c.isCompleted && widget.open) return child!;
+          final t = Motion.curve.transform(_c.value).clamp(0.0, 1.0);
+          return ClipRect(
+            clipper: const _VerticalExpandClipper(),
+            child: Align(
+              alignment: widget.alignment,
+              heightFactor: t,
+              child: Opacity(opacity: t, child: child),
+            ),
+          );
+        },
+      );
+}
+
+class _VerticalExpandClipper extends CustomClipper<Rect> {
+  const _VerticalExpandClipper();
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-48, 0, size.width + 48, size.height);
+  @override
+  bool shouldReclip(_VerticalExpandClipper old) => false;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -430,17 +547,21 @@ class _SpotlightState extends State<Spotlight> {
     return MouseRegion(
       onHover: (e) { if (e.kind == PointerDeviceKind.mouse) setState(() => _at = e.localPosition); },
       onExit: (_) => setState(() => _at = null),
-      child: ClipRRect(
-        borderRadius: widget.borderRadius ?? BorderRadius.zero,
-        child: Stack(children: [
-          widget.child,
-          Positioned.fill(child: IgnorePointer(child: AnimatedOpacity(
-            opacity: at == null ? 0 : 1,
-            duration: Motion.fast,
-            child: at == null ? const SizedBox() : CustomPaint(painter: _SpotPainter(at, widget.color, widget.radius)),
-          ))),
-        ]),
-      ),
+      child: Stack(clipBehavior: Clip.none, children: [
+        widget.child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ClipRRect(
+              borderRadius: widget.borderRadius ?? BorderRadius.zero,
+              child: AnimatedOpacity(
+                opacity: at == null ? 0 : 1,
+                duration: Motion.fast,
+                child: at == null ? const SizedBox() : CustomPaint(painter: _SpotPainter(at, widget.color, widget.radius)),
+              ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -486,6 +607,15 @@ class MorphIcon extends StatelessWidget {
         },
         child: child,
       );
+}
+
+/// Rule 7 for a chevron: closed and open morph into each other. [child] is the closed (downward) icon.
+class MorphChevron extends StatelessWidget {
+  const MorphChevron({super.key, required this.open, required this.child});
+  final bool open;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => MorphIcon(child: RotatedBox(key: ValueKey(open), quarterTurns: open ? 2 : 0, child: child));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -538,11 +668,12 @@ class _ExpandingIconButtonState extends State<ExpandingIconButton> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   widget.icon,
                   AnimatedSize(
-                    duration: d,
-                    curve: Motion.curve,
+                    // Opening is slower and eases in, so the label is seen growing; closing stays quick.
+                    duration: open ? Motion.of(context, const Duration(milliseconds: 450)) : d,
+                    curve: open ? Curves.easeInOutCubic : Motion.curve,
                     child: AnimatedOpacity(
                       opacity: open ? 1 : 0,
-                      duration: d,
+                      duration: open ? Motion.of(context, const Duration(milliseconds: 450)) : d,
                       child: open
                           ? Padding(padding: const EdgeInsets.only(left: 8), child: Text(widget.label, maxLines: 1, softWrap: false, style: widget.labelStyle ?? PaType.text(14, weight: FontWeight.w600)))
                           : const SizedBox.shrink(),
@@ -561,12 +692,15 @@ class _ExpandingIconButtonState extends State<ExpandingIconButton> {
 /// The icon cell of an icon button: on mouse hover and keyboard focus the button widens and [label] fades in
 /// (rule 8). On touch it stays an icon, with the label as a long-press tooltip.
 class RevealLabel extends StatefulWidget {
-  const RevealLabel({super.key, required this.icon, required this.label, required this.size, this.onTap, this.color});
+  const RevealLabel({super.key, required this.icon, required this.label, required this.size, this.onTap, this.color, this.widen = false});
   final Widget icon;
   final String? label;
   final double size;
   final VoidCallback? onTap;
   final Color? color;
+  /// Widens to show its label (an edit pen with room beside it). Otherwise the label is a tooltip over the page, so
+  /// nothing next to the button moves.
+  final bool widen;
   @override
   State<RevealLabel> createState() => _RevealLabelState();
 }
@@ -579,7 +713,7 @@ class _RevealLabelState extends State<RevealLabel> {
     final cell = SizedBox(width: widget.size, height: widget.size, child: Center(child: widget.icon));
     final label = widget.label;
     if (label == null || widget.onTap == null) return cell;
-    final open = _hover || (_focus && FocusManager.instance.highlightMode == FocusHighlightMode.traditional);
+    final open = widget.widen && (_hover || (_focus && FocusManager.instance.highlightMode == FocusHighlightMode.traditional));
     final d = Motion.of(context, Motion.fast);
     return Tooltip(
       message: label,
@@ -594,8 +728,8 @@ class _RevealLabelState extends State<RevealLabel> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             cell,
             Flexible(child: AnimatedSize(
-              duration: d,
-              curve: Motion.curve,
+              duration: open ? Motion.of(context, const Duration(milliseconds: 450)) : d,
+              curve: open ? Curves.easeInOutCubic : Motion.curve,
               alignment: Alignment.centerLeft,
               child: open
                   ? Padding(padding: const EdgeInsets.only(right: 12), child: ExcludeSemantics(child: Text(label,
@@ -641,19 +775,50 @@ class DirectionalSwitcher extends StatefulWidget {
   State<DirectionalSwitcher> createState() => _DirectionalSwitcherState();
 }
 
+class _HorizontalSlideClipper extends CustomClipper<Rect> {
+  const _HorizontalSlideClipper();
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-16, -48, size.width + 16, size.height + 64);
+  @override
+  bool shouldReclip(_HorizontalSlideClipper old) => false;
+}
+
 class _DirectionalSwitcherState extends State<DirectionalSwitcher> {
   int _direction = 1;
+  bool _animating = false;
+  Timer? _settle;
+
   @override
   void didUpdateWidget(DirectionalSwitcher old) {
     super.didUpdateWidget(old);
-    if (widget.index != old.index) _direction = widget.index > old.index ? 1 : -1;
+    if (widget.index != old.index) {
+      _direction = widget.index > old.index ? 1 : -1;
+      _settle?.cancel();
+      final d = Motion.of(context, Motion.base);
+      if (d == Duration.zero) {
+        _animating = false;
+      } else {
+        _animating = true;
+        _settle = Timer(d + const Duration(milliseconds: 40), () {
+          if (mounted) setState(() => _animating = false);
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _settle?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => ClipRect(
+        clipBehavior: _animating ? Clip.hardEdge : Clip.none,
+        clipper: _animating ? const _HorizontalSlideClipper() : null,
         child: AnimatedSwitcher(
           duration: Motion.of(context, Motion.base),
-          layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, fit: StackFit.passthrough, children: [...previous, ?current]),
+          layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, fit: StackFit.passthrough, clipBehavior: Clip.none, children: [...previous, ?current]),
           transitionBuilder: (child, animation) {
             final incoming = child.key == ValueKey(widget.index);
             // The incoming view comes from the side of travel; the outgoing one leaves to the other side.
@@ -815,6 +980,7 @@ class _PresenceState extends State<_Presence> with SingleTickerProviderStateMixi
       animation: _c,
       builder: (_, child) => ClipRect(
         clipBehavior: _c.isCompleted ? Clip.none : Clip.hardEdge,
+        clipper: _c.isCompleted ? null : const _VerticalExpandClipper(),
         child: Align(alignment: Alignment.topCenter, heightFactor: _c.isCompleted ? 1 : curved.value, child: child),
       ),
       child: FadeTransition(opacity: curved, child: ScaleTransition(scale: Tween<double>(begin: 0.96, end: 1).animate(curved), child: widget.child)),
@@ -858,6 +1024,7 @@ class UndoableDelete<K> extends ChangeNotifier {
   final _hidden = <K>{};
   final _pending = <K, (Timer, Future<void> Function())>{};
   final _bars = <K, OverlayEntry>{};
+  final _restores = <K, VoidCallback>{};
   bool _gone = false;
 
   void _closeBar(K key) => _bars.remove(key)?.remove();
@@ -865,8 +1032,9 @@ class UndoableDelete<K> extends ChangeNotifier {
   bool isHidden(K key) => _hidden.contains(key);
   List<T> visible<T>(Iterable<T> items, K Function(T) keyOf) => items.where((i) => !_hidden.contains(keyOf(i))).toList();
 
-  void remove(BuildContext context, K key, {required String message, required Future<void> Function() commit, void Function(Object error)? onError, String? undoLabel}) {
+  void remove(BuildContext context, K key, {required String message, required Future<void> Function() commit, void Function(Object error)? onError, String? undoLabel, VoidCallback? restore, bool releaseOnCommit = false}) {
     if (_pending.containsKey(key)) return;
+    if (restore != null) _restores[key] = restore;
     _hidden.add(key);
     notifyListeners();
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -875,8 +1043,13 @@ class UndoableDelete<K> extends ChangeNotifier {
       if (entry == null) return;
       entry.$1.cancel();
       _closeBar(key);
+      _restores.remove(key);
       try {
         await commit();
+        if (releaseOnCommit) {
+          _hidden.remove(key);
+          if (!_gone) notifyListeners();
+        }
       } catch (e) {
         _hidden.remove(key);
         if (!_gone) notifyListeners();
@@ -914,6 +1087,7 @@ class UndoableDelete<K> extends ChangeNotifier {
     entry.$1.cancel();
     _closeBar(key);
     _hidden.remove(key);
+    _restores.remove(key)?.call();
     notifyListeners();
   }
 

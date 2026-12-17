@@ -11,6 +11,7 @@ import '../../core/ui/custom_select.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/ui/motion.dart';
 import '../organization/org_b_team.dart';
 import '../organization/org_b_admin.dart' show OrgBRegisterScreen;
 import '../routes.dart';
@@ -364,7 +365,11 @@ class _RegistryHubState extends State<RegistryHub> {
         section: section, onSection: _go,
       ),
       // The key drops a panel's forms and filters when the zone or the section changes.
-      RegLines(child: KeyedSubtree(key: ValueKey('$zone-$section'), child: body)),
+      // Rule 9: a later place or section comes in from the right, an earlier one from the left.
+      RegLines(child: DirectionalSwitcher(
+        index: zones.indexWhere((z) => z.$1 == zone) * 100 + (members.indexOf(section) + 1),
+        child: KeyedSubtree(key: ValueKey('$zone-$section'), child: body),
+      )),
     ]);
   }
 }
@@ -397,7 +402,7 @@ class _TeamTasks extends StatefulWidget {
 class _TeamTasksState extends State<_TeamTasks> {
   String _scope = 'team';
   @override
-  Widget build(BuildContext context) => TaskList(key: ValueKey(_scope), access: widget.access, scope: _scope,
+  Widget build(BuildContext context) => TaskList(access: widget.access, scope: _scope,
       segment: widget.access.isOrg ? null : PaSegmented(items: const ['Ale mele', 'Ale echipei'], index: _scope == 'mine' ? 0 : 1,
           onChanged: (i) => setState(() => _scope = i == 0 ? 'mine' : 'team')));
 }
@@ -418,8 +423,11 @@ class _TeamApprovalsState extends State<_TeamApprovals> {
   Widget build(BuildContext context) => RegCol(gap: 14, [
         const RegHead('De aprobat'),
         PaSegmented(items: const ['De aprobat', 'Toate'], index: _scope == 'queue' ? 0 : 1, onChanged: (i) => setState(() => _scope = i == 0 ? 'queue' : 'all')),
-        if (_scope == 'all') RegFilter('Stare', value: _status, options: [('', 'Toate'), ...optionsOf(hoursStatusLabels)], onChanged: (v) => setState(() => _status = v)),
-        HoursList(access: widget.access, scope: _scope, status: _scope == 'all' && _status.isNotEmpty ? _status : null),
+        ExpandableSection(open: _scope == 'all', child: RegFilter('Stare', value: _status, options: [('', 'Toate'), ...optionsOf(hoursStatusLabels)], onChanged: (v) => setState(() => _status = v))),
+        DirectionalSwitcher(
+          index: _scope == 'queue' ? 0 : 1,
+          child: HoursList(access: widget.access, scope: _scope, status: _scope == 'all' && _status.isNotEmpty ? _status : null),
+        ),
       ]);
 }
 
