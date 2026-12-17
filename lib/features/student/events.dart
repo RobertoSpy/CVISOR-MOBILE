@@ -120,11 +120,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     }
   }
 
-  Future<void> _load({bool reset = false}) async {
-    if (reset) _page = 1;
-    final page = _page;
-    final r = ++_req;
-    setState(() { _loading = true; _error = false; });
+  Map<String, Object?> _eventQuery(int page) {
     final types = _category.where((x) => x != 'program' && x != 'all').toList();
     final q = <String, Object?>{
       'limit': 12, 'page': page,
@@ -138,6 +134,35 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
       if (_org != null) 'orgId': _org!.id,
       if (_followedOnly) 'following': 'true',
     };
+    return q;
+  }
+
+  // Under "saved only", an unsaved event leaves once the server said so; the empty card waits for it to be gone.
+  bool _emptying = false;
+  Future<void> _dropUnsaved(Object? id) async {
+    if (!mounted || !_savedOnly) return;
+    final more = _items.length < _total;
+    setState(() {
+      _emptying = true;
+      _items = _items.where((o) => o['id'] != id).toList();
+      if (_total > 0) _total--;
+    });
+    Future.delayed(const Duration(milliseconds: 320), () { if (mounted) setState(() => _emptying = false); });
+    if (!more) return;
+    // With more pages on the server, the next event moved up into the pages already shown: fetch it.
+    try {
+      final res = await api.get('/api/students/opportunities', _eventQuery(_page));
+      final rows = res is List ? asList(res) : asList(asMap(res)['items']);
+      if (mounted && _savedOnly) setState(() => _items = [..._items, ...rows.where((x) => x['id'] != id && !_items.any((p) => p['id'] == x['id']))]);
+    } catch (_) {/* "see more" still brings it */}
+  }
+
+  Future<void> _load({bool reset = false}) async {
+    if (reset) _page = 1;
+    final page = _page;
+    final r = ++_req;
+    setState(() { _loading = true; _error = false; });
+    final q = _eventQuery(page);
     try {
       final res = await api.get('/api/students/opportunities', q);
       if (r != _req || !mounted) return;
@@ -211,14 +236,14 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
           LoadError(message: d.s('$e.loadFailed'), onRetry: () => _load(reset: true))
         else if (_loading && _page == 1)
           Column(children: [for (var i = 0; i < 3; i++) ...[if (i > 0) const SizedBox(height: 12), const PaSkeleton(height: 230)]])
-        else if (_items.isEmpty)
+        else if (_items.isEmpty && !_emptying)
           PaCard(pad: true, child: Column(children: [
             Text(_savedOnly && _debounced.isEmpty && _eventFilterCount == 0 && _when.isEmpty ? d.s('$e.emptySaved') : d.s('$e.empty'), textAlign: TextAlign.center, style: PaType.title),
             if (_eventFilterCount > 0 || _debounced.isNotEmpty || _when.isNotEmpty || _savedOnly) ...[const SizedBox(height: 10), PaButton(d.s('$e.clear'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _clearEvents)],
           ]))
         else ...[
           AnimatedReorderList<Map<String, dynamic>>(items: _items, keyOf: (o) => '${o['id']}', spacing: 12,
-              itemBuilder: (context, opp) => PaRise(index: _items.indexOf(opp).clamp(0, 1000) % 4, child: StudentEventCard(opp: opp))),
+              itemBuilder: (context, opp) => PaRise(index: _items.indexOf(opp).clamp(0, 1000) % 4, child: StudentEventCard(opp: opp, onUnsaved: () => _dropUnsaved(opp['id'])))),
           if (_items.length < _total) PaButton(d.s('$e.more'), kind: PaBtnKind.soft, onTap: _loading ? null : () { _page++; _load(); }),
         ],
       ];

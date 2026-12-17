@@ -34,8 +34,13 @@ class SavedEvents extends Notifier<Set<int>?> {
 
   bool isSaved(Object id) => state?.contains(toInt(id)) ?? false;
 
-  Future<void> toggle(Object id, String failed) async {
+  /// A heart waiting for its answer ignores further taps.
+  final _inFlight = <int>{};
+
+  /// Answers true only once the server confirmed the change.
+  Future<bool> toggle(Object id, String failed) async {
     final n = toInt(id);
+    if (!_inFlight.add(n)) return false;
     final was = isSaved(n);
     final before = state ?? <int>{};
     state = was ? ({...before}..remove(n)) : {n, ...before};
@@ -45,9 +50,13 @@ class SavedEvents extends Notifier<Set<int>?> {
       } else {
         await api.post('/api/students/saved-opportunities/$n');
       }
+      return true;
     } catch (_) {
       state = before;
       toast(failed, error: true);
+      return false;
+    } finally {
+      _inFlight.remove(n);
     }
   }
 }
@@ -83,7 +92,9 @@ int? _programWeeks(dynamic start, dynamic end) {
 
 /// StudentEventCard: an event in the student's lists, its cover with flags, when, who, where, what it gives.
 class StudentEventCard extends ConsumerWidget {
-  const StudentEventCard({super.key, required this.opp, this.href});
+  const StudentEventCard({super.key, required this.opp, this.href, this.onUnsaved});
+  /// Called after the server confirmed that the heart was taken off.
+  final VoidCallback? onUnsaved;
   final Map<String, dynamic> opp;
   final String? href;
 
@@ -126,7 +137,10 @@ class StudentEventCard extends ConsumerWidget {
         Positioned(right: 12, bottom: 12, child: Semantics(
           button: true, selected: saved, label: saved ? d.s('$e.unsave') : d.s('$e.save'),
           child: PaPressable(
-            onTap: () => ref.read(savedEventsProvider.notifier).toggle(opp['id'], d.s('$e.saveFailed')), scale: .9,
+            onTap: () async {
+              final done = await ref.read(savedEventsProvider.notifier).toggle(opp['id'], d.s('$e.saveFailed'));
+              if (done && saved) onUnsaved?.call();
+            }, scale: .9,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
