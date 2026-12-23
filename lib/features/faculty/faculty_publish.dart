@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api.dart';
 import '../../core/files.dart';
+import '../../core/format.dart';
 import '../../core/i18n.dart';
+import '../../core/numbers.dart';
+import '../../core/ui/address_field.dart';
+import '../common/profile_editor.dart' show paFieldDecoration, paFieldStyle;
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/cover.dart';
@@ -107,18 +111,18 @@ Map<String, dynamic> buildPayload(Map<String, dynamic> f, List<(String, String)>
   final type = str(f['type']).isNotEmpty ? str(f['type']) : _announcement;
   final ann = type == _announcement;
   final tags = str(f['tags']).split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
-  num? n(Object? v) => str(v).trim().isEmpty ? null : num.tryParse(str(v).trim());
   String? orNull(Object? v) => str(v).trim().isEmpty ? null : str(v).trim();
   return {
     'title': str(f['title']).trim(),
     'type': type,
     'description': str(f['description']).trim(),
     'location': orNull(f['location']),
+    'locationToken': ?addressToken(str(f['location'])),
     if (str(f['city']).isNotEmpty) 'city': f['city'],
     'deadline': str(f['deadline']).isEmpty ? null : f['deadline'],
-    'duration_hours': ann ? null : n(f['duration_hours']),
-    'available_spots': ann ? null : n(f['available_spots']),
-    'price': ann ? 0 : (n(f['price']) ?? 0),
+    'duration_hours': ann ? null : parseNumber(f['duration_hours']),
+    'available_spots': ann ? null : parseNumber(f['available_spots']),
+    'price': ann ? 0 : (parseNumber(f['price']) ?? 0),
     'banner_image': orNull(f['banner_image']),
     'banner_original': orNull(f['banner_original']),
     'promo_video': orNull(f['promo_video']),
@@ -248,6 +252,10 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
   Future<void> _submit(Dict d) async {
     final gaps = <String>{for (final s in _steps.where((s) => s != 'pick')) ..._missing(s, d)};
     if (gaps.isNotEmpty) { toast(d.t('orgApp.publish.missing', {'fields': gaps.join(', ')}), error: true); return; }
+    if (_type == _event || _facOneDay(_f)) {
+      final numbers = eventNumbersProblem(price: str(_f['price']), spots: str(_f['available_spots']), hours: str(_f['duration_hours']));
+      if (numbers != null) { toast(numbers, error: true); return; }
+    }
     setState(() => _submitting = true);
     final ok = await widget.submit(_f, [for (final (a, b) in _agenda) (a.text, b.text)], [for (final (a, b) in _faq) (a.text, b.text)]);
     if (!mounted) return;
@@ -342,19 +350,21 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
 
     Widget lbl(String t) => Text(t, style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink));
     Widget input(String key, {String? hint, int? max, TextInputType? keyboard, int lines = 1}) =>
-        FacInput(controller: _c(key), hint: hint, maxLength: max, keyboard: keyboard, lines: lines, enabled: !_submitting);
+        FacInput(controller: _c(key), hint: hint, maxLength: max, keyboard: keyboard, formatters: key == 'price' ? decimalNumberOnly : keyboard == TextInputType.number ? wholeNumberOnly : null, lines: lines, enabled: !_submitting);
     final oneDay = _facOneDay(_f);
     final dayIso = str(_f['event_start_date']);
     final deadlineField = FacField(label: deadlineLabel, hint: oneDay ? p('deadlineHint') : null, child: FacDateField(value: str(_f['deadline']), title: deadlineLabel, isRequired: true,
-        min: _create ? DateTime.now().toIso8601String().substring(0, 10) : null, max: oneDay && dayIso.isNotEmpty ? dayIso : null, onChanged: (v) => _set('deadline', v)));
+        min: _create ? bucharestDay() : null, max: oneDay && dayIso.isNotEmpty ? dayIso : null, onChanged: (v) => _set('deadline', v)));
     // PaPublishFlow setEventDay: the day first fills the deadline; moving the day before the deadline pulls it along.
     final eventDayField = FacField(label: p('eventDay'), child: FacDateField(value: dayIso, title: p('eventDay'), isRequired: true,
-        min: _create ? DateTime.now().toIso8601String().substring(0, 10) : null, onChanged: (v) {
+        min: _create ? bucharestDay() : null, onChanged: (v) {
           final dl = str(_f['deadline']).length >= 10 ? str(_f['deadline']).substring(0, 10) : str(_f['deadline']);
           _set('event_start_date', v);
           if (dl.isEmpty || (v.isNotEmpty && dl.compareTo(v) > 0)) _set('deadline', v);
         }));
-    final locationField = FacField(label: p('location'), child: input('location', hint: p('locationPh'), max: 255));
+    final locationField = FacField(label: p('location'), child: PaAddressField(
+        controller: _c('location'), title: p('location'), city: () => str(_f['city']), allowOnline: true, enabled: !_submitting,
+        style: paFieldStyle, decoration: paFieldDecoration(hint: p('locationPh'))));
     final cityField = FacField(label: p('city'), hint: p('cityHint'),
         child: FacCitySelect(value: str(_f['city']), placeholder: p('cityPh'), onChanged: (v) => _set('city', v)));
     final titleField = FacField(label: p('title'), child: input('title', hint: p('titlePh'), max: 200));
@@ -363,8 +373,8 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     final tagsField = FacField(label: p('tags'), hint: p('tagsHint'), child: input('tags', hint: p('tagsPh'), max: 300));
     final audienceField = FacField(label: p('audience'), child: PaSegmented(items: [p('audienceAll'), p('audienceStudents')], index: audienceStudents ? 1 : 0,
         onChanged: (i) => _set('audience', i == 1 ? 'students' : 'all')));
-    final priceField = FacField(label: p('price'), hint: p('priceHint'), child: input('price', hint: '0', keyboard: TextInputType.number));
-    final spotsField = FacField(label: p('spots'), hint: p('spotsHint'), child: input('available_spots', hint: p('spotsPh'), keyboard: TextInputType.number));
+    final priceField = FacField(label: p('price'), hint: p('priceHint'), child: input('price', hint: '0', max: 9, keyboard: const TextInputType.numberWithOptions(decimal: true)));
+    final spotsField = FacField(label: p('spots'), hint: p('spotsHint'), child: input('available_spots', hint: p('spotsPh'), max: 6, keyboard: TextInputType.number));
     final externalField = FacField(label: p('external'), child: input('cta_url', hint: p('externalPh'), max: 500, keyboard: TextInputType.url));
 
     Widget roleRow(String role, String path) {

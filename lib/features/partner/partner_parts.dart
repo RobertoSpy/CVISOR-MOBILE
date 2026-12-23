@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
+import '../common/reward_benefit.dart';
 import 'partner_shell.dart';
 import '../../core/ui/motion.dart';
 /// PartnerHeader (frontend/src/features/rewards/partner/PartnerParts.tsx):
@@ -40,7 +41,7 @@ class PartnerHeader extends ConsumerWidget {
       if (logoUrl.isNotEmpty)
         ClipRRect(
           borderRadius: BorderRadius.circular(16),
-          child: Image.network(mediaUrl(logoUrl), width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback()),
+          child: avatarImage(logoUrl, size: 48, fallback: fallback()),
         )
       else
         fallback(),
@@ -140,7 +141,7 @@ class RecentUses extends ConsumerWidget {
                 ),
                 const SizedBox(width: 12),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('-${toInt(recent[i]['percent'])}%', style: PaType.text(14, weight: FontWeight.w700, color: Pa.e700, height: 1.4)),
+                  Text(benefitLabel(recent[i]['percent'], recent[i]['price']), style: PaType.text(14, weight: FontWeight.w700, color: Pa.e700, height: 1.4)),
                   Text(fmtDate(recent[i]['redeemed_at'], 'd MMM, HH:mm', 'ro', capitalize: false),
                       style: PaType.text(12, color: const Color(0xFF64748B), height: 1.35)),
                 ]),

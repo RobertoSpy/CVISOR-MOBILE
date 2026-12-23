@@ -63,6 +63,13 @@ void main() {
     expect(payload['social'], {'instagram': 'https://instagram.com/test'});
   });
   group('i18n', () {
+    test('a counted noun is singular after 1', () {
+      expect(Dict.interpolate('{n} organizații', {'n': 1}), '1 organizație');
+      expect(Dict.interpolate('{n} organizații', {'n': 2}), '2 organizații');
+      expect(Dict.interpolate('Expiră în {n} zile', {'n': 1}), 'Expiră în 1 zi');
+      expect(Dict.interpolate('{n} zile', {'n': 11}), '11 zile');
+    });
+
     test('interpolate fills {placeholders} and keeps unknown ones', () {
       expect(Dict.interpolate('Bună, {name}!', {'name': 'Ana'}), 'Bună, Ana!');
       expect(Dict.interpolate('{a} și {b}', {'a': 1}), '1 și {b}');
@@ -124,7 +131,8 @@ void main() {
 
   group('API errors (interceptors.ts extractErrorMessage)', () {
     test('field errors are listed after the message', () {
-      expect(extractErrorMessage({'message': 'Invalid', 'errors': [{'field': 'email', 'message': 'required'}]}), 'Invalid (email: required)');
+      expect(extractErrorMessage({'message': 'Invalid', 'errors': [{'field': 'email', 'message': 'required'}]}), 'email: required');
+      expect(extractErrorMessage({'message': 'Date invalide', 'errors': [{'field': 'deadline', 'message': 'Data limită nu este o dată validă.'}]}), 'Data limită nu este o dată validă.');
       expect(extractErrorMessage({'error': 'Nope'}), 'Nope');
       expect(extractErrorMessage('x'), 'Something went wrong');
     });

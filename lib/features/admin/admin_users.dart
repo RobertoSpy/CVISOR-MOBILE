@@ -126,15 +126,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         return;
       }
       final rawUsers = asList(r['users']);
-      final wantVerified = _filter == 'verified_student';
-      final filteredUsers = (_filter == 'student' || _filter == 'verified_student')
-          ? rawUsers.where((u) => str(u['role']) == 'student' && truthy(u['is_verified_student']) == wantVerified).toList()
-          : rawUsers;
       setState(() {
-        _users = filteredUsers;
-        _total = filteredUsers.length != rawUsers.length
-            ? filteredUsers.length
-            : toInt(asMap(r['pagination'])['total'], rawUsers.length);
+        _users = rawUsers;
+        _total = toInt(asMap(r['pagination'])['total'], rawUsers.length);
         _counts = r['counts'] is Map ? asMap(r['counts']) : null;
         _totalPages = toInt(
           asMap(r['pagination'])['totalPages'],
@@ -585,6 +579,9 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
             if (role == 'organization')
               AkRow(onTap: openOpportunities, leading: const AkIco('Compass3Line'), title: 'Oportunitățile lor',
                   sub: opportunities.length == 1 ? '1 publicată' : '${opportunities.length} publicate', chevron: true),
+            if (role == 'organization' && truthy(asMap(user['profileData'])['is_verified']))
+              AkRow(onTap: () => context.push('/admin/publish?org=${user['id']}'), leading: const AkIco('AddLine', tone: AkTone.em), title: 'Publică pentru ei',
+                  sub: 'Un eveniment sau un anunț, în numele lor', chevron: true),
           ]),
         ]),
       if (manage && role == 'student')

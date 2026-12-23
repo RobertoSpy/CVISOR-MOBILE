@@ -291,6 +291,7 @@ class _BlockEditorSheetState extends State<_BlockEditorSheet> {
           label: 'Textul paragrafului',
           controller: _ctrl,
           maxLines: 6,
+          maxLength: 4000,
         ),
         if (widget.fields.isNotEmpty)
           CustomSelect(

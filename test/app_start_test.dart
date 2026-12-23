@@ -107,7 +107,7 @@ void main() {
     });
   }
 
-  for (final MapEntry(key: role, value: tab) in {'student': 'Evenimente', 'admin': 'Utilizatori', 'partner': 'Statistici'}.entries) {
+  for (final MapEntry(key: role, value: tab) in {'student': 'Descoperă', 'admin': 'Utilizatori', 'partner': 'Statistici'}.entries) {
     testWidgets('$role: the bottom bar stays under the keyboard', (tester) async {
       Api.I = _phone(() => {'user': {'id': 1, 'role': role, 'email': 'x@cvisor.test'}});
       await _openApp(tester, inspect: () async {

@@ -1,3 +1,8 @@
+import 'package:flutter/services.dart' show TextInputFormatter;
+import '../../core/format.dart';
+import '../../core/numbers.dart';
+import '../../core/ui/address_field.dart';
+import '../common/profile_editor.dart' show paFieldDecoration, paFieldStyle;
 import '../../core/ui/motion.dart';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -185,11 +190,28 @@ bool _checkTags(String tags) {
   return false;
 }
 
+/// A whole number typed by hand, between two limits.
+bool _within(String typed, int min, int max) {
+  final n = int.tryParse(typed.trim());
+  return n != null && n >= min && n <= max;
+}
+
+bool _checkNumbers(OaForm f) {
+  final problem = eventNumbersProblem(price: f.price, spots: f.availableSpots, hours: f.durationHours);
+  if (problem != null) toast(problem, error: true);
+  return problem == null;
+}
+
 bool _isProgram(OaForm f) => f.isProgram && f.type == 'autodezvoltare';
 /// opportunity.ts hasEventDay: a one-day workshop or party has its own day; the deadline then only closes sign-ups.
 bool _oneDay(OaForm f) => !f.isProgram && (f.type == 'autodezvoltare' || f.type == 'petrecere');
 
 bool _checkProgramDates(OaForm f) {
+  if (_oneDay(f)) {
+    if (f.eventStart.isEmpty) { toast('Alege data evenimentului.', error: true); return false; }
+    if (f.deadline.isNotEmpty && oaDay(f.deadline).compareTo(f.eventStart) > 0) { toast('Înscrierile trebuie să se închidă cel târziu în ziua evenimentului.', error: true); return false; }
+    return true;
+  }
   if (!_isProgram(f)) return true;
   if (f.eventStart.isEmpty || f.eventEnd.isEmpty) { toast('Alege prima și ultima zi a programului.', error: true); return false; }
   if (f.eventEnd.compareTo(f.eventStart) <= 0) { toast('Programul trebuie să se termine după prima zi.', error: true); return false; }
@@ -197,13 +219,7 @@ bool _checkProgramDates(OaForm f) {
   return true;
 }
 
-bool _deadlineInPast(String deadline) {
-  if (deadline.isEmpty) return false;
-  final d = DateTime.tryParse(oaDay(deadline));
-  if (d == null) return false;
-  final now = DateTime.now();
-  return DateTime(d.year, d.month, d.day, 23, 59, 59, 999).isBefore(DateTime(now.year, now.month, now.day));
-}
+bool _deadlineInPast(String deadline) => deadline.isNotEmpty && oaDay(deadline).compareTo(bucharestDay()) < 0;
 
 /// The payload of a create (`edit: false`) or an edit, as handleSubmit / handleEditSubmit build it.
 Map<String, dynamic> _payload(OaForm f, {required bool edit}) {
@@ -211,7 +227,7 @@ Map<String, dynamic> _payload(OaForm f, {required bool edit}) {
   final desc = f.description;
   final noHours = f.type == 'recrutare' || f.type == 'petrecere';
   final out = <String, dynamic>{
-    'title': f.title, 'deadline': f.deadline, 'location': f.location, 'banner_image': f.bannerImage, 'promo_video': f.promoVideo,
+    'title': f.title, 'deadline': f.deadline, 'location': f.location, 'locationToken': ?addressToken(f.location), 'banner_image': f.bannerImage, 'promo_video': f.promoVideo,
     if (f.bannerOriginal != null) 'banner_original': f.bannerOriginal,
     'recruiting_roles': f.roles, 'departmentIds': f.departmentIds, 'agenda': [
       for (final a in f.agenda) if (a.$1.trim().isNotEmpty || a.$2.trim().isNotEmpty) {'time': a.$1.trim(), 'title': a.$2.trim()},
@@ -228,16 +244,16 @@ Map<String, dynamic> _payload(OaForm f, {required bool edit}) {
     if (f.audience != null) 'audience': f.audience,
     if (f.ctaUrl.isNotEmpty) 'cta_url': f.ctaUrl,
     if (f.city.isNotEmpty) 'city': f.city,
-    if (!noHours && f.durationHours.isNotEmpty) 'duration_hours': num.tryParse(f.durationHours),
+    if (!noHours && f.durationHours.isNotEmpty) 'duration_hours': parseNumber(f.durationHours),
   };
   if (out['type'] == null) out.remove('type');
   if (edit) {
-    if (f.price.isNotEmpty) out['price'] = num.tryParse(f.price);
-    if (f.availableSpots.isNotEmpty) out['available_spots'] = num.tryParse(f.availableSpots);
+    if (f.price.isNotEmpty) out['price'] = parseNumber(f.price);
+    if (f.availableSpots.isNotEmpty) out['available_spots'] = parseNumber(f.availableSpots);
     if (desc.length >= 10) out['description'] = desc;
   } else {
-    out['price'] = f.price.isEmpty ? 0 : num.tryParse(f.price);
-    out['available_spots'] = f.availableSpots.isEmpty ? null : num.tryParse(f.availableSpots);
+    out['price'] = f.price.isEmpty ? 0 : parseNumber(f.price);
+    out['available_spots'] = f.availableSpots.isEmpty ? null : parseNumber(f.availableSpots);
     final d = desc.trim().length >= _minDescription
         ? desc
         : (f.type == 'recrutare' && desc.trim().isEmpty
@@ -270,14 +286,15 @@ Map<String, dynamic> _seriesInput(OaForm f) {
     'title': f.title.trim(),
     if (description.isNotEmpty) 'description': description,
     if (location.isNotEmpty) 'location': location,
-    'duration_hours': num.tryParse(f.durationHours),
+    'locationToken': ?addressToken(location),
+    'duration_hours': parseNumber(f.durationHours),
     'agenda': [
       for (final a in f.agenda) if (a.$1.trim().isNotEmpty || a.$2.trim().isNotEmpty) {'time': a.$1.trim(), 'title': a.$2.trim()},
     ],
     'frequency': f.repeatFrequency,
     'starts_on': oaDay(f.deadline),
     'until_date': f.repeatEnd == 'date' && f.repeatUntil.isNotEmpty ? f.repeatUntil : null,
-    'max_count': f.repeatEnd == 'count' ? num.tryParse(f.repeatCount) : null,
+    'max_count': f.repeatEnd == 'count' ? parseNumber(f.repeatCount) : null,
   };
 }
 
@@ -297,7 +314,7 @@ Future<Map<String, dynamic>?> oaCreateEvent(OaForm f, {void Function(List<Map<St
     }
   }
   final payload = _payload(f, edit: false);
-  if (!_checkProgramDates(f) || !_checkTags(f.tags)) return null;
+  if (!_checkProgramDates(f) || !_checkNumbers(f) || !_checkTags(f.tags)) return null;
   if (payload['description'] == null) {
     toast('Descrierea trebuie să aibă minim $_minDescription de caractere: ce se întâmplă, cât durează și ce primesc participanții.', error: true);
     return null;
@@ -336,7 +353,7 @@ Future<Map<String, dynamic>?> oaUpdateEvent(Object id, OaForm f, {Map<String, dy
   final stopSeries = f.seriesId != null && !f.repeat ? f.seriesId : null;
   final startSeries = f.seriesId == null && f.type == 'sedinta' && f.repeat ? _seriesInput(f) : null;
   final payload = _payload(f, edit: true);
-  if (!_checkProgramDates(f) || !_checkTags(f.tags)) return null;
+  if (!_checkProgramDates(f) || !_checkNumbers(f) || !_checkTags(f.tags)) return null;
   try {
     var data = asMap(await api.put('/api/organizations/opportunities/$id', payload));
     if (stopSeries != null) {
@@ -645,9 +662,9 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
       if (key != 'period' && f.location.trim().isEmpty) out.add(d.t('$p.fieldLocation'));
       if (f.isProgram && f.type == 'autodezvoltare' && (f.eventStart.isEmpty || f.eventEnd.isEmpty)) out.add(d.t('$p.fieldProgram'));
       // A meeting's length is what the volunteers present get as hours.
-      if (key == 'when' && isMeeting && !((num.tryParse(f.durationHours) ?? 0) > 0)) out.add(d.t('$p.fieldMeetingDuration'));
+      if (key == 'when' && isMeeting && !_within(f.durationHours, 1, 24)) out.add(d.t('$p.fieldMeetingDuration'));
       if (key == 'when' && _repeats && f.repeatEnd == 'date' && f.repeatUntil.isEmpty) out.add(d.t('$msCopy.until'));
-      if (key == 'when' && _repeats && f.repeatEnd == 'count' && !((num.tryParse(f.repeatCount) ?? 0) >= 1)) out.add(d.t('$msCopy.count'));
+      if (key == 'when' && _repeats && f.repeatEnd == 'count' && !_within(f.repeatCount, 1, 200)) out.add(d.t('$msCopy.count'));
     }
     if (['about', 'content', 'agenda'].contains(key)) {
       if (f.title.trim().length < 3) out.add(d.t('$p.fieldTitle'));
@@ -719,7 +736,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
         ExpandableSection(open: f.repeatEnd == 'date', child: labelled(d.t('$msCopy.until'), _DateField(value: f.repeatUntil, min: f.deadline.isNotEmpty ? oaDay(f.deadline) : todayIso, required: true,
             title: d.t('$msCopy.until'), enabled: !submitting, onChanged: (v) { f.repeatUntil = v; f.changed(); }))),
         ExpandableSection(open: f.repeatEnd == 'count', child: labelled(d.t('$msCopy.count'), _Ctl(controller: _c('repeatCount', () => f.repeatCount, (v) => f.repeatCount = v),
-            keyboard: TextInputType.number, maxLength: 3, enabled: !submitting))),
+            keyboard: TextInputType.number, formatters: wholeNumberOnly, maxLength: 3, enabled: !submitting))),
       ])),
     ]);
   }
@@ -752,14 +769,14 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     final bannerUrl = f.bannerImage.isNotEmpty ? f.bannerImage : '';
     final submitLabel = submitting ? (_create ? d.t('$p.publishing') : d.t('$p.saving')) : uploading ? d.t('$p.waitUpload')
         : !_create ? d.t('$p.save') : isMeeting ? d.t('$p.sendInvites') : d.t('$p.publish');
-    final today = DateTime.now();
-    final todayIso = '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    final todayIso = bucharestDay();
 
     Widget field(String label, Widget control, [String? hint, Widget? labelWidget]) => OaStack(gap: 6, children: [
           labelWidget ?? OaLbl(label), control, if (hint != null) Text(hint, style: PaType.hint),
         ]);
     Widget input(String name, String Function() value, void Function(String) set, {String? hint, int maxLength = 255, TextInputType? keyboard, bool area = false, double minHeight = 100}) =>
-        _Ctl(controller: _c(name, value, set), hint: hint, maxLength: maxLength, keyboard: keyboard, area: area, minHeight: minHeight, enabled: !submitting);
+        _Ctl(controller: _c(name, value, set), hint: hint, maxLength: maxLength, keyboard: keyboard,
+            formatters: name == 'price' ? decimalNumberOnly : keyboard == TextInputType.number ? wholeNumberOnly : null, area: area, minHeight: minHeight, enabled: !submitting);
 
     final oneDay = _oneDay(f);
     final deadlineField = field(deadlineLabel, _DateField(value: oaDay(f.deadline), min: _create ? todayIso : null, max: oneDay && f.eventStart.isNotEmpty ? f.eventStart : null, required: true, title: deadlineLabel,
@@ -772,7 +789,10 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
           if (dl.isEmpty || (v.isNotEmpty && dl.compareTo(v) > 0)) f.deadline = v;
           f.changed();
         }));
-    final locationField = field(d.t('$p.location'), input('location', () => f.location, (v) => f.location = v, hint: d.t('$p.locationPh')));
+    final locationField = field(d.t('$p.location'), PaAddressField(
+      controller: _c('location', () => f.location, (v) => f.location = v),
+      title: d.t('$p.location'), city: () => f.city, allowOnline: true, enabled: !submitting,
+      style: paFieldStyle, decoration: paFieldDecoration(hint: d.t('$p.locationPh'))));
     final cities = ref.watch(citiesProvider);
     final cityField = field(d.t('$p.city'), CustomSelect(
       value: f.city, options: cities.value ?? const [], onChanged: (v) { f.city = v; f.changed(); },
@@ -786,7 +806,7 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
     final tagsField = field(d.t('$p.tags'), input('tags', () => f.tags, (v) => f.tags = v, hint: d.t('$p.tagsPh'), maxLength: 300), d.t('$p.tagsHint'));
     final audienceField = field(d.t('$p.audience'), PaSegmented(items: [d.t('$p.audienceAll'), d.t('$p.audienceStudents')], index: audienceStudents ? 1 : 0,
         onChanged: (i) { if (submitting) return; f.audience = i == 1 ? 'students' : 'all'; f.changed(); }));
-    final priceField = field(d.t('$p.price'), input('price', () => f.price, (v) => f.price = v, hint: '0', keyboard: TextInputType.number, maxLength: 7), d.t('$p.priceHint'));
+    final priceField = field(d.t('$p.price'), input('price', () => f.price, (v) => f.price = v, hint: '0', keyboard: const TextInputType.numberWithOptions(decimal: true), maxLength: 9), d.t('$p.priceHint'));
     final spotsField = field(d.t('$p.spots'), input('spots', () => f.availableSpots, (v) => f.availableSpots = v, hint: d.t('$p.spotsPh'), keyboard: TextInputType.number, maxLength: 6), d.t('$p.spotsHint'));
     final externalField = field(d.t('$p.external'), input('cta', () => f.ctaUrl, (v) => f.ctaUrl = v, hint: d.t('$p.externalPh'), keyboard: TextInputType.url, maxLength: 500));
 
@@ -1021,7 +1041,8 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
             PaSteps(count: total, current: _index),
             Row(children: [
               Expanded(child: OaLbl(stepTitle[step] ?? '')),
-              Text(d.t('$p.step', {'n': _index + 1, 'total': steps.length}), style: PaType.hint),
+              // How many steps there are depends on the type, so the count waits for it.
+              if (step != 'pick') Text(d.t('$p.step', {'n': _index + 1, 'total': steps.length}), style: PaType.hint),
             ]),
           ]),
           DirectionalSwitcher(index: _index, child: IgnorePointer(ignoring: submitting, child: OaStack(gap: 14, children: body))),
@@ -1043,11 +1064,12 @@ class _PublishFlowState extends ConsumerState<_PublishFlow> {
 
 /// `.ctl`: 48 tall (a textarea 100), radius 14, b100 border on #fbfdff, 15/500; focus b600.
 class _Ctl extends StatelessWidget {
-  const _Ctl({required this.controller, this.hint, this.maxLength = 255, this.keyboard, this.area = false, this.minHeight = 100, this.enabled = true, this.onChanged});
+  const _Ctl({required this.controller, this.hint, this.maxLength = 255, this.keyboard, this.formatters, this.area = false, this.minHeight = 100, this.enabled = true, this.onChanged});
   final TextEditingController controller;
   final String? hint;
   final int maxLength;
   final TextInputType? keyboard;
+  final List<TextInputFormatter>? formatters;
   final bool area, enabled;
   final double minHeight;
   final ValueChanged<String>? onChanged;
@@ -1055,11 +1077,11 @@ class _Ctl extends StatelessWidget {
   Widget build(BuildContext context) {
     OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c, width: w));
     final field = TextField(
-      controller: controller, keyboardType: area ? TextInputType.multiline : keyboard, maxLength: maxLength, enabled: enabled, onChanged: onChanged, textInputAction: area ? null : TextInputAction.next,
+      controller: controller, keyboardType: area ? TextInputType.multiline : keyboard, maxLength: maxLength, buildCounter: paCounter, enabled: enabled, onChanged: onChanged, inputFormatters: formatters, textInputAction: area ? null : TextInputAction.next,
       minLines: area ? ((minHeight - 26) / 22.5).floor().clamp(1, 10) : 1, maxLines: area ? null : 1,
       style: PaType.text(15, weight: FontWeight.w500, color: Pa.ink, height: area ? 1.5 : PaType.normalGeist),
       decoration: InputDecoration(
-        counterText: '', hintText: hint, isDense: true, filled: true, fillColor: const Color(0xFFFBFDFF),
+        hintText: hint, isDense: true, filled: true, fillColor: const Color(0xFFFBFDFF),
         hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft, height: area ? 1.5 : PaType.normalGeist),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: b(Pa.b100), enabledBorder: b(Pa.b100), disabledBorder: b(Pa.b100), focusedBorder: b(Pa.b600, 1.5),
@@ -1197,8 +1219,7 @@ class _CalendarState extends State<_Calendar> {
   @override
   void initState() {
     super.initState();
-    final n = DateTime.now();
-    _today = _iso(n.year, n.month, n.day);
+    _today = bucharestDay();
     final minIso = widget.min == null ? null : oaDay(widget.min);
     final start = DateTime.tryParse(widget.value) ?? DateTime.tryParse(minIso != null && minIso.compareTo(_today) > 0 ? minIso : _today)!;
     _view = DateTime(start.year, start.month);

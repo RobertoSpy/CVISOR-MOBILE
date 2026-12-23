@@ -148,7 +148,7 @@ class _OrgEventScreenState extends ConsumerState<OrgEventScreen> {
     final start = oaDay(o['event_start_date']), end = oaDay(o['event_end_date']);
     String fmtDay(String v) => fmtDate(v, 'EEE d MMM', d.locale, capitalize: false);
     final whenText = start.isEmpty ? '' : (end.isNotEmpty && end != start ? '${fmtDay(start)} – ${fmtDay(end)}' : fmtDay(start));
-    final place = truthy(o['event_is_online']) ? d.t('$ev.online') : [str(o['location']), str(o['city'])].where((s) => s.isNotEmpty).join(', ');
+    final place = truthy(o['event_is_online']) ? d.t('$ev.online') : placeWithCity(o['location'], o['city']);
     final spots = o['available_spots'] == null ? 0 : toInt(o['available_spots']);
     final taken = toInt(o['participant_count']);
     final pending = toInt(o['pending_count']);

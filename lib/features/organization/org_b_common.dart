@@ -664,8 +664,8 @@ class OrgBSelect extends StatelessWidget {
 String _iso(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-/// The device's today as YYYY-MM-DD (the DateField's todayIso).
-String orgBTodayIso() => _iso(DateTime.now());
+/// Today in Romania as YYYY-MM-DD.
+String orgBTodayIso() => bucharestDay();
 
 /// DateField (app-kit): the date in words, a calendar in a sheet; [value] and [onChanged] use YYYY-MM-DD.
 class OrgBDateField extends ConsumerWidget {
@@ -806,8 +806,9 @@ class _CalendarState extends State<OrgBCalendar> {
                   child: Builder(
                     builder: (_) {
                       final i = r * 7 + c;
-                      if (i >= cells.length || cells[i] == 0)
+                      if (i >= cells.length || cells[i] == 0) {
                         return const SizedBox(height: 44);
+                      }
                       final iso = _iso(
                         DateTime(_view.year, _view.month, cells[i]),
                       );
@@ -1243,8 +1244,9 @@ String orgBError(Object e, String fallback) {
   if (e is ApiError &&
       e.data is Map &&
       (e.data as Map)['message'] is String &&
-      ((e.data as Map)['message'] as String).isNotEmpty)
+      ((e.data as Map)['message'] as String).isNotEmpty) {
     return (e.data as Map)['message'];
+  }
   return fallback;
 }
 

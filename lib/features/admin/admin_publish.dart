@@ -2,20 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/address_field.dart';
+import '../common/profile_editor.dart' show paFieldDecoration, paFieldStyle;
 import '../../core/api/api.dart';
 import '../../core/files.dart';
 import '../../core/i18n.dart';
+import '../../core/numbers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
 import '../common/banner_frame.dart';
 import 'admin_home.dart' show refreshSignals;
 import 'admin_media.dart';
+import 'admin_publish_for.dart';
 import 'ak_kit.dart';
 import '../../core/ui/widgets.dart' show cssBorder;
 import '../../core/ui/motion.dart';
 
-// app/(admin)/admin/publish: publishing (or editing) as CVISOR, in steps.
+// app/(admin)/admin/publish: posting for an organization (?org=), or editing any event (?id=), in steps.
 
 const _typeChoices = [
   (
@@ -24,7 +28,7 @@ const _typeChoices = [
     'Înscriere, prezență prin QR, intră în CV.',
   ),
   ('petrecere', 'Petrecere', 'Cu înscriere sau link de bilete.'),
-  ('anunt', 'Anunț oficial', 'Noutăți pentru toată platforma, fără înscriere.'),
+  ('anunt', 'Anunț', 'O noutate a organizației, fără înscriere.'),
 ];
 const _types = ['petrecere', 'autodezvoltare', 'recrutare', 'anunt', 'sedinta'];
 String _typeLabel(String t) => switch (t) {
@@ -74,8 +78,8 @@ Map<String, dynamic> _preset(String type) {
 String _d10(Object? v) => v == null ? '' : '$v'.split('T').first;
 
 class AdminPublishScreen extends ConsumerStatefulWidget {
-  const AdminPublishScreen({super.key, this.editId, this.type});
-  final String? editId, type;
+  const AdminPublishScreen({super.key, this.editId, this.orgId, this.type});
+  final String? editId, orgId, type;
   @override
   ConsumerState<AdminPublishScreen> createState() => _AdminPublishScreenState();
 }
@@ -93,7 +97,13 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
   final Map<String, TextEditingController> _c = {};
   late int _step = widget.editId != null ? 1 : 0;
   bool _busy = false, _showAgenda = false, _showFaq = false;
-  late bool _loaded = widget.editId == null;
+  late bool _loaded = widget.editId == null && widget.orgId == null;
+  /// Whose name the event carries: the organization posted for, or the edited event's owner.
+  String _publisher = '', _orgAvatar = '';
+  bool _orgVerified = false, _eventsFailed = false;
+  List<Map<String, dynamic>>? _orgEvents;
+  int _orgTotal = 0;
+  bool get _blocked => widget.orgId != null && !_orgVerified;
   String _loadError = '';
   List<String> _cities = [];
   int? _bannerProgress, _promoProgress;
@@ -123,7 +133,47 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
           }
         })
         .catchError((_) {});
-    if (widget.editId != null) _loadEdit();
+    if (widget.editId != null) {
+      _loadEdit();
+    } else if (widget.orgId != null) {
+      _loadOrg();
+      _loadOrgEvents();
+    }
+  }
+
+  Future<void> _loadOrg() async {
+    try {
+      final u = asMap(await api.get('/api/admin/users/${widget.orgId}/profile'));
+      if (!mounted) return;
+      if (u['role'] != 'organization') {
+        setState(() => _loadError = 'Contul ales nu este al unei organizații.');
+        return;
+      }
+      final p = asMap(u['profileData']);
+      setState(() {
+        _publisher = str(p['name']).isNotEmpty ? str(p['name']) : str(u['full_name']);
+        _orgAvatar = str(p['avatar_url']);
+        _orgVerified = truthy(p['is_verified']);
+        _loaded = true;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _loadError = errMsg(e, 'Nu am putut încărca organizația.'));
+    }
+  }
+
+  Future<void> _loadOrgEvents() async {
+    if (_eventsFailed) setState(() => _eventsFailed = false);
+    try {
+      final r = asMap(await api.get('/api/admin/opportunities', {'orgId': widget.orgId, 'limit': 100}));
+      if (mounted) {
+        setState(() {
+          _orgEvents = asList(r['items']);
+          _orgTotal = toInt(r['total'], _orgEvents!.length);
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _eventsFailed = true);
+    }
   }
 
   ({TextEditingController time, TextEditingController title}) _agendaRow(
@@ -166,6 +216,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
           : str(o['tags']);
       if (!mounted) return;
       setState(() {
+        _publisher = str(o['orgName'] ?? o['organization_name'] ?? o['org_name'], 'CVISOR');
         _f = {
           'title': str(o['title']),
           'deadline': _d10(o['deadline']),
@@ -297,11 +348,18 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
               str(_f['event_end_date']).isEmpty)) {
         return 'Alege prima și ultima zi a programului.';
       }
-      if (_program &&
-          str(_f['event_end_date']).compareTo(str(_f['event_start_date'])) <
-              0) {
-        return 'Ultima zi nu poate fi înaintea primei.';
+      if (_program && _d10(_f['event_end_date']).compareTo(_d10(_f['event_start_date'])) <= 0) {
+        return 'Programul trebuie să se termine după prima zi.';
       }
+      if (_program && _d10(_f['deadline']).compareTo(_d10(_f['event_end_date'])) > 0) {
+        return 'Înscrierile trebuie să se închidă cel târziu în ultima zi a programului.';
+      }
+      // An event already published keeps its past dates when it is corrected.
+      if (widget.editId == null && _d10(_f['deadline']).compareTo(todayIso()) < 0) {
+        return 'Data limită nu poate fi în trecut.';
+      }
+      final hours = eventNumbersProblem(price: '', spots: '', hours: _isDev ? str(_f['duration_hours']) : '');
+      if (hours != null) return hours;
     }
     if (i == 2) {
       if (str(_f['description']).trim().length < _minDescription) {
@@ -314,8 +372,9 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
         return 'Linkul trebuie să înceapă cu https://.';
       }
     }
-    if (i == 3 && !_isAnn && (_f['recruiting_roles'] as List).isEmpty) {
-      return 'Alege cine se poate înscrie.';
+    if (i == 3 && !_isAnn) {
+      if ((_f['recruiting_roles'] as List).isEmpty) return 'Alege cine se poate înscrie.';
+      return eventNumbersProblem(price: str(_f['price']), spots: str(_f['available_spots']), hours: '');
     }
     return null;
   }
@@ -331,13 +390,14 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
 
   Map<String, dynamic> _payload() {
     final ann = _isAnn;
-    num? n(String k) => str(_f[k]).isEmpty ? null : num.tryParse(str(_f[k]));
+    num? n(String k) => parseNumber(_f[k]);
     String? s(String k) => str(_f[k]).trim().isEmpty ? null : str(_f[k]).trim();
     return {
       'title': str(_f['title']).trim(),
       'type': _type,
       'description': str(_f['description']).trim(),
       'location': s('location'),
+      'locationToken': ?addressToken(str(_f['location'])),
       if (str(_f['city']).isNotEmpty) 'city': _f['city'],
       'deadline': s('deadline'),
       'duration_hours': ann ? null : n('duration_hours'),
@@ -387,8 +447,12 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
     }
     setState(() => _busy = true);
     try {
-      await api.put('/api/admin/opportunities/${widget.editId}', _payload());
-      toast('Modificările au fost salvate.', success: true);
+      if (widget.editId != null) {
+        await api.put('/api/admin/opportunities/${widget.editId}', _payload());
+      } else {
+        await api.post('/api/admin/organizations/${widget.orgId}/opportunities', _payload());
+      }
+      toast(widget.editId != null ? 'Modificările au fost salvate.' : 'Publicat pentru $_publisher. Le-am trimis o notificare.', success: true);
       if (mounted) context.go('/admin/opportunities');
     } catch (e) {
       toast(errMsg(e, 'Nu am putut publica.'), error: true);
@@ -501,35 +565,13 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
             message: _loadError,
             onRetry: () {
               setState(() => _loadError = '');
-              _loadEdit();
+              widget.editId != null ? _loadEdit() : _loadOrg();
             },
           ),
         ],
       );
     }
-    if (widget.editId == null) {
-      return AkPage(
-        children: [
-          AkCard(
-            padding: const EdgeInsets.all(18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Text('Adminii nu publică', style: akDisp(26)),
-              const SizedBox(height: 10),
-              Text(
-                'Evenimentele CVISOR se postează din contul asociației CVISOR, ca la orice organizație: așa are credite, participanți, voluntari și rapoarte. Din admin poți edita, fixa sau arhiva orice eveniment.',
-                style: akSub,
-              ),
-              // `.ak-card` is a 10px grid; Flutter rounds each 19.5px line of the 13px sub up to 20 (+2–3px over 4–6 lines), so the gap before the button gives it back.
-              const SizedBox(height: 7.5),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: AkButton('Vezi evenimentele', small: true, onTap: () => context.go('/admin/opportunities')),
-              ),
-            ]),
-          ),
-        ],
-      );
-    }
+    if (widget.editId == null && widget.orgId == null) return const AdminOrganizationPicker();
     if (!_loaded) {
       return const AkPage(children: [AkSkeletons(count: 3, height: 120)]);
     }
@@ -540,7 +582,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
         : _isRec
         ? 'Aplicări până pe'
         : 'Înscrieri până pe';
-    final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+    final today = todayIso();
     final day = _d10(_f['event_start_date']);
     final tags = _tagList(str(_f['tags']));
     final roles = (_f['recruiting_roles'] as List).cast<String>();
@@ -553,10 +595,11 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
     final body = <Widget>[];
     if (_step == 0) {
       body.addAll([
-        const AkNote(
-          icon: 'VerifiedBadgeFill',
-          text: 'Apare cu numele CVISOR și bifa de cont oficial.',
-        ),
+        if (widget.orgId != null)
+          AdminOrganizationSummary(name: _publisher, avatarUrl: _orgAvatar, events: _orgEvents, total: _orgTotal, failed: _eventsFailed, onRetry: _loadOrgEvents)
+        else
+          AkNote(icon: 'VerifiedBadgeFill', text: 'Apare cu numele $_publisher.'),
+        if (_blocked) const AkNote(icon: 'InformationLine', text: 'Organizația nu este verificată, deci nu se poate publica pentru ea.'),
         Gap(
           gap: 10,
           children: [
@@ -640,6 +683,17 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
               },
             ),
           ),
+        if (widget.orgId != null && _oneDay)
+          Builder(builder: (context) {
+            final same = sameDayEvents(_orgEvents ?? const [], day);
+            return ExpandableSection(
+              open: same.isNotEmpty,
+              child: AkNote(
+                icon: 'CalendarEventLine',
+                text: '$_publisher are deja în ziua asta: ${same.map((o) => '„${str(o['title'])}”').join(', ')}. Verifică să nu fie același eveniment.',
+              ),
+            );
+          }),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -664,6 +718,8 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                   child: AkInput(
                     controller: _ctl('duration_hours'),
                     keyboard: TextInputType.number,
+                    formatters: wholeNumberOnly,
+                    maxLength: 4,
                   ),
                 ),
               ),
@@ -680,34 +736,27 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
             'Voluntariatul începe când accepți aplicația; nu are o zi de start.',
             style: akHint,
           ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: AkField(
-                label: 'Oraș',
-                child: AkCombobox(
-                  value: str(_f['city']),
-                  hint: 'Iași',
-                  options: [for (final c in _cities) (value: c, sub: null)],
-                  onChanged: (v) => _set('city', v),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: AkField(
-                label: 'Locație',
-                child: AkInput(
-                  controller: _ctl('location'),
-                  maxLength: 255,
-                  hint: _isAnn
-                      ? 'Toată platforma'
-                      : 'FII, sala C112 sau Online',
-                ),
-              ),
-            ),
-          ],
+        // One under the other: a street and its number do not fit in half a phone.
+        AkField(
+          label: 'Oraș',
+          child: AkCombobox(
+            value: str(_f['city']),
+            hint: 'Iași',
+            options: [for (final c in _cities) (value: c, sub: null)],
+            onChanged: (v) => _set('city', v),
+          ),
+        ),
+        AkField(
+          label: 'Locație',
+          child: PaAddressField(
+            controller: _ctl('location'),
+            title: 'Locație',
+            city: () => str(_f['city']),
+            allowOnline: true,
+            style: paFieldStyle,
+            decoration: paFieldDecoration(hint: 'Strada, număr sau Online'),
+            onPicked: (v) => setState(() => _f['location'] = v),
+          ),
         ),
         Text(
           'Fără oraș, îl luăm din locație. Evenimentele online nu au oraș.',
@@ -822,6 +871,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                                 ? AkInput(
                                     controller: _agenda[i].time,
                                     hint: 'Ziua 1',
+                                    maxLength: 50,
                                     semanticLabel: 'Ora ${i + 1}',
                                   )
                                 : AkTimeField(
@@ -835,6 +885,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                             child: AkInput(
                               controller: _agenda[i].title,
                               hint: 'Ce se întâmplă',
+                              maxLength: 255,
                               semanticLabel: 'Ce se întâmplă ${i + 1}',
                             ),
                           ),
@@ -881,6 +932,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                             AkInput(
                               controller: _faq[i].q,
                               hint: 'Întrebarea',
+                              maxLength: 255,
                               semanticLabel: 'Întrebarea ${i + 1}',
                             ),
                             AkInput(
@@ -888,6 +940,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                               lines: 3,
                               minHeight: 70,
                               hint: 'Răspunsul, pe scurt',
+                              maxLength: 2000,
                               semanticLabel: 'Răspunsul ${i + 1}',
                             ),
                             Align(
@@ -929,6 +982,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
           child: AkInput(
             controller: _ctl('cta_url'),
             keyboard: TextInputType.url,
+            maxLength: 500,
             hint: 'https://',
             capitalize: TextCapitalization.none,
           ),
@@ -966,6 +1020,8 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                 child: AkInput(
                   controller: _ctl('available_spots'),
                   keyboard: TextInputType.number,
+                  formatters: wholeNumberOnly,
+                  maxLength: 6,
                   hint: 'Nelimitat',
                 ),
               ),
@@ -977,7 +1033,9 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                   label: 'Preț (RON)',
                   child: AkInput(
                     controller: _ctl('price'),
-                    keyboard: TextInputType.number,
+                    keyboard: const TextInputType.numberWithOptions(decimal: true),
+                    formatters: decimalNumberOnly,
+                    maxLength: 9,
                   ),
                 ),
               ),
@@ -1002,7 +1060,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _MediaPick(
+              child: AdminMediaPick(
                 label: 'Copertă',
                 hint: '16:9, opțional',
                 icon: 'ImageAddLine',
@@ -1022,7 +1080,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _MediaPick(
+              child: AdminMediaPick(
                 label: 'Video de prezentare',
                 hint: 'Maximum 20 de secunde',
                 icon: 'VideoAddLine',
@@ -1060,7 +1118,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                   left: 12,
                   top: 12,
                   child: AkTag(
-                    'CVISOR · cont oficial',
+                    _publisher,
                     background: const Color(0xEBFFFFFF),
                     color: Pa.ink,
                     icon: 'VerifiedBadgeFill',
@@ -1078,7 +1136,7 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
                       style: akDisp(22),
                     ),
                     Text(
-                      'CVISOR · ${_typeLabel(_type)}${tags.isNotEmpty ? ' · ${tags.map((t) => '#$t').join(' ')}' : ''}',
+                      '$_publisher · ${_typeLabel(_type)}${tags.isNotEmpty ? ' · ${tags.map((t) => '#$t').join(' ')}' : ''}',
                       style: akSub,
                     ),
                   ],
@@ -1094,12 +1152,12 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
       children: [
         AkHead(
           size: 30,
-          title: _step == 0 ? 'Publică din partea CVISOR' : _typeLabel(_type),
+          title: _step == 0 && widget.orgId != null ? 'Publică pentru $_publisher' : _typeLabel(_type),
           lead: '${_step + 1} · ${steps[_step]}',
           back: AkBack(
             href: widget.editId != null
                 ? '/admin/opportunities'
-                : '/admin/create',
+                : '/admin/publish',
             label: 'Înapoi',
           ),
         ),
@@ -1131,10 +1189,10 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
             Expanded(
               flex: 2,
               child: _step < _last
-                  ? AkButton('Continuă', block: true, onTap: _next)
+                  ? AkButton('Continuă', block: true, enabled: !_blocked, onTap: _next)
                   : AkButton(
                       _busy
-                          ? 'Se publică…'
+                          ? (widget.editId != null ? 'Se salvează…' : 'Se publică…')
                           : widget.editId != null
                           ? 'Salvează'
                           : 'Publică',
@@ -1150,8 +1208,9 @@ class _AdminPublishScreenState extends ConsumerState<AdminPublishScreen> {
   }
 }
 
-class _MediaPick extends StatelessWidget {
-  const _MediaPick({
+/// A cover or video box with its Schimbă / Încadrează / Scoate buttons; public for its layout test.
+class AdminMediaPick extends StatelessWidget {
+  const AdminMediaPick({super.key,
     required this.label,
     required this.hint,
     required this.icon,
@@ -1222,8 +1281,10 @@ class _MediaPick extends StatelessWidget {
           children: [
             Text(hint, style: akHint),
             if (preview != null)
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              // Half the form wide: three buttons wrap onto a second line.
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
                   AkButton(
                     'Schimbă',
@@ -1231,16 +1292,13 @@ class _MediaPick extends StatelessWidget {
                     kind: AkBtnKind.soft,
                     onTap: onPick,
                   ),
-                  if (onReframe != null) ...[
-                    const SizedBox(width: 6),
+                  if (onReframe != null)
                     AkButton(
                       'Încadrează',
                       small: true,
                       kind: AkBtnKind.soft,
                       onTap: onReframe,
                     ),
-                  ],
-                  const SizedBox(width: 6),
                   AkButton(
                     'Scoate',
                     small: true,

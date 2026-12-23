@@ -148,7 +148,7 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
           enabled: canRename,
         ),
         // page.tsx:752-775: marked required (*), not blocking the save.
-        ProfileField('headline', '${d.t('profileWizard.basics.headline')} *'),
+        ProfileField('headline', '${d.t('profileWizard.basics.headline')} *', maxLength: 255),
         ProfileField(
           'bio',
           '${d.t('profileWizard.basics.bio')} *',
@@ -453,8 +453,7 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
           'start',
           d.t('profileWizard.edu.start'),
           required: true,
-          maxLength: 10,
-          keyboard: TextInputType.datetime,
+          date: true,
           validator: dateError,
         ),
         // ProfileEditors.tsx: "Studii în curs" / "Încă lucrez aici" hides the end date; otherwise the end is required.
@@ -464,8 +463,7 @@ class StudentProfileEditorsState extends ConsumerState<StudentProfileEditors> {
           d.t('profileWizard.edu.end'),
           required: true,
           hideWhen: 'is_ongoing',
-          maxLength: 10,
-          keyboard: TextInputType.datetime,
+          date: true,
           validator: dateError,
         ),
         ProfileField(

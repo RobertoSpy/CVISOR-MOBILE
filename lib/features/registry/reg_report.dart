@@ -12,6 +12,7 @@ import '../../core/ui/widgets.dart';
 import '../student/form_kit.dart' show UiDatePicker;
 import 'reg_kit.dart';
 import 'reg_pdf.dart';
+import '../../core/format.dart';
 
 // OrgReportPanel.tsx: the organization's official activity report with register number and live PDF preview.
 
@@ -20,7 +21,7 @@ const _platformLaunch = '2026-10-01';
 String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
 
 (String, String) _presetRange(String preset) {
-  final n = DateTime.now().toUtc();
+  final n = bucharest(DateTime.now());
   final y = n.year, m = n.month - 1;
   late DateTime from, to;
   if (preset == 'month') {
@@ -53,7 +54,7 @@ class _OrgReportScreen extends StatefulWidget {
 
 class _OrgReportScreenState extends State<_OrgReportScreen> {
   final _key = newClientKey();
-  late final String _today = _iso(DateTime.now());
+  late final String _today = todayIso();
   String _preset = 'custom';
   late String _from = _platformLaunch, _to = _today;
   final _purpose = TextEditingController();
@@ -268,6 +269,7 @@ class _OrgReportScreenState extends State<_OrgReportScreen> {
           hint: 'Ce v-ați propus în perioada aceasta',
           controller: _purpose,
           maxLines: 4,
+          maxLength: 5000,
           onChanged: (_) => _schedulePreview(),
         ),
         PaTextField(
@@ -275,6 +277,7 @@ class _OrgReportScreenState extends State<_OrgReportScreen> {
           hint: 'Ce s-a schimbat datorită activităților',
           controller: _results,
           maxLines: 4,
+          maxLength: 5000,
           onChanged: (_) => _schedulePreview(),
         ),
         PaTextField(
@@ -282,6 +285,7 @@ class _OrgReportScreenState extends State<_OrgReportScreen> {
           hint: 'Săli, materiale, parteneri, fonduri',
           controller: _resources,
           maxLines: 4,
+          maxLength: 5000,
           onChanged: (_) => _schedulePreview(),
         ),
       ])),

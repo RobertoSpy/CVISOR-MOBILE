@@ -45,7 +45,8 @@ class _Paged {
       final res = asMap(await api.get(url, {...query, 'page': p, 'limit': _pageSize}));
       if (r != _req) return;
       final rows = asList(res['items']);
-      items = p == 1 ? rows : [...items, ...rows];
+      Object? idOf(Map<String, dynamic> x) => x['id'] ?? x['opportunityId'];
+      items = p == 1 ? rows : [...items, ...rows.where((x) => !items.any((o) => idOf(o) == idOf(x)))];
       total = toInt(res['total']);
       onPage?.call(res, p);
     } catch (_) {

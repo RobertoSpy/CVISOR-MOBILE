@@ -43,11 +43,78 @@ class Dict {
   /// shared/utils/interpolate.ts: `{name}` placeholders.
   static String interpolate(String text, Map<String, Object?> vars) {
     if (vars.isEmpty) return text;
-    return text.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => vars.containsKey(m[1]) ? '${vars[m[1]] ?? ''}' : m[0]!);
+    return _singularForms(text, vars).replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => vars.containsKey(m[1]) ? '${vars[m[1]] ?? ''}' : m[0]!);
   }
 
   bool get isEn => locale == 'en';
 }
+
+/// shared/utils/interpolate.ts SINGULAR: what a counted noun becomes after 1 ("1 ore" -> "1 oră"); longer phrases first.
+const _singular = [
+  ('taskuri sau ore confirmate', 'task sau oră confirmată'),
+  ('locuri disponibile', 'loc disponibil'),
+  ('locuri apropiate', 'loc apropiat'),
+  ('recompense active', 'recompensă activă'),
+  ('carduri active', 'card activ'),
+  ('folosiri rămase', 'folosire rămasă'),
+  ('evenimente', 'eveniment'),
+  ('organizații', 'organizație'),
+  ('credite', 'credit'),
+  ('puncte', 'punct'),
+  ('zile', 'zi'),
+  ('ore', 'oră'),
+  ('locuri', 'loc'),
+  ('rezultate', 'rezultat'),
+  ('urmăritori', 'urmăritor'),
+  ('voluntari', 'voluntar'),
+  ('volunteers', 'volunteer'),
+  ('vizualizări', 'vizualizare'),
+  ('activități', 'activitate'),
+  ('experiențe', 'experiență'),
+  ('studii', 'studiu'),
+  ('linkuri', 'link'),
+  ('dispozitive', 'dispozitiv'),
+  ('oferte', 'ofertă'),
+  ('folosiri', 'folosire'),
+  ('tasks or hours confirmed', 'task or hour confirmed'),
+  ('active cards', 'active card'),
+  ('active days', 'active day'),
+  ('active rewards', 'active reward'),
+  ('nearby places', 'nearby place'),
+  ('more credits', 'more credit'),
+  ('more days', 'more day'),
+  ('more organizations', 'more organization'),
+  ('events', 'event'),
+  ('organizations', 'organization'),
+  ('credits', 'credit'),
+  ('points', 'point'),
+  ('days', 'day'),
+  ('hours', 'hour'),
+  ('spots', 'spot'),
+  ('results', 'result'),
+  ('followers', 'follower'),
+  ('views', 'view'),
+  ('activities', 'activity'),
+  ('experiences', 'experience'),
+  ('entries', 'entry'),
+  ('links', 'link'),
+  ('devices', 'device'),
+  ('offers', 'offer'),
+  ('uses', 'use'),
+];
+
+/// The noun on its own, for a count written in another widget: countedNoun(1, 'evenimente') is 'eveniment'.
+String countedNoun(int n, String plural) => _singularForms('{n} $plural', {'n': n}).substring(4);
+
+/// Right after a `{name}` whose value is 1, a known plural is written in the singular.
+String _singularForms(String text, Map<String, Object?> vars) => text.replaceAllMapped(RegExp(r'\{(\w+)\} ([^{}]+)'), (m) {
+  if ('${vars[m[1]]}' != '1') return m[0]!;
+  final rest = m[2]!;
+  for (final (plural, one) in _singular) {
+    if (rest.startsWith(plural) && !RegExp(r'^\p{L}', unicode: true).hasMatch(rest.substring(plural.length))) return '{${m[1]}} $one${rest.substring(plural.length)}';
+  }
+  return m[0]!;
+});
 
 const _storageKey = 'cvisor_lang';
 

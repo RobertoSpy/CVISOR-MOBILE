@@ -30,7 +30,7 @@ void registerAdminScreens() {
     '/admin/opportunities/:id': (s) => PublicOpportunityScreen(id: s.pathParameters['id']!, backHref: '/admin/opportunities', inAdminShell: true),
     '/admin/rewards': (s) => const AdminRewardsScreen(),
     '/admin/profile': (s) => const AdminProfileScreen(),
-    '/admin/publish': (s) => AdminPublishScreen(key: ValueKey('${s.uri.queryParameters['id']}|${s.uri.queryParameters['type']}'),
-        editId: s.uri.queryParameters['id'], type: s.uri.queryParameters['type']),
+    '/admin/publish': (s) => AdminPublishScreen(key: ValueKey('${s.uri.queryParameters['id']}|${s.uri.queryParameters['org']}|${s.uri.queryParameters['type']}'),
+        editId: s.uri.queryParameters['id'], orgId: s.uri.queryParameters['org'], type: s.uri.queryParameters['type']),
   });
 }

@@ -16,7 +16,7 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../common/badges.dart' show badgeName;
 import 'event_card.dart' show opportunityTypeLabel;
-import 'event_detail.dart' show FaqItem, GlassTag, endOfDay;
+import 'event_detail.dart' show FaqItem, GlassTag;
 import 'more_kit.dart';
 import 'student_common.dart';
 import '../../core/ui/motion.dart';
@@ -39,11 +39,7 @@ String _socialIcon(String url) {
 }
 
 /// opportunity.ts getIsOver: archived or expired, or past the end of its last day.
-bool _isOver(Map<String, dynamic> e) {
-  if (e['status'] == 'archived' || e['status'] == 'expired') return true;
-  final end = endOfDay(truthy(e['is_program']) ? e['event_end_date'] : e['deadline']);
-  return end != null && end < DateTime.now().millisecondsSinceEpoch;
-}
+bool _isOver(Map<String, dynamic> e) => eventIsOver(e);
 
 String _day10(dynamic v) { final s = _s(v); return s.length >= 10 ? s.substring(0, 10) : s; }
 
@@ -305,7 +301,7 @@ class _StudentOrganizationScreenState extends ConsumerState<StudentOrganizationS
                 Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(_s(e['title']), style: PaType.text(16, weight: FontWeight.w700, color: Pa.ink, height: 1.25)),
                   if (_s(e['location']).isNotEmpty || _s(e['city']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4),
-                      child: Text([_s(e['location']), _s(e['city'])].where((x) => x.isNotEmpty).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub)),
+                      child: Text(placeWithCity(e['location'], e['city']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub)),
                 ])),
               ])));
                 }(),

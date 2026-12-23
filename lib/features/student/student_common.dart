@@ -1,4 +1,5 @@
 export '../../core/gamification.dart';
+export '../common/reward_benefit.dart' show shownPercent;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,13 +14,6 @@ import '../../core/ui/motion.dart';
 import '../../core/ui/widgets.dart';
 
 // Pieces the student screens share: levels, rewards picks, the student verification sheet.
-
-/// rewardFilters.shownPercent: the student's own discount, or the best one the reward offers.
-int shownPercent(Map<String, dynamic> r) {
-  if (r['my_percent'] != null) return toInt(r['my_percent']);
-  final levels = asList(r['levels']);
-  return levels.fold<int>(0, (m, t) => toInt(t['percent']) > m ? toInt(t['percent']) : m);
-}
 
 /// rewardFilters.seededRandom (cyrb-style), so a day's picks are the same as on the web.
 double Function() _seededRandom(String seed) {
@@ -158,7 +152,7 @@ class _VerifyStudentState extends ConsumerState<_VerifyStudent> {
       if (_step == 'email') ...[
         Text(d.t('$v.emailPrompt'), style: PaType.text(14, color: Pa.muted, height: 1.5)),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          PaTextField(controller: _email, hint: 'nume@student.universitate.ro', keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email]),
+          PaTextField(controller: _email, maxLength: 255, hint: 'nume@student.universitate.ro', keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email]),
           errBox,
         ]),
         PaButton(_busy ? d.t('$v.sending') : d.t('$v.sendCode'), size: PaBtnSize.lg, block: true, onTap: _busy || !_email.text.contains('@') ? null : _send),

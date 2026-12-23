@@ -67,7 +67,7 @@ class DocumentCard extends StatelessWidget {
           if (d['kind'] == 'certificate' && d['contract_id'] != null && (canSign || status == 'failed')) RegAction('Rectifică certificatul și raportul', () async {
             if (await openCertificateSheet(context, a, {'id': d['contract_id']}, replaces: toInt(d['id']))) await onChanged();
           }),
-          if (canSign) RegAction('Revocă', () async { final r = await askReason(context, 'Revocă documentul', danger: true); if (r != null) await post('revoke', {'reason': r}); }, kind: PaBtnKind.red),
+          if (canSign) RegAction('Revocă', () async { final r = await askReason(context, 'Revocă documentul', danger: true, max: 500); if (r != null) await post('revoke', {'reason': r}); }, kind: PaBtnKind.red),
         ],
       ],
     );
@@ -220,7 +220,7 @@ class _OrgLetterheadState extends State<OrgLetterhead> {
                 toast(regError(e), error: true);
               }
             }),
-            PaTextField(label: 'Denumirea antetului', controller: _name),
+            PaTextField(label: 'Denumirea antetului', controller: _name, maxLength: 120),
             RegCheck('Folosește ca antet implicit al organizației', value: _makeDefault, onChanged: (v) => setState(() => _makeDefault = v)),
             RegActions([
               RegAction('Încarcă antetul', () async { if (await _upload()) { toast('Antetul a fost salvat.', success: true); await reload(); } }),
@@ -714,6 +714,7 @@ class _OrgTemplatesState extends State<OrgTemplates> {
                       label: 'Textul vostru',
                       controller: ctrl,
                       maxLines: 5,
+                      maxLength: x?['max'] == null ? 5000 : toInt(x!['max']),
                       onChanged: (v) => setState(() => _textDirty[k] = v),
                     ),
                   if (x != null && x['min'] != null && x['max'] != null)

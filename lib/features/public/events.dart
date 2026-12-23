@@ -32,11 +32,7 @@ const publicEventCategories = {
   'volunteering': 'recrutare',
 };
 const publicCategoryPageSize = 21;
-bool publicEventExpired(Map<String, dynamic> row) {
-  final deadline = endOfDay(row['deadline']);
-  return ['archived', 'expired'].contains(row['status']) ||
-      (deadline != null && deadline < DateTime.now().millisecondsSinceEpoch);
-}
+bool publicEventExpired(Map<String, dynamic> row) => eventIsOver(row);
 
 List<Map<String, dynamic>> publicEvents(dynamic payload) {
   final data = asMap(payload);
@@ -499,6 +495,8 @@ class PublicOpportunityScreen extends ConsumerWidget {
             ? asMap(data['opportunity'])
             : data;
         final expired = publicEventExpired(opp);
+        // Sign-ups may close earlier, while the event is still ahead.
+        final closed = expired || (endOfDay(opp['deadline']) ?? DateTime.now().millisecondsSinceEpoch + 1) < DateTime.now().millisecondsSinceEpoch;
         final organizer = str(
           opp['orgName'] ?? opp['org_name'] ?? opp['organization_name'],
         );
@@ -580,8 +578,8 @@ class PublicOpportunityScreen extends ConsumerWidget {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const PaIcon('pin', size: 14, color: Pa.b500),
                       const SizedBox(width: 8),
-                      ConstrainedBox(constraints: const BoxConstraints(maxWidth: 200), child: Text(location, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: PaType.text(14, weight: FontWeight.w500, color: gray600, height: 20 / 14))),
+                      Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 200), child: Text(location, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: PaType.text(14, weight: FontWeight.w500, color: gray600, height: 20 / 14)))),
                     ]),
                   ),
                   if (deadline.isNotEmpty) Row(mainAxisSize: MainAxisSize.min, children: [
@@ -692,7 +690,9 @@ class PublicOpportunityScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 20),
                   ],
-                  if (!expired &&
+                  if (closed && !announcement)
+                    PaNote('${d.t(expired ? 'opportunityPage.expiredTitle' : 'opportunityPage.closedTitle')} ${d.t('opportunityPage.expiredHint')}', tone: PaNoteTone.blue)
+                  else if (!expired &&
                       (ticketed || announcement) &&
                       str(opp['cta_url']).isNotEmpty)
                     PaButton(

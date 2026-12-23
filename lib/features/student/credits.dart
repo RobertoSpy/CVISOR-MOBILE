@@ -11,6 +11,7 @@ import '../../core/ui/cover.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import 'home.dart' show PaPane;
+import 'map_logic.dart';
 import 'rewards.dart';
 import 'student_common.dart';
 import '../../core/ui/motion.dart';
@@ -198,7 +199,13 @@ class _StudentCreditsScreenState extends ConsumerState<StudentCreditsScreen> {
         ]),
       ));
 
-      final discounts = <Widget>[];
+      final discounts = <Widget>[
+        Row(children: [
+          Expanded(child: PaMono(c('discountsIn'))),
+          PaButton(d.s('map.title'), icon: 'map', kind: PaBtnKind.soft, size: PaBtnSize.sm,
+              onTap: () => context.push(buildMapRoute(layer: 'partners', from: 'credits'))),
+        ]),
+      ];
       if (list.length >= 4) {
         discounts.addAll([
           PaSearchField(hint: c('search'), controller: _search, onChanged: (v) => setState(() { _query = v; _visible = _pageSize; })),

@@ -15,6 +15,7 @@ import '../../core/ui/widgets.dart';
 import 'org_b_common.dart';
 import 'registry_availability.dart';
 import '../../core/ui/motion.dart';
+import '../../core/format.dart';
 
 // The volunteer sheets of features/organization/volunteers/components: accept, reject, role,
 // interview, end of activity (one or many), invite, CSV import and the activity record.
@@ -301,7 +302,7 @@ class _Interview extends ConsumerStatefulWidget {
 }
 
 class _InterviewState extends ConsumerState<_Interview> {
-  late DateTime _when = () { final n = DateTime.now().add(const Duration(days: 1)); return DateTime(n.year, n.month, n.day, 10); }();
+  late DateTime _when = () { final n = bucharest(DateTime.now()).add(const Duration(days: 1)); return DateTime(n.year, n.month, n.day, 10); }();
   final _location = TextEditingController(text: 'Google Meet');
   final _notes = TextEditingController();
   bool _loading = false;
@@ -326,12 +327,13 @@ class _InterviewState extends ConsumerState<_Interview> {
   Widget build(BuildContext context) {
     final name = str(widget.v['student_name'], str(widget.v['first_name'], 'Studentul'));
     final dept = str(widget.v['department_name']);
-    final past = _when.isBefore(DateTime.now());
+    // The hour is Romania's, as the server reads it, whatever the phone's own zone says.
+    final past = _when.isBefore(bucharest(DateTime.now()));
     return orgBSheetBody([
       orgBLead('', name, ' primește data, locul și mesajul pe email și în aplicație.${dept.isNotEmpty ? ' Departament: $dept.' : ''}'),
       // The day from the calendar, the hour from the round clock: both open in a sheet and fit on a phone.
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: OrgBField(label: 'Data', child: OrgBDateField(value: _stamp(_when).substring(0, 10), title: 'Data interviului', min: _stamp(DateTime.now()).substring(0, 10), required: true,
+        Expanded(child: OrgBField(label: 'Data', child: OrgBDateField(value: _stamp(_when).substring(0, 10), title: 'Data interviului', min: bucharestDay(), required: true,
             onChanged: (v) { final p = DateTime.tryParse(v); if (p != null) setState(() => _when = DateTime(p.year, p.month, p.day, _when.hour, _when.minute)); }))),
         const SizedBox(width: 10),
         Expanded(child: OrgBField(label: 'Ora', child: OrgBTimeField(value: _stamp(_when).substring(11, 16), title: 'Ora interviului', required: true,
@@ -396,7 +398,7 @@ class _OffboardState extends ConsumerState<_Offboard> {
     const c = 'bulkOffboardModal';
     final count = widget.ids.length;
     return orgBSheetBody([
-      Text(d.t('$c.confirmDescription', {'count': count}), style: PaType.text(14, color: Pa.muted, height: 1.5)),
+      Text(count == 1 ? d.t('$c.confirmOne') : d.t('$c.confirmDescription', {'count': count}), style: PaType.text(14, color: Pa.muted, height: 1.5)),
       OrgBField(label: d.t('$c.reason'), child: SlidingGroup(
         index: orgBExitCategories.indexWhere((e) => e.$1 == _category),
         count: orgBExitCategories.length,

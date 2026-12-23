@@ -134,7 +134,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           Row(children: [
             Expanded(child: Text('Activitate', style: akLbl)),
             const SizedBox(width: 12),
-            SizedBox(width: 190, child: AkSeg<String>(small: true, value: _period, options: const [('7', '7 zile'), ('30', '30'), ('90', '90')],
+            SizedBox(width: MediaQuery.sizeOf(context).width < 360 ? 160 : 190, child: AkSeg<String>(small: true, value: _period, options: const [('7', '7 zile'), ('30', '30'), ('90', '90')],
                 onChanged: (v) { setState(() => _period = v); _load(chartOnly: true); })),
           ]),
           AkSlidingChips<String>(
@@ -244,11 +244,9 @@ class _AdminDashboardSkeleton extends StatelessWidget {
               SizedBox(width: 24),
               PaSkeleton(width: 160, height: 34, radius: 14),
             ]),
-            Row(children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
               PaSkeleton(width: 96, height: 32, radius: 999),
-              SizedBox(width: 8),
               PaSkeleton(width: 72, height: 32, radius: 999),
-              SizedBox(width: 8),
               PaSkeleton(width: 98, height: 32, radius: 999),
             ]),
             ActivityChart(series: [], labels: [], loading: true),

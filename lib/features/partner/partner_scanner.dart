@@ -10,6 +10,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
+import '../common/reward_benefit.dart';
 import 'partner_parts.dart';
 import 'partner_shell.dart';
 import '../../core/ui/motion.dart';
@@ -35,9 +36,14 @@ sealed class _Outcome {
 }
 
 class _OutcomeOk extends _Outcome {
-  const _OutcomeOk({required this.name, required this.percent, required this.level, required this.reward, required this.usesLeft});
-  final String name, reward;
-  final int percent, level, usesLeft;
+  const _OutcomeOk({required this.name, required this.benefit, required this.fixed, required this.regular, required this.level, required this.reward, required this.usesLeft});
+  final String name, reward, benefit;
+  /// A price to charge, not a percent.
+  final bool fixed;
+  final num? regular;
+  final int level;
+  /// Null: unlimited.
+  final int? usesLeft;
 }
 
 class _OutcomeError extends _Outcome {
@@ -128,10 +134,12 @@ class _PartnerScannerState extends ConsumerState<_PartnerScanner> with WidgetsBi
       setState(() {
         _outcome = _OutcomeOk(
           name: str(data['student_name']),
-          percent: toInt(data['percent']),
+          benefit: benefitLabel(data['percent'], data['price']),
+          fixed: data['price'] != null,
+          regular: data['price'] == null ? null : regularPriceOf(data),
           level: toInt(data['level']),
           reward: str(data['reward_title']),
-          usesLeft: toInt(data['uses_left']),
+          usesLeft: data['uses_left'] == null ? null : toInt(data['uses_left']),
         );
       });
       revalidate(ref, partnerSummaryKey);
@@ -183,11 +191,19 @@ class _PartnerScannerState extends ConsumerState<_PartnerScanner> with WidgetsBi
               const Icon(Icons.check_circle_rounded, size: 48, color: Colors.white),
               const SizedBox(height: 8),
               Text('VALID', style: PaType.text(14, weight: FontWeight.w600, color: Pa.e50, tracking: 0.7)),
-              AnimatedNumberText('-${outcome.percent}%', style: PaType.disp(60, height: 1, color: Colors.white, tracking: -.02)),
+              // The price to charge is never shown in flight.
+              if (outcome.fixed)
+                Text(outcome.benefit, textAlign: TextAlign.center, style: PaType.disp(60, height: 1, color: Colors.white, tracking: -.02))
+              else
+                AnimatedNumberText(outcome.benefit, style: PaType.disp(60, height: 1, color: Colors.white, tracking: -.02)),
+              if (outcome.regular != null) ...[
+                const SizedBox(height: 4),
+                Text('de încasat, în loc de ${lei(outcome.regular!)}', textAlign: TextAlign.center, style: PaType.text(14, weight: FontWeight.w600, color: Pa.e50)),
+              ],
               const SizedBox(height: 12),
               Text(outcome.name, textAlign: TextAlign.center, style: PaType.text(18, weight: FontWeight.w700, color: Colors.white, height: 1.3)),
               Text('Nivel ${outcome.level} · ${outcome.reward}', textAlign: TextAlign.center, style: PaType.text(14, color: Pa.e50)),
-              if (outcome.usesLeft > 0) ...[
+              if ((outcome.usesLeft ?? 0) > 0) ...[
                 const SizedBox(height: 4),
                 Text('Pe card mai rămân ${outcome.usesLeft} folosiri.', textAlign: TextAlign.center, style: PaType.text(12, color: Pa.e100)),
               ],

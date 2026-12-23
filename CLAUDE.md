@@ -64,4 +64,4 @@ The "outside text" metric excludes the text boxes, so a screen can pass while it
 
 ## Micro UI
 
-Every UI change in the web app and the Flutter app follows the 13 micro-interaction rules in `.kiro/steering/micro-ui.md` (press scale, sliding tab indicator, counters, expanding cards, magnetic buttons, spotlight, icon morph, expanding buttons, slide direction, animated sorting, drag and drop, interruptible animations, animated undo). Use the shared primitives: `frontend/src/shared/components/motion/` on the web, `lib/core/ui/motion.dart` in Flutter.
+Every UI change in the web app and the Flutter app follows the 13 micro-interaction rules in `documentations/micro-ui.md` (in the web repo) (press scale, sliding tab indicator, counters, expanding cards, magnetic buttons, spotlight, icon morph, expanding buttons, slide direction, animated sorting, drag and drop, interruptible animations, animated undo). Use the shared primitives: `frontend/src/shared/components/motion/` on the web, `lib/core/ui/motion.dart` in Flutter.

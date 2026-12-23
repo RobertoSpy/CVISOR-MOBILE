@@ -41,13 +41,19 @@ class _AdminCreateScreenState extends ConsumerState<AdminCreateScreen> {
   Widget build(BuildContext context) {
     final orgName = _page != null ? (str(_page!['name']).isNotEmpty ? str(_page!['name']) : 'aleasă') : '';
     return AkPage(children: [
-      const AkHead(title: 'Creează', lead: 'Ce cont deschizi'),
+      const AkHead(title: 'Creează', lead: 'Un eveniment sau un cont'),
+      AkSec(head: Text('Eveniment', style: akDisp(22)), children: [
+        AkList(children: [
+          AkRow(onTap: () => context.push('/admin/publish'), leading: const AkIco('CalendarEventLine', tone: AkTone.am), title: 'Publică pentru o organizație',
+              sub: 'Vezi ce are deja și adaugă un eveniment sau un anunț în numele ei', chevron: true),
+        ]),
+      ]),
       AkCard(
         padding: const EdgeInsets.all(14),
         child: Gap(gap: 6, children: [
           Text('Evenimentele CVISOR se postează din contul asociației', style: akLbl),
           Text(
-            'Adminii nu publică. Asociația CVISOR${_page != null ? ' ($orgName)' : ''} postează din contul ei, ca orice organizație: autodezvoltare, petreceri, anunțuri, recrutări și ședințe, cu credite, participanți și rapoarte.${_pageLoaded && _page == null ? ' Alege-o din Utilizatori → fișa asociației → „Pagina oficială CVISOR”.' : ''}',
+            'Adminii nu publică în nume propriu. Asociația CVISOR${_page != null ? ' ($orgName)' : ''} postează din contul ei, ca orice organizație: autodezvoltare, petreceri, anunțuri, recrutări și ședințe, cu credite, participanți și rapoarte.${_pageLoaded && _page == null ? ' Alege-o din Utilizatori → fișa asociației → „Pagina oficială CVISOR”.' : ''}',
             style: akSub,
           ),
         ]),
@@ -98,8 +104,8 @@ class _ReferralProgramCardState extends ConsumerState<_ReferralProgramCard> {
       await api.put('/api/admin/referral-program', {'from': from, 'until': until});
       if (mounted) revalidate(ref, _programKey);
       toast(from != null ? 'Perioada de invitații a fost salvată.' : 'Invitațiile sunt oprite.', success: true);
-    } catch (_) {
-      toast('Nu am putut salva. Încearcă din nou.', error: true);
+    } catch (e) {
+      toast(errMsg(e, 'Nu am putut salva. Încearcă din nou.'), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

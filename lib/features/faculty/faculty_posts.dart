@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/api/api.dart';
+import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
@@ -60,17 +61,19 @@ class _FacultyPostsScreenState extends ConsumerState<FacultyPostsScreen> {
     }
   }
 
-  String? _invalid(Map<String, dynamic> f) {
+  String? _invalid(Map<String, dynamic> f, {required bool creating}) {
     final d = ref.read(dictProvider);
     if (str(f['title']).trim().isEmpty || str(f['description']).trim().isEmpty) return d.t('facultyEvents.required');
     if (str(f['deadline']).isEmpty) return d.t('facultyEvents.deadlineRequired');
+    final dates = facultyDateIssue(f, creating: creating);
+    if (dates != null) return d.t('facultyEvents.$dates');
     if (str(f['tags']).split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).length > 2) return d.t('facultyEvents.tooManyTags');
     return null;
   }
 
   Future<bool> _save(Map<String, dynamic> f, List<(String, String)> agenda, List<(String, String)> faq, {Object? id}) async {
     final d = ref.read(dictProvider);
-    final reason = _invalid(f);
+    final reason = _invalid(f, creating: id == null);
     if (reason != null) { toast(reason, error: true); return false; }
     try {
       final body = buildPayload(f, agenda, faq);
@@ -163,4 +166,19 @@ class _FacultyPostsScreenState extends ConsumerState<FacultyPostsScreen> {
     }
     return PaPage(onRefresh: _load, children: children);
   }
+}
+
+/// What is wrong with a post's dates (a facultyEvents key), if anything; the server repeats these checks.
+/// A post already published keeps its past dates when it is corrected.
+String? facultyDateIssue(Map<String, dynamic> f, {required bool creating}) {
+  String day(String key) => str(f[key]).split('T').first;
+  final deadline = day('deadline'), start = day('event_start_date'), end = day('event_end_date');
+  if (creating && deadline.compareTo(bucharestDay()) < 0) return 'deadlinePast';
+  if (f['is_program'] == true) {
+    if (start.isNotEmpty && end.isNotEmpty && end.compareTo(start) <= 0) return 'programTooShort';
+    if (end.isNotEmpty && deadline.compareTo(end) > 0) return 'deadlineAfterProgram';
+  } else if ((f['type'] == 'autodezvoltare' || f['type'] == 'petrecere') && start.isNotEmpty && deadline.compareTo(start) > 0) {
+    return 'deadlineAfterEvent';
+  }
+  return null;
 }

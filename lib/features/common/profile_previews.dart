@@ -145,21 +145,18 @@ Widget _avatar(String url, String fallback, {double size = 128, Widget? fallback
       BoxShadow(color: Colors.white, spreadRadius: 4),
     ],
   ),
-  child: url.isNotEmpty
-      ? Image.network(
-          mediaUrl(url),
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const SizedBox(),
-        )
-      : ColoredBox(
-          color: _s100,
-          child: Center(
-            child: fallbackWidget ?? Text(
-              fallback,
-              style: PaType.text(24, weight: FontWeight.w600, color: _s500),
-            ),
-          ),
+  child: () {
+    final letters = ColoredBox(
+      color: _s100,
+      child: Center(
+        child: fallbackWidget ?? Text(
+          fallback,
+          style: PaType.text(24, weight: FontWeight.w600, color: _s500),
         ),
+      ),
+    );
+    return url.isEmpty ? letters : avatarImage(url, size: size, fallback: SizedBox.expand(child: letters), original: true);
+  }(),
 );
 
 void _maps(String q) => openExternal(
@@ -452,7 +449,7 @@ class StudentProfilePreview extends ConsumerWidget {
                             color: const Color(0x26FFFFFF),
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: Text(
+                          child: AnimatedNumberText(
                             '$points ${d.t('common.credits')}',
                             style: PaType.text(
                               12,
@@ -881,7 +878,7 @@ class _OrganizationProfilePreviewState
                 ),
               if (toInt(p['followerCount'] ?? p['follower_count']) > 0 || p['isFollowing'] == true)
                 _Pill(
-                  '${toInt(p['followerCount'] ?? p['follower_count'])} ${d.t('orgProfilePreview.followers')}',
+                  '${toInt(p['followerCount'] ?? p['follower_count'])} ${countedNoun(toInt(p['followerCount'] ?? p['follower_count']), d.t('orgProfilePreview.followers'))}',
                   PhosphorIconsRegular.heart,
                   iconColor: const Color(0xFF059669),
                   bg: const Color(0xB3ECFDF5), border: const Color(0x99A7F3D0), fg: const Color(0xFF065F46), weight: FontWeight.w700,
@@ -1326,6 +1323,7 @@ class _OrganizationProfilePreviewState
                                 ? Image.network(
                                     mediaUrl(str(o['banner_image'])),
                                     fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const ColoredBox(color: _s100),
                                   )
                                 : FittedBox(
                                     fit: BoxFit.cover,

@@ -300,7 +300,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
         FacField(label: fp('nameLabel'), child: FacInput(controller: _c('name'), hint: fp('namePlaceholder'), maxLength: 100)),
         FacField(label: fp('shortNameLabel'), child: FacInput(controller: _c('short_name'), hint: fp('shortNamePlaceholder'), maxLength: 20)),
         FacField(label: fp('headlineLabel'), child: FacInput(controller: _c('headline'), hint: fp('headlinePlaceholder'), maxLength: 255)),
-        FacField(label: fp('missionLabel'), hint: '${str(_draft['bio']).length}/5000', child: FacInput(controller: _c('bio'), hint: fp('missionPlaceholder'), maxLength: 5000, minLines: 5)),
+        FacField(label: fp('missionLabel'), hint: '${str(_draft['bio']).length}/5000', child: FacInput(controller: _c('bio'), hint: fp('missionPlaceholder'), maxLength: 5000, minLines: 5, ownCounter: true)),
       ];
     } else if (widget.section == 'media') {
       final avatar = str(_draft['avatar_url']), banner = str(_draft['banner_url']), video = str(_draft['video_url']);
@@ -310,7 +310,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
             Container(width: 128, height: 128, clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(32), border: Border.all(color: Colors.white, width: 4),
                     boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 50, spreadRadius: -12, offset: Offset(0, 25))]),
-                child: avatar.isNotEmpty ? Image.network(mediaUrl(avatar), fit: BoxFit.cover) : Center(child: Text('AV', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF9CA3AF))))),
+                child: avatar.isNotEmpty ? avatarImage(avatar, fallback: Center(child: Text('AV', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF9CA3AF))))) : Center(child: Text('AV', style: PaType.text(14, weight: FontWeight.w700, color: const Color(0xFF9CA3AF))))),
             Positioned(right: -8, bottom: -8, child: PaPressable(
               onTap: () => _image('avatar_url', 'avatar', (p) => setState(() => _avatarP = p), d.t('profileWizard.common.avatarUploadSuccess'), '! ${d.t('profileWizard.common.avatarUploadError')}'),
               child: Container(width: 40, height: 40, decoration: const BoxDecoration(color: Color(0xFF2563EB), shape: BoxShape.circle), child: const Center(child: PaIcon('camera', size: 20, color: Colors.white))),

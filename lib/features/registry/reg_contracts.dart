@@ -81,7 +81,7 @@ class _RoleSheetsState extends State<RoleSheets> {
     final response = asMap(await regApi.get('/api/departments/public/${access.orgId}'));
     if (!context.mounted) return false;
     return regForm(context, title: 'Fișe pe departament și rol', fields: [
-      RegField('role_name', 'Rol', initial: sheet?['role_name']),
+      RegField('role_name', 'Rol', max: 150, initial: sheet?['role_name']),
       RegField('department_id', 'Departament', type: RegType.select,
         initial: sheet?['department_id']?.toString(), options: [for (final d in asList(response['departments'])) ('${d['id']}', str(d['name']))]),
       for (final field in _sheetFields.entries) RegField(field.key, field.value, type: RegType.multiline,
@@ -166,12 +166,12 @@ class _OrgContractsState extends State<OrgContracts> {
         ])),
       ),
     ])), fields: [
-      const RegField('activities', 'Activități (fișa de voluntariat)', type: RegType.multiline, required: true, max: 8000),
-      const RegField('schedule', 'Program', required: true, max: 500),
+      RegField('activities', 'Activități (fișa de voluntariat)', type: RegType.multiline, required: true, max: contractLimits['activities']),
+      RegField('schedule', 'Program', required: true, max: contractLimits['schedule']),
       RegField('start_date', 'Data începerii', type: RegType.date, required: true, initial: todayIso()),
       const RegField('end_date', 'Data încetării', type: RegType.date),
       const RegField('coordinator_name', 'Coordonator', max: 150),
-      const RegField('requirements', 'Cerințe profesionale și de sănătate', type: RegType.multiline),
+      RegField('requirements', 'Cerințe profesionale și de sănătate', type: RegType.multiline, max: contractLimits['requirements']),
       const RegField('send', 'Trimite imediat la semnat', type: RegType.toggle),
     ], onSubmit: (v) async {
       await regApi.post<dynamic>(_path('contracts/bulk'), {..._clean({...v}..remove('send')), 'student_ids': chosen.toList(), 'send': v['send'] == true});
@@ -186,7 +186,7 @@ class _OrgContractsState extends State<OrgContracts> {
       RegField('student_id', 'Voluntarul', type: RegType.select, required: true, options: [for (final p in people) ('${p['student_id']}', str(p['full_name']))]),
       const RegField('register_number', 'Numărul din registru', type: RegType.number, required: true),
       const RegField('registered_on', 'Data înregistrării', type: RegType.date),
-      const RegField('volunteer_legal_name', 'Nume din actul de identitate'),
+      const RegField('volunteer_legal_name', 'Nume din actul de identitate', max: 150),
       const RegField('activities', 'Activități (fișa de voluntariat)', type: RegType.multiline, required: true, max: 5000),
       const RegField('schedule', 'Program', max: 500),
       const RegField('start_date', 'Data începerii', type: RegType.date, required: true),
@@ -195,7 +195,7 @@ class _OrgContractsState extends State<OrgContracts> {
       const RegField('terminated_at', 'Încetează la', type: RegType.date),
       RegField('termination_type', 'Tipul încetării', type: RegType.select, options: optionsOf(endTypeLabels), visible: (v) => v['terminated_at'] != null),
       RegField('termination_reason', 'Motivul încetării', type: RegType.multiline, max: 1000, visible: (v) => v['terminated_at'] != null),
-      const RegField('paper_note', 'Observații', type: RegType.multiline),
+      const RegField('paper_note', 'Observații', type: RegType.multiline, max: 500),
     ], onSubmit: (v) async {
       if (toInt(v['register_number']) < 1) throw 'Numărul din registru: cel puțin 1.';
       await regApi.post<dynamic>(_path('contracts/paper'), _clean({...v, 'student_id': toInt(v['student_id'])}));
@@ -287,7 +287,7 @@ Future<void> terminateContract(BuildContext context, RegAccess access, Map<Strin
   final proposal = asMap(contract['termination_proposal']);
   if (await regForm(context, title: proposal.isEmpty ? 'Încetarea contractului' : 'Încetare propusă', submit: 'Încetează', danger: true, fields: [
     RegField('type', 'Tipul încetării', type: RegType.select, required: true, options: optionsOf(endTypeLabels), initial: proposal['type']),
-    RegField('reason', 'Motivul', type: RegType.multiline, initial: proposal['reason']),
+    RegField('reason', 'Motivul', type: RegType.multiline, max: 1000, initial: proposal['reason']),
     RegField('ends_on', 'Încetează la', type: RegType.date, initial: proposal['ends_on'], visible: (v) => v['type'] != 'denunciation'),
   ], onSubmit: (v) async {
     if (v['type'] == 'denunciation' && v['reason'] == null) throw 'Denunțarea unilaterală trebuie motivată în scris.';
@@ -507,6 +507,9 @@ class _ContractEvaluationsState extends State<ContractEvaluations> {
         for (final p in proposals) RegCard(title: str(p['author_name']),
           status: p['certificate_id'] != null ? ('Inclusă în certificat', PaStTone.ok) : ('Trimisă spre revizuire', PaStTone.warn),
           lines: ['Perioada: ${fmtDay(p['period_start'])} – ${fmtDay(p['period_end'])}'],
+          actions: [if (access.has('documents_issue') && p['certificate_id'] == null) RegAction('Revizuiește și emite', () async {
+            if (await openCertificateSheet(context, access, contract, proposal: p)) { await reload(); await reloadList(); }
+          }, kind: PaBtnKind.blue)],
           child: RegCol(gap: 6, [
             for (final (label, key) in const [('Sinteza rezultatelor', 'results'), ('Competențe dobândite', 'skills'), ('Evaluare', 'evaluation')])
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -514,9 +517,6 @@ class _ContractEvaluationsState extends State<ContractEvaluations> {
                 Text(str(p[key]), style: PaType.text(14, color: Pa.ink, height: 1.45)),
               ]),
           ]),
-          actions: [if (access.has('documents_issue') && p['certificate_id'] == null) RegAction('Revizuiește și emite', () async {
-            if (await openCertificateSheet(context, access, contract, proposal: p)) { await reload(); await reloadList(); }
-          }, kind: PaBtnKind.blue)],
         ),
       ]),
     );
@@ -652,7 +652,7 @@ class _SignSheetState extends State<SignSheet> {
 
   /// ContractsPanel.tsx SignForm `identity`: the identity document only when the organization's contract prints it.
   List<RegField> _identityFields(Map<String, dynamic> initial) => [
-        RegField('legal_name', 'Nume din actul de identitate', required: true, initial: initial['legal_name']),
+        RegField('legal_name', 'Nume din actul de identitate', required: true, max: 150, initial: initial['legal_name']),
         RegField('birth_date', 'Data nașterii', type: RegType.date, required: true, initial: initial['birth_date'],
             hint: 'Nu apare pe contract. O cerem doar ca să știm dacă ai sub 16 ani (atunci contractul se semnează pe hârtie, cu acordul părinților).'),
         RegField('address', 'Domiciliu', required: true, initial: initial['address']),

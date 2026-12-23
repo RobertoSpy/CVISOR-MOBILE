@@ -9,6 +9,7 @@ import '../../core/exports/files.dart';
 import '../../core/exports/pdf_document.dart';
 import '../../core/exports/preview.dart';
 import '../../core/files.dart';
+import '../../core/format.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/pa_icon.dart';
@@ -48,21 +49,15 @@ String fmtDay(Object? value) {
   return s.substring(0, 10).split('-').reversed.join('.');
 }
 
-String todayIso() {
-  final d = DateTime.now();
-  return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-}
+/// Today in Romania, whatever the phone's own zone says.
+String todayIso() => bucharestDay();
 
 /// A day and an hour typed as 14:30, as the instant the API takes; null when either is missing or wrong.
-String? instantOf(String day, String hour) {
-  final m = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$').firstMatch(hour.trim());
-  final d = DateTime.tryParse(day);
-  if (m == null || d == null) return null;
-  return DateTime(d.year, d.month, d.day, int.parse(m[1]!), int.parse(m[2]!)).toUtc().toIso8601String();
-}
+String? instantOf(String day, String hour) => romanianInstant(day, hour)?.toIso8601String();
 
 String clockOf(Object? instant) {
-  final d = DateTime.tryParse(str(instant))?.toLocal();
+  final t = DateTime.tryParse(str(instant));
+  final d = t == null ? null : bucharest(t);
   return d == null ? '' : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 }
 
@@ -694,17 +689,17 @@ class _RegFormState extends State<RegForm> {
     ]);
     final grown = AnimatedSize(duration: Motion.of(context, Motion.base), curve: Motion.curve, alignment: Alignment.topCenter, clipBehavior: Clip.none, child: body);
     if (!widget.pinAction) return grown;
-    return PaSheetFormBody(child: grown, action: RegCol([
+    return PaSheetFormBody(action: RegCol([
       if (_invalidField == null && _error != null) PaNote(_error, tone: PaNoteTone.red),
       action,
-    ]));
+    ]), child: grown);
   }
 }
 
 /// Asks for a written reason; null when the person gave up.
-Future<String?> askReason(BuildContext context, String title, {String label = 'Motivul', String submit = 'Trimite', bool danger = false}) async {
+Future<String?> askReason(BuildContext context, String title, {String label = 'Motivul', String submit = 'Trimite', bool danger = false, int max = 1000}) async {
   String? reason;
-  final ok = await regForm(context, title: title, submit: submit, danger: danger, done: null, fields: [RegField('reason', label, type: RegType.multiline, required: true)],
+  final ok = await regForm(context, title: title, submit: submit, danger: danger, done: null, fields: [RegField('reason', label, type: RegType.multiline, required: true, max: max)],
       onSubmit: (v) async => reason = v['reason']);
   return ok ? reason : null;
 }

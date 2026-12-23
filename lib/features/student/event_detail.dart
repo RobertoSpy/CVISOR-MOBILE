@@ -46,15 +46,7 @@ String resolvedAudience(Map<String, dynamic> o) {
 bool countsInCv(Map<String, dynamic> o) => o['type'] != null && o['type'] != 'petrecere' && o['type'] != 'sedinta';
 bool isTicketed(Map<String, dynamic> o) => o['type'] == 'petrecere' && str(o['cta_url']).isNotEmpty;
 
-int? endOfDay(dynamic v) {
-  if (v == null) return null;
-  final s = '$v';
-  final clean = s.contains('T') ? s.split('T').first : s;
-  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(clean.trim());
-  if (m != null) return DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!), 23, 59, 59, 999).millisecondsSinceEpoch;
-  final d = DateTime.tryParse(s);
-  return d == null ? null : DateTime(d.year, d.month, d.day, 23, 59, 59, 999).millisecondsSinceEpoch;
-}
+int? endOfDay(dynamic v) => endOfRomanianDay(v)?.millisecondsSinceEpoch;
 
 /// The public address of the site, for shared links.
 String get publicSite => Env.siteBase;
@@ -226,13 +218,16 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
     final isFull = countHidden ? truthy(opp['is_full']) : spotsLeft != null && spotsLeft <= 0;
     final deadlineEnd = endOfDay(opp['deadline']);
     final isExpired = opp['status'] == 'expired' || opp['status'] == 'archived' || (opp['status'] != 'active' && deadlineEnd != null && deadlineEnd < DateTime.now().millisecondsSinceEpoch);
-    final regClosed = truthy(opp['is_program']) && deadlineEnd != null && deadlineEnd < DateTime.now().millisecondsSinceEpoch;
+    // Sign-ups close at the deadline while the event is still ahead (a program, or a one-day event with its own day).
+    final regClosed = (truthy(opp['is_program']) || opp['event_start_date'] != null) && deadlineEnd != null && deadlineEnd < DateTime.now().millisecondsSinceEpoch;
     final programPeriod = truthy(opp['is_program']) && opp['event_start_date'] != null && opp['event_end_date'] != null
         ? '${fmtDate(opp['event_start_date'], 'd MMM y', l, capitalize: false)} – ${fmtDate(opp['event_end_date'], 'd MMM y', l, capitalize: false)}' : null;
     final ticketed = isTicketed(opp);
     final needsVerification = resolvedAudience(opp) == 'students' && !verified;
     final profileLocked = profile.completion < studentCompletionThreshold;
     final roles = isRec ? ['volunteer'] : (opp['recruiting_roles'] is List && (opp['recruiting_roles'] as List).isNotEmpty) ? (opp['recruiting_roles'] as List).map((e) => '$e').toList() : ['participant'];
+    // Full: the participant places are taken, but volunteers (who take none) can still apply.
+    final volunteersStillOpen = isFull && !isRec && roles.contains('volunteer');
     String roleWord(String? r) => d.s('$ev.applyAs.${r ?? 'participant'}');
     final comps = isRec ? <String>[] : ((opp['competency_group_ids'] as List?) ?? const []).map((c) => competencies[toInt(c)]).whereType<String>().toList();
     final learned = isRec ? <String>[] : ((opp['skills'] as List?) ?? const []).map((s) => '$s').toList();
@@ -287,8 +282,10 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
         ]),
       ]);
     } else if (regClosed) {
-      action = PaNote(d.s('$ev.registrationClosed'), tone: PaNoteTone.blue);
-    } else if (isFull) {
+      action = PaNote(truthy(opp['is_program']) || opp['event_start_date'] == null ? d.s('$ev.registrationClosed') : d.s('$ev.registrationClosedEvent', {
+        'date': fmtDate(opp['deadline'], 'd MMMM', l, capitalize: false), 'day': fmtDate(opp['event_start_date'], 'EEEE, d MMMM', l, capitalize: false),
+      }), tone: PaNoteTone.blue);
+    } else if (isFull && !volunteersStillOpen) {
       action = PaNote(d.s('$ev.full'), tone: PaNoteTone.blue);
     } else if (needsVerification) {
       action = PaButton(d.s('$ev.verifyToApply'), icon: 'lock', size: PaBtnSize.lg, block: true, onTap: () => openVerifyStudentSheet(context, ref));
@@ -299,13 +296,15 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
         PaButton(d.s('shell.completeProfile'), size: PaBtnSize.lg, block: true, onTap: () => context.go('/app/profile')),
       ]);
     } else {
-      final choice = roles.where((r) => r != 'project_manager').toList();
+      final choice = volunteersStillOpen ? const ['volunteer'] : roles.where((r) => r != 'project_manager').toList();
+      final role = choice.contains(_role) ? _role : choice.first;
       action = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (roles.length > 1) ...[
-          PaSegmented(items: [for (final r in choice) r == 'volunteer' ? d.s('$ev.asVolunteer') : d.s('$ev.asParticipant')], index: choice.indexOf(_role).clamp(0, choice.length - 1), onChanged: (i) => setState(() => _role = choice[i])),
+        if (volunteersStillOpen) ...[PaNote(d.s('$ev.fullVolunteersOpen'), tone: PaNoteTone.blue), const SizedBox(height: 10)],
+        if (choice.length > 1) ...[
+          PaSegmented(items: [for (final r in choice) r == 'volunteer' ? d.s('$ev.asVolunteer') : d.s('$ev.asParticipant')], index: choice.indexOf(role), onChanged: (i) => setState(() => _role = choice[i])),
           const SizedBox(height: 10),
         ],
-        PaButton(isParty && _role == 'participant' ? d.s('$ev.join') : d.s('$ev.apply', {'role': roleWord(_role)}), size: PaBtnSize.lg, block: true, onTap: _busy ? null : () => _openApply(opp, org)),
+        PaButton(isParty && role == 'participant' ? d.s('$ev.join') : d.s('$ev.apply', {'role': roleWord(role)}), size: PaBtnSize.lg, block: true, onTap: _busy ? null : () => _openApply(opp, org, role)),
       ]);
     }
 
@@ -313,7 +312,7 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
       if (whenText != null) (truthy(opp['is_program']) ? d.s('$ev.program') : d.s('$ev.when'), whenText,
           [opp['event_time'], opp['duration_hours'] != null ? d.s('$ev.hours', {'n': opp['duration_hours']}) : null].where((x) => x != null && '$x'.isNotEmpty).join(' · '), null),
       if (place != null && place.isNotEmpty) (d.s('$ev.where'), place, null, !truthy(opp['event_is_online']) && opp['location'] != null
-          ? PaPressable(onTap: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent([opp['location'], opp['city']].where((x) => x != null).join(', '))}'), mode: LaunchMode.externalApplication),
+          ? PaPressable(onTap: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(placeWithCity(opp['location'], opp['city']))}'), mode: LaunchMode.externalApplication),
               child: Text(d.s('$ev.openMaps'), style: PaType.text(13, weight: FontWeight.w600, color: Pa.b700))) : null),
       if (!isAnn && !isMeeting && !ticketed) (d.s('$ev.seats'), isFull ? d.s('$ev.full') : spots > 0 && !countHidden ? d.s('$ev.seatsFree', {'n': (spotsLeft ?? 0).clamp(0, 1 << 30), 'total': spots}) : d.s('$ev.unlimited'),
           resolvedAudience(opp) == 'students' ? d.s('$ev.studentsOnly') : d.s('$ev.openToAll'), null),
@@ -441,11 +440,11 @@ class _StudentEventScreenState extends ConsumerState<StudentEventScreen> {
     ]);
   }
 
-  void _openApply(Map<String, dynamic> opp, String orgName) {
+  void _openApply(Map<String, dynamic> opp, String orgName, String role) {
     final d = ref.read(dictProvider);
     final isRec = opp['type'] == 'recrutare';
     showPaSheet(context, title: isRec ? d.s('applySheet.titleRecruit') : d.s('applySheet.title'), builder: (ctx) => _ApplySheet(
-      title: str(opp['title']), orgName: orgName, isRecruitment: isRec, roles: [_role], departments: _depts, appliedDepartments: _appliedDepts,
+      title: str(opp['title']), orgName: orgName, isRecruitment: isRec, roles: [role], departments: _depts, appliedDepartments: _appliedDepts,
       busy: () => _busy, onConfirm: _apply,
     ));
   }

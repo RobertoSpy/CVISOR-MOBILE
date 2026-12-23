@@ -58,7 +58,7 @@ String _bar(String path) => path.split('/').where((p) => p.isNotEmpty).firstOrNu
 const appPaths = [
   // student
   '/app', '/app/activitate', '/app/applications', '/app/checkin', '/app/contracte', '/app/cotizatie', '/app/credits', '/app/credits/castiga', '/app/credits/cum', '/app/cv', '/app/cv/preview',
-  '/app/discovery', '/app/echipa', '/app/invite', '/app/notifications', '/app/opportunities', '/app/opportunities/:id', '/app/organizations',
+  '/app/discovery', '/app/echipa', '/app/harta', '/app/invite', '/app/notifications', '/app/opportunities', '/app/opportunities/:id', '/app/organizations',
   '/app/organizations/:id', '/app/parcurs', '/app/partners/:id', '/app/profile', '/app/rewards', '/app/sedinte', '/app/validate/:oppId/:code',
   // organization
   '/organization', '/organization/applications', '/organization/distinctii', '/organization/explore', '/organization/explore/:id', '/organization/notifications',

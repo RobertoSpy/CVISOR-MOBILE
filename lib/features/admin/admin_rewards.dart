@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui/address_field.dart';
+import '../common/profile_editor.dart' show paFieldDecoration, paFieldStyle;
 import '../../core/exports/files.dart';
 import '../../core/exports/pdf_document.dart';
 import '../../core/exports/preview.dart';
@@ -10,12 +12,15 @@ import '../../core/files.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/numbers.dart';
+import '../common/reward_benefit.dart';
 import 'activity_chart.dart';
 import 'admin_home.dart' show refreshSignals;
 import 'admin_media.dart';
 import 'ak_kit.dart';
 import '../../core/ui/widgets.dart' show cssBorder;
 import '../../core/ui/motion.dart';
+import '../../core/format.dart';
 
 // app/(admin)/admin/rewards (rewardForm.tsx, PartnerProposals.tsx, RewardStats.tsx):
 // rewards, partners, partner proposals/edits and statistics.
@@ -25,14 +30,14 @@ const _thresholds = {2: 50, 3: 150, 4: 400, 5: 1000};
 num _maxBalanceAt(int l) => _thresholds[l + 1] != null ? _thresholds[l + 1]! - 1 : double.infinity;
 const _xpPerWeek = 12;
 String _toDateInput(Object? iso) {
-  final d = DateTime.tryParse('${iso ?? ''}')?.toLocal();
-  return d == null ? '' : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  final d = DateTime.tryParse('${iso ?? ''}');
+  return d == null ? '' : bucharestDay(d);
 }
 
 List<({int level, String label, bool on})> _ladder(List<Map<String, dynamic>> levels) => [
       for (final l in _levels) () {
         final own = levels.where((t) => toInt(t['level']) == l).firstOrNull;
-        if (own != null) return (level: l, label: '${own['percent']}%', on: true);
+        if (own != null) return (level: l, label: own['price'] != null ? benefitLabel(null, own['price']) : '${own['percent']}%', on: true);
         return (level: l, label: levels.any((t) => toInt(t['level']) < l) ? '↑' : '–', on: false);
       }(),
     ];
@@ -122,7 +127,7 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
                   const SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(str(r['title']), style: akLbl.copyWith(fontSize: 16)),
-                    Text('${r['partner_name']} · ${toInt(r['xp_cost']) > 0 ? '${r['xp_cost']} credite' : 'gratuit'} · ${toInt(r['uses_per_card']) == 1 ? '1 folosire pe card' : '${r['uses_per_card']} folosiri pe card'}', style: akSub),
+                    Text('${r['partner_name']} · ${toInt(r['xp_cost']) > 0 ? '${r['xp_cost']} credite' : 'gratuit'} · ${usesLabel(r['uses_per_card'])}', style: akSub),
                   ])),
                   const SizedBox(width: 12),
                   AkTag(truthy(r['is_active']) ? 'La vânzare' : 'Oprită', kind: truthy(r['is_active']) ? AkTagKind.ok : AkTagKind.plain),
@@ -136,14 +141,14 @@ class _AdminRewardsScreenState extends ConsumerState<AdminRewardsScreen> {
                       child: Column(children: [
                         Text('Nv ${s.level}', style: PaType.text(11, weight: FontWeight.w600, color: s.on ? Pa.b800 : Pa.soft, height: 1.5)),
                         // The `<b>` sets no font-stretch: the display face at its normal width, on a 26px line.
-                        Text(s.label, style: PaType.disp(17, height: 26 / 17, color: s.on ? Pa.b800 : Pa.soft, tracking: 0).copyWith(
+                        Text(s.label, style: PaType.disp(s.label.length > 5 ? 12 : 17, height: 26 / (s.label.length > 5 ? 12 : 17), color: s.on ? Pa.b800 : Pa.soft, tracking: 0).copyWith(
                             fontWeight: FontWeight.w700,
                             fontVariations: const [FontVariation('wght', 700), FontVariation('wdth', 100), FontVariation('opsz', 17)])),
                       ]),
                     )),
                   ],
                 ]),
-                AnimatedNumberText('${r['cards_sold']} carduri · ${r['redemptions_count']} folosiri${r['daily_limit_per_student'] != null ? ' · limită ${r['daily_limit_per_student']} / zi de student' : ' · fără limită zilnică'}${r['ends_at'] != null ? ' · până pe ${roDate(r['ends_at'], 'dd.MM.y')}' : ''}', style: akHint),
+                AnimatedNumberText('${regularPriceOf(r) != null ? 'Preț normal ${lei(regularPriceOf(r)!)} · ' : ''}${r['cards_sold']} carduri · ${r['redemptions_count']} folosiri${r['daily_limit_per_student'] != null ? ' · limită ${r['daily_limit_per_student']} / zi de student' : ' · fără limită zilnică'}${r['ends_at'] != null ? ' · până pe ${roDate(r['ends_at'], 'dd.MM.y')}' : ''}', style: akHint),
                 Row(children: [
                   AkButton('Editează', small: true, kind: AkBtnKind.soft, icon: 'EditLine', onTap: () => _rewardSheet(r)),
                   const SizedBox(width: 8),
@@ -235,15 +240,18 @@ class _RewardSheetState extends State<_RewardSheet> {
   late String _partner = _start?['partner_id'] != null ? str(_start!['partner_id']) : widget.partners.isNotEmpty ? str(widget.partners.first['id']) : '';
   late final _title = TextEditingController(text: str(_start?['title']));
   late final _desc = TextEditingController(text: str(_start?['description']));
-  late String _image = str(_start?['image_url']);
+  late final _picture = RewardPictureController(_start)..addListener(() { if (mounted) setState(() {}); });
+  late bool _fixed = _start?['benefit_type'] == fixedPrice;
+  late final _regular = TextEditingController(text: typedAmount(_start?['regular_price']));
+  late final Map<int, TextEditingController> _prices = {for (final l in _levels) l: TextEditingController(text: typedPrice(asList(_start?['levels']), l))};
   late String _starts = _toDateInput(_start?['starts_at']), _ends = _toDateInput(_start?['ends_at']);
   late final _daily = TextEditingController(text: _start != null ? (_start!['daily_limit_per_student'] == null ? '' : '${_start!['daily_limit_per_student']}') : '1');
   late final _cost = TextEditingController(text: _start?['xp_cost'] != null ? '${_start!['xp_cost']}' : '');
-  late final _uses = TextEditingController(text: _start?['uses_per_card'] != null ? '${_start!['uses_per_card']}' : '1');
+  late final _uses = TextEditingController(text: _start == null || !_start!.containsKey('uses_per_card') ? '1' : _start!['uses_per_card'] == null ? '' : '${_start!['uses_per_card']}');
   late final _valid = TextEditingController(text: _start != null ? (_start!['card_valid_days'] == null ? '' : '${_start!['card_valid_days']}') : '30');
   late bool _active = _start?['is_active'] == null ? true : truthy(_start!['is_active']);
   late final Map<int, ({bool on, TextEditingController add})> _tiers = () {
-    final sorted = [...asList(_start?['levels'])]..sort((a, b) => toInt(a['level']).compareTo(toInt(b['level'])));
+    final sorted = [if (_start?['benefit_type'] != fixedPrice) ...asList(_start?['levels'])]..sort((a, b) => toInt(a['level']).compareTo(toInt(b['level'])));
     return {
       for (final l in _levels) l: () {
         final i = sorted.indexWhere((t) => toInt(t['level']) == l);
@@ -253,10 +261,15 @@ class _RewardSheetState extends State<_RewardSheet> {
       }(),
     };
   }();
-  bool _uploading = false, _busy = false;
+  bool _busy = false;
 
   @override
   void dispose() {
+    _picture.dispose();
+    _regular.dispose();
+    for (final c in _prices.values) {
+      c.dispose();
+    }
     _title.dispose();
     _desc.dispose();
     _daily.dispose();
@@ -274,35 +287,30 @@ class _RewardSheetState extends State<_RewardSheet> {
     return [for (final l in _levels) () { if (_tiers[l]!.on) running += int.tryParse(_tiers[l]!.add.text.trim()) ?? 0; return (level: l, on: _tiers[l]!.on, total: running); }()];
   }
 
-  Future<void> _pick() async {
-    final f = await pickFile(images: true);
-    if (f == null) return;
-    if (mounted) setState(() => _uploading = true);
-    try {
-      final url = await uploadImage(f, 'reward');
-      if (mounted) setState(() => _image = url);
-    } catch (_) {
-      toast('Nu am putut încărca imaginea.', error: true);
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
-  }
+  /// Unlimited uses with nothing to end the card.
+  bool get _openEnded => _uses.text.trim().isEmpty && _valid.text.trim().isEmpty && _ends.isEmpty;
 
   Future<void> _save() async {
     final totals = _totals;
     final levels = [for (final t in totals) if (t.on) {'level': t.level, 'percent': t.total}];
     final cost = int.tryParse(_cost.text.trim());
     if (_partner.isEmpty) return toast('Alege partenerul.', error: true);
-    if (_title.text.trim().length < 2) return toast('Scrie un titlu.', error: true);
-    if (levels.isEmpty) return toast('Alege cel puțin un nivel.', error: true);
+    if (_title.text.trim().length < 3) return toast('Scrie un titlu de cel puțin 3 litere.', error: true);
+    final priced = _fixed ? readPrices(_regular.text, {for (final l in _levels) l: _prices[l]!.text}) : null;
+    if (priced?.error != null) return toast(priced!.error!, error: true);
+    if (priced == null && levels.isEmpty) return toast('Alege cel puțin un nivel.', error: true);
     for (final l in _levels) {
-      if (!_tiers[l]!.on) continue;
+      if (_fixed || !_tiers[l]!.on) continue;
       final raw = _tiers[l]!.add.text.trim();
       final v = raw.isEmpty ? 0 : int.tryParse(raw);
       if (v == null || v < 0) return toast('Procentul unui nivel nu poate fi negativ.', error: true);
     }
-    if (toInt(levels.first['percent']) < 1) return toast('Nivelul ${levels.first['level']}, primul bifat, trebuie să dea cel puțin 1%.', error: true);
-    if (toInt(levels.last['percent']) > 100) return toast('Totalul nu poate trece de 100%.', error: true);
+    if (priced == null && toInt(levels.first['percent']) < 1) return toast('Nivelul ${levels.first['level']}, primul bifat, trebuie să dea cel puțin 1%.', error: true);
+    if (priced == null && toInt(levels.last['percent']) > 100) return toast('Totalul nu poate trece de 100%.', error: true);
+    if (_openEnded) return toast(unlimitedNeedsEnd, error: true);
+    final limits = rewardLimitsProblem(uses: _uses.text, days: _valid.text, daily: _daily.text);
+    if (limits != null) return toast(limits, error: true);
+    if (_starts.isNotEmpty && _ends.isNotEmpty && _ends.compareTo(_starts) < 0) return toast('Data de final trebuie să fie după data de început.', error: true);
     if (_cost.text.trim().isEmpty || cost == null || cost < 0 || cost > 5000) return toast('Costul în credite trebuie să fie între 0 și 5000.', error: true);
     setState(() => _busy = true);
     try {
@@ -310,15 +318,18 @@ class _RewardSheetState extends State<_RewardSheet> {
         'partner_id': int.parse(_partner),
         'title': _title.text.trim(),
         'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(),
-        'image_url': _image.isEmpty ? null : _image,
-        'starts_at': _starts.isEmpty ? null : DateTime.parse('${_starts}T00:00:00').toUtc().toIso8601String(),
-        'ends_at': _ends.isEmpty ? null : DateTime.parse('${_ends}T23:59:59.999').toUtc().toIso8601String(),
+        'image_url': _picture.image.isEmpty ? null : _picture.image,
+        'image_original': _picture.original.isEmpty ? null : _picture.original,
+        'starts_at': _starts.isEmpty ? null : romanianInstant(_starts, '00:00')?.toIso8601String(),
+        'ends_at': _ends.isEmpty ? null : endOfRomanianDay(_ends)?.toIso8601String(),
         'daily_limit_per_student': _daily.text.trim().isEmpty ? null : int.tryParse(_daily.text.trim()),
         'xp_cost': cost,
-        'uses_per_card': int.tryParse(_uses.text.trim()) ?? 1,
+        'uses_per_card': int.tryParse(_uses.text.trim()),
         'card_valid_days': _valid.text.trim().isEmpty ? null : int.tryParse(_valid.text.trim()),
         'is_active': _active,
-        'levels': levels,
+        'benefit_type': _fixed ? fixedPrice : 'percent',
+        'regular_price': priced?.regular,
+        'levels': priced?.levels ?? levels,
       };
       if (widget.submit != null) {
         await widget.submit!(body);
@@ -341,17 +352,17 @@ class _RewardSheetState extends State<_RewardSheet> {
   @override
   Widget build(BuildContext context) {
     final totals = _totals;
-    final lowest = _levels.where((l) => _tiers[l]!.on).firstOrNull;
+    final lowest = _levels.where((l) => _fixed ? _prices[l]!.text.trim().isNotEmpty : _tiers[l]!.on).firstOrNull;
     final cost = num.tryParse(_cost.text.trim());
     final weeks = cost == null ? 0 : (cost / _xpPerWeek).round();
     final costHint = _cost.text.trim().isEmpty || cost == null
         ? 'Orientativ: 10–25 de credite pentru o reducere mică, 30–60 pentru una medie, 80–150 pentru bilete. Un student activ strânge cam $_xpPerWeek credite pe săptămână.'
         : cost == 0 ? 'Card gratuit: studenții îl iau fără credite.'
         : '≈ ${cost / _xpPerWeek < 1 ? 'sub o săptămână' : weeks == 1 ? 'o săptămână' : '$weeks săptămâni'} de activitate pentru un student activ.';
-    Widget num3(String label, TextEditingController c, String? hint) => Expanded(child: AkField(label: label, child: AkInput(controller: c, keyboard: TextInputType.number, hint: hint, onChanged: (_) => setState(() {}))));
+    Widget num3(String label, TextEditingController c, String? placeholder, [String? hint]) => Expanded(child: AkField(label: label, hint: hint, child: AkInput(controller: c, keyboard: TextInputType.number, formatters: wholeNumberOnly, maxLength: 4, hint: placeholder, onChanged: (_) => setState(() {}))));
     return AkSheet(
       title: widget.heading ?? (r != null ? 'Editează recompensa' : 'Recompensă nouă'),
-      footer: [AkButton(_busy ? 'Se salvează…' : (widget.submitLabel ?? 'Salvează'), enabled: !_busy && !_uploading, onTap: _save)],
+      footer: [AkButton(_busy ? 'Se salvează…' : (widget.submitLabel ?? 'Salvează'), enabled: !_busy && !_picture.uploading, onTap: _save)],
       children: [
         if (widget.intro != null) widget.intro!,
         if (r != null && widget.submit == null) const AkNote(text: 'După prima cumpărare, beneficiul, partenerul, nivelurile și limita zilnică sunt protejate, ca istoricul să rămână corect. Prețul și folosirile se aplică doar cardurilor cumpărate de acum.'),
@@ -359,13 +370,41 @@ class _RewardSheetState extends State<_RewardSheet> {
             options: [for (final p in widget.partners) (str(p['id']), truthy(p['is_active']) ? str(p['name']) : '${p['name']} (inactiv)', false)])),
         AkField(label: 'Titlu', child: AkInput(controller: _title, maxLength: 160, hint: 'Cafea cu reducere')),
         AkField(label: 'Descriere (opțional)', child: AkInput(controller: _desc, lines: 3, minHeight: 80, maxLength: 2000, hint: 'Ce include, unde se aplică, excepții')),
-        AkField(label: 'Imagine (opțional)', child: Row(children: [
-          AkAvatar(name: '', url: _image, size: 56, radius: 16, color: Pa.b50, child: const AkIcon('ImageAddLine', size: 22, color: Pa.b700)),
-          const SizedBox(width: 10),
-          AkButton(_uploading ? 'Se încarcă…' : _image.isNotEmpty ? 'Schimbă' : 'Alege', small: true, kind: AkBtnKind.soft, enabled: !_uploading, onTap: _pick),
-          if (_image.isNotEmpty) ...[const SizedBox(width: 10), AkButton('Scoate', small: true, kind: AkBtnKind.ghost, onTap: () => setState(() => _image = ''))],
+        AkField(label: 'Imagine (opțional)', child: Gap(gap: 8, children: [
+          if (_picture.image.isNotEmpty) RewardPicture(src: _picture.image, original: _picture.original, title: _title.text.trim().isEmpty ? 'Imaginea ofertei' : _title.text.trim()),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            AkButton(_picture.uploading ? 'Se încarcă…' : _picture.image.isNotEmpty ? 'Altă poză' : 'Alege', small: true, kind: AkBtnKind.soft, enabled: !_picture.uploading, onTap: _picture.pick),
+            if (_picture.image.isNotEmpty && !_picture.uploading) ...[
+              if (_picture.canReframe) AkButton('Schimbă încadrarea', small: true, kind: AkBtnKind.soft, onTap: _picture.reframe),
+              AkButton('Scoate', small: true, kind: AkBtnKind.ghost, onTap: _picture.clear),
+            ],
+          ]),
         ])),
-        Gap(gap: 8, children: [
+        AkField(label: 'Ce primește studentul', child: AkSeg<bool>(value: _fixed, fit: true, options: const [(false, 'Reducere în procente'), (true, 'Preț fix')], onChanged: (v) => setState(() => _fixed = v))),
+        if (_fixed)
+          Gap(gap: 8, children: [
+            AkField(label: 'Preț normal (lei)', child: AkInput(controller: _regular, maxLength: 9, keyboard: const TextInputType.numberWithOptions(decimal: true), formatters: decimalNumberOnly, hint: '35', onChanged: (_) => setState(() {}))),
+            Text('Scrie prețul cu CVISOR la fiecare nivel. Gol = nivelul păstrează prețul celui de dedesubt; sub primul nivel completat, oferta e blocată.', style: akHint),
+            AkGrid(gap: 8, children: [
+              for (final l in _levels) AnimatedContainer(
+                duration: Motion.of(context, Motion.fast),
+                curve: Motion.curve,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), border: Border.all(color: _prices[l]!.text.trim().isNotEmpty ? Pa.b600 : Pa.line, width: cssBorder(context, 1.5))),
+                child: Gap(gap: 6, children: [
+                  Text('Nivel $l', style: akLbl),
+                  Row(children: [
+                    Expanded(child: AkInput(controller: _prices[l]!, compact: true, maxLength: 9, keyboard: const TextInputType.numberWithOptions(decimal: true), formatters: decimalNumberOnly, semanticLabel: 'Prețul în lei la nivelul $l', onChanged: (_) => setState(() {}))),
+                    const SizedBox(width: 6), Text('lei', style: akSub),
+                  ]),
+                  AnimatedNumberText(_prices[l]!.text.trim().isEmpty
+                      ? (_levels.any((b) => b < l && _prices[b]!.text.trim().isNotEmpty) ? 'Ca nivelul de dedesubt' : 'Blocată')
+                      : priceDiscount(_prices[l]!.text, _regular.text) != null ? '−${priceDiscount(_prices[l]!.text, _regular.text)}%' : 'Mai mic decât cel normal', style: akHint),
+                ]),
+              ),
+            ]),
+          ])
+        else Gap(gap: 8, children: [
           Text('Reducere pe nivel', style: akLbl),
           Text('Reducerile se adună: fiecare nivel bifat adaugă procentul lui peste cele de dedesubt. Sub cel mai mic nivel bifat, recompensa e blocată.', style: akHint),
           AkGrid(gap: 8, children: [
@@ -381,7 +420,7 @@ class _RewardSheetState extends State<_RewardSheet> {
                   AkCheckbox(value: t.on, label: 'Nivel $l', onChanged: (v) => setState(() => _tiers[l] = (on: v, add: t.add))),
                   Row(children: [
                     Text('+', style: akSub), const SizedBox(width: 6),
-                    Expanded(child: AkInput(controller: t.add, compact: true, enabled: t.on, hint: '0', keyboard: TextInputType.number, semanticLabel: 'Procent adăugat la nivelul $l', onChanged: (_) => setState(() {}))),
+                    Expanded(child: AkInput(controller: t.add, compact: true, enabled: t.on, hint: '0', maxLength: 3, formatters: wholeNumberOnly, keyboard: TextInputType.number, semanticLabel: 'Procent adăugat la nivelul $l', onChanged: (_) => setState(() {}))),
                     const SizedBox(width: 6), Text('%', style: akSub),
                   ]),
                   AnimatedNumberText(totals[i].total > 0 ? 'Total: ${totals[i].total}%' : 'Blocată', style: akHint),
@@ -390,17 +429,21 @@ class _RewardSheetState extends State<_RewardSheet> {
             }(),
           ]),
         ]),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [num3('Cost (credite)', _cost, '25'), const SizedBox(width: 10), num3('Folosiri pe card', _uses, null), const SizedBox(width: 10), num3('Valabil (zile)', _valid, 'Până la final')]),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [num3('Cost (credite)', _cost, '25'), const SizedBox(width: 10), num3('Folosiri pe card', _uses, 'Nelimitat', 'Gol = nelimitat'), const SizedBox(width: 10), num3('Valabil (zile)', _valid, 'Nu expiră', _ends.isNotEmpty ? 'Gol = până la data de final' : 'Gol = nu expiră')]),
         Text(costHint, style: akHint),
         if (lowest != null && cost != null && cost > _maxBalanceAt(lowest))
           AkAlert('Un student de nivel $lowest nu poate avea peste ${_maxBalanceAt(lowest)} credite (la ${_maxBalanceAt(lowest) + 1} trece la nivelul următor). Scade costul sau scoate nivelul $lowest.', amber: true),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: AkField(label: 'Se vinde de la', child: AkDateField(title: 'Se vinde de la', value: _starts, onChanged: (v) => setState(() => _starts = v)))),
+          Expanded(child: AkField(label: 'Se vinde de la', hint: 'Gol = de acum', child: AkDateField(title: 'Se vinde de la', value: _starts, onChanged: (v) => setState(() => _starts = v)))),
           const SizedBox(width: 10),
-          Expanded(child: AkField(label: 'Până la', child: AkDateField(title: 'Până la', value: _ends, onChanged: (v) => setState(() => _ends = v)))),
+          Expanded(child: AkField(label: 'Până la', hint: 'Gol = până o oprești tu', child: AkDateField(title: 'Până la', value: _ends, onChanged: (v) => setState(() => _ends = v)))),
           const SizedBox(width: 10),
-          num3('Folosiri / zi', _daily, 'Fără limită'),
+          num3('Folosiri / zi', _daily, 'Fără limită', 'Gol = fără limită'),
         ]),
+        if (_uses.text.trim().isEmpty)
+          _openEnded ? const AkAlert(unlimitedNeedsEnd, amber: true)
+              : Text('Folosiri nelimitate: cardul merge la casă până expiră, ${_daily.text.trim().isEmpty ? 'de oricâte ori pe zi' : 'de cel mult ${_daily.text.trim()} ori pe zi'}.', style: akHint),
+        Text('Oprirea ofertei oprește doar vânzarea. Cardurile deja cumpărate merg până se folosesc sau expiră.', style: akHint),
         AkCheck(title: 'La vânzare', hint: 'Vizibilă pentru studenți', value: _active, onChanged: (v) => setState(() => _active = v)),
       ],
     );
@@ -469,6 +512,7 @@ class _PartnerSheetState extends State<_PartnerSheet> {
       final body = <String, Object?>{
         'name': _name.text.trim(),
         'address': _address.text.trim().isEmpty ? null : _address.text.trim(),
+        'addressToken': ?addressToken(_address.text),
         'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(),
         'logo_url': _logo.isEmpty ? null : _logo,
         'is_active': _active,
@@ -518,12 +562,12 @@ class _PartnerSheetState extends State<_PartnerSheet> {
             hint: 'Cu el se autentifică pe telefonul de la casă. Primește un e-mail și își alege singur parola; nu trimitem parole.',
             child: AkInput(controller: _email, maxLength: 255, keyboard: TextInputType.emailAddress, capitalize: TextCapitalization.none),
           ),
-        AkField(label: 'Adresă (opțional)', child: AkInput(controller: _address, maxLength: 255, hint: 'Strada, număr, oraș')),
+        AkField(label: 'Adresă (opțional)', child: PaAddressField(controller: _address, style: paFieldStyle, decoration: paFieldDecoration(hint: 'Strada, număr, oraș'))),
         AkField(label: 'Descriere (opțional)', hint: '${_desc.text.length}/500 · o văd studenții la recompensele partenerului',
-            child: AkInput(controller: _desc, lines: 3, minHeight: 90, maxLength: 500, hint: 'Ce este locul și ce primesc studenții', onChanged: (_) => setState(() {}))),
+            child: AkInput(controller: _desc, lines: 3, minHeight: 90, maxLength: 500, ownCounter: true, hint: 'Ce este locul și ce primesc studenții', onChanged: (_) => setState(() {}))),
         AkField(label: 'Program (opțional)', child: AkInput(controller: _hours, maxLength: 255)),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: AkField(label: 'Telefon (opțional)', child: AkInput(controller: _phone, maxLength: 30, keyboard: TextInputType.phone))),
+          Expanded(child: AkField(label: 'Telefon (opțional)', child: AkInput(controller: _phone, maxLength: 25, keyboard: TextInputType.phone))),
           const SizedBox(width: 10),
           Expanded(child: AkField(label: 'Site (opțional)', child: AkInput(controller: _website, maxLength: 255, keyboard: TextInputType.url, hint: 'https://', capitalize: TextCapitalization.none))),
         ]),
@@ -547,12 +591,16 @@ class _PartnerSheetState extends State<_PartnerSheet> {
 
 const _propKind = {'new': 'Recompensă nouă', 'change': 'Alte condiții', 'stop': 'Oprire'};
 const _propStatus = {'pending': 'În așteptare', 'approved': 'Aprobată', 'rejected': 'Respinsă', 'withdrawn': 'Retrasă'};
-const _editField = {'address': 'Adresa', 'description': 'Descrierea', 'phone': 'Telefonul', 'website': 'Site-ul', 'opening_hours': 'Programul'};
+const _editField = {'address': 'Adresa', 'description': 'Descrierea', 'phone': 'Telefonul', 'website': 'Site-ul', 'opening_hours': 'Programul', 'logo_url': 'Logo-ul'};
 
 String _propWhen(Object? iso) => roDate(iso, 'd MMM, HH:mm');
 String _propDate(Object? iso) => iso == null || '$iso'.isEmpty ? 'fără' : roDate(iso, 'dd.MM.y');
-String _levelsText(List<Map<String, dynamic>> levels) =>
-    levels.isEmpty ? '–' : levels.map((t) => 'Nv ${toInt(t['level'])}: ${toInt(t['percent'])}%').join(', ');
+String _levelsText(Map<String, dynamic> terms) {
+  final levels = asList(terms['levels']);
+  if (levels.isEmpty) return '–';
+  final text = levels.map((t) => 'Nv ${toInt(t['level'])}: ${benefitLabel(t['percent'], t['price']).replaceFirst('−', '')}').join(', ');
+  return regularPriceOf(terms) == null ? text : '$text (în loc de ${lei(regularPriceOf(terms)!)})';
+}
 
 List<({String label, String? before, String after})> _proposalChanges(Map<String, dynamic> proposal) {
   final t = proposal['terms'] is Map ? asMap(proposal['terms']) : null;
@@ -561,8 +609,8 @@ List<({String label, String? before, String after})> _proposalChanges(Map<String
   final rows = <({String label, String? before, String after})>[
     (label: 'Titlu', before: r == null ? null : str(r['title']), after: str(t['title'])),
     (label: 'Descriere', before: r == null ? null : (str(r['description']).isEmpty ? '–' : str(r['description'])), after: str(t['description']).isEmpty ? '–' : str(t['description'])),
-    (label: 'Reducere', before: r == null ? null : _levelsText(asList(r['levels'])), after: _levelsText(asList(t['levels']))),
-    (label: 'Folosiri pe card', before: r == null ? null : '${toInt(r['uses_per_card'])}', after: '${toInt(t['uses_per_card'])}'),
+    (label: 'Reducere / preț', before: r == null ? null : _levelsText(r), after: _levelsText(t)),
+    (label: 'Folosiri pe card', before: r == null ? null : '${r['uses_per_card'] ?? 'nelimitat'}', after: '${t['uses_per_card'] ?? 'nelimitat'}'),
     (label: 'Valabil (zile)', before: r == null ? null : (r['card_valid_days'] == null ? 'fără limită' : '${r['card_valid_days']}'), after: t['card_valid_days'] == null ? 'fără limită' : '${t['card_valid_days']}'),
     (label: 'Pe zi / student', before: r == null ? null : (r['daily_limit_per_student'] == null ? 'oricâte' : '${r['daily_limit_per_student']}'), after: t['daily_limit_per_student'] == null ? 'oricâte' : '${t['daily_limit_per_student']}'),
     (label: 'Se vinde până pe', before: r == null ? null : _propDate(r['ends_at']), after: _propDate(t['ends_at'])),
@@ -634,6 +682,7 @@ class _PartnerProposalsState extends State<_PartnerProposals> {
     final draft = <String, dynamic>{
       ...rewardMap,
       ...termsMap,
+      if (termsMap.containsKey('image_url')) 'image_original': termsMap['image_original'],
       'partner_id': p['partner_id'],
       if (p['reward'] == null) 'is_active': true,
     };
@@ -761,6 +810,11 @@ class _PartnerProposalsState extends State<_PartnerProposals> {
                         ]))),
                       ]),
                   ]),
+                if (kind != 'stop' && str(terms?['image_url']).isNotEmpty) ...[
+                  RewardPicture(src: str(terms?['image_url']), original: str(terms?['image_original']), title: title),
+                  if (reward != null && reward['image_url'] != terms?['image_url']) Text('Imagine nouă', style: akHint),
+                ] else if (kind != 'stop' && terms != null && terms.containsKey('image_url') && str(reward?['image_url']).isNotEmpty)
+                  Text('Scoate imaginea de acum.', style: akHint),
                 if (str(p['note']).isNotEmpty) AkNote(text: '„${str(p['note'])}”'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   AkButton(
@@ -791,7 +845,14 @@ class _PartnerProposalsState extends State<_PartnerProposals> {
                 crossStart: true,
                 body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${str(e['partner_name'])} · ${_editField[field] ?? field}', style: PaType.text(15, weight: FontWeight.w600, color: Pa.ink, height: 1.5)),
-                  Text.rich(TextSpan(style: akSub, children: [
+                  if (field == 'logo_url')
+                    Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+                      for (final (i, v) in [str(e['old_value']), str(e['new_value'])].indexed) ...[
+                        if (i > 0) Text('  →  ', style: akSub),
+                        v.isEmpty ? Text('gol', style: akSub) : AkAvatar(name: str(e['partner_name']), url: v, size: 44, radius: 12),
+                      ],
+                    ]))
+                  else Text.rich(TextSpan(style: akSub, children: [
                     TextSpan(text: str(e['old_value']).isNotEmpty ? str(e['old_value']) : 'gol', style: akSub.copyWith(decoration: TextDecoration.lineThrough)),
                     const TextSpan(text: ' → '),
                     TextSpan(text: str(e['new_value']).isNotEmpty ? str(e['new_value']) : 'gol', style: PaType.text(13, weight: FontWeight.w700, color: Pa.ink, height: 1.5)),

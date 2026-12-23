@@ -46,6 +46,15 @@ String mediaUrl(String? url) {
   return '${Env.siteBase}$path';
 }
 
+/// shared/lib/media/mediaUrl.ts `avatarThumbUrl`: every avatar and logo has a 256 px copy on the CDN
+/// (/uploads/avatars/thumb/{file}, made at upload), for lists and headers. Elsewhere (the API, local files) the original.
+String avatarThumbUrl(String? url) {
+  final full = mediaUrl(url);
+  final cdn = Env.mediaBase;
+  if (cdn.isEmpty || !full.startsWith('$cdn/')) return full;
+  return full.replaceFirstMapped(RegExp(r'/uploads/avatars/([^/]+)$'), (m) => '/uploads/avatars/thumb/${m[1]}');
+}
+
 /// A failed call: the HTTP status, the message the API gave (extractErrorMessage) and the body.
 class ApiError implements Exception {
   ApiError(this.message, {this.status, this.data});
@@ -60,26 +69,21 @@ class ApiError implements Exception {
   String toString() => message;
 }
 
-/// interceptors.ts extractErrorMessage.
+/// Zod's own English messages say nothing without the field they are about.
+final _genericIssue = RegExp(r'^(invalid|too (small|big)|expected|required|unrecognized)', caseSensitive: false);
+
+/// The message a person reads after a failed request (errors.ts getErrorMessage): a rejected form lists what to fix,
+/// one line per field, in the API's words; the technical field key is shown only beside Zod's generic messages.
 String extractErrorMessage(dynamic data) {
   if (data is Map) {
     final errors = data['errors'];
     if (errors is List && errors.isNotEmpty) {
-      final details = errors
-          .map(
-            (e) => e is Map
-                ? (e['field'] != null
-                      ? '${e['field']}: ${e['message']}'
-                      : e['message'])
-                : null,
-          )
-          .where((e) => e != null && '$e'.isNotEmpty)
-          .join(', ');
-      if (details.isNotEmpty) {
-        return data['message'] != null
-            ? '${data['message']} ($details)'
-            : details;
-      }
+      final lines = <String>{
+        for (final e in errors)
+          if (e is Map && '${e['message'] ?? ''}'.isNotEmpty)
+            e['field'] != null && _genericIssue.hasMatch('${e['message']}') ? '${e['field']}: ${e['message']}' : '${e['message']}',
+      };
+      if (lines.isNotEmpty) return lines.join('\n');
     }
     if (data['message'] is String && (data['message'] as String).isNotEmpty) {
       return data['message'];

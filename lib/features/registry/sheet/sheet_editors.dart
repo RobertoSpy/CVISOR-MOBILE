@@ -588,12 +588,12 @@ class _CertificateFormState extends State<_CertificateForm> {
     Widget reportFields() => RegCol(gap: 16, [
           for (final r in _rows) RegCol(gap: 8, [
             Text('${r.group} · ${fmtMinutes(r.minutes)}', style: PaType.title),
-            PaTextField(label: 'Activități și responsabilități', controller: r.activities, maxLines: 3, onChanged: (_) => setState(() => _dirty = true)),
-            PaTextField(label: 'Rezultate', controller: r.results, maxLines: 3, onChanged: (_) => setState(() => _dirty = true)),
+            PaTextField(label: 'Activități și responsabilități', controller: r.activities, maxLines: 3, maxLength: 2000, onChanged: (_) => setState(() => _dirty = true)),
+            PaTextField(label: 'Rezultate', controller: r.results, maxLines: 3, maxLength: 2000, onChanged: (_) => setState(() => _dirty = true)),
           ]),
-          if (_proposal != null) PaTextField(label: 'Sinteza rezultatelor', controller: _controller('results'), maxLines: 4, onChanged: (v) => _setText('results', v)),
-          PaTextField(label: 'Competențe dobândite', controller: _controller('skills'), maxLines: 4, onChanged: (v) => _setText('skills', v)),
-          PaTextField(label: 'Evaluare', controller: _controller('evaluation'), maxLines: 4, onChanged: (v) => _setText('evaluation', v)),
+          if (_proposal != null) PaTextField(label: 'Sinteza rezultatelor', controller: _controller('results'), maxLines: 4, maxLength: 5000, onChanged: (v) => _setText('results', v)),
+          PaTextField(label: 'Competențe dobândite', controller: _controller('skills'), maxLines: 4, maxLength: 5000, onChanged: (v) => _setText('skills', v)),
+          PaTextField(label: 'Evaluare', controller: _controller('evaluation'), maxLines: 4, maxLength: 5000, onChanged: (v) => _setText('evaluation', v)),
         ]);
 
     Widget below() {

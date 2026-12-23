@@ -7,10 +7,14 @@ import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
+import '../../core/ui/cover.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/numbers.dart';
+import '../common/image_lightbox.dart';
+import '../common/reward_benefit.dart';
 import 'partner_parts.dart';
 import 'partner_shell.dart';
 import '../../core/ui/motion.dart';
@@ -41,10 +45,10 @@ int _totalAt(List<Map<String, dynamic>> levels, int level) {
   return eligible.isEmpty ? 0 : toInt(eligible.first['percent']);
 }
 
-/// What each level really gets: 0% below the first tier, otherwise the tier at or below it.
+/// What each level really gets: nothing below the first tier, otherwise the percent or price at or below it.
 class _Ladder extends StatelessWidget {
-  const _Ladder({required this.levels});
-  final List<Map<String, dynamic>> levels;
+  const _Ladder({required this.reward});
+  final Map<String, dynamic> reward;
 
   @override
   Widget build(BuildContext context) => Row(children: [
@@ -53,8 +57,8 @@ class _Ladder extends StatelessWidget {
           Expanded(
             child: () {
               final level = _levels[i];
-              final percent = _totalAt(levels, level);
-              final active = percent > 0;
+              final gives = benefitAt(reward, level);
+              final active = gives != '–';
               return Container(
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
                 decoration: BoxDecoration(
@@ -64,8 +68,8 @@ class _Ladder extends StatelessWidget {
                 child: Column(children: [
                   Text('Nv $level', style: PaType.text(11, weight: FontWeight.w600, color: active ? Pa.b800 : const Color(0xFF94A3B8), height: 1.5)),
                   // The `<b>` sets no font-stretch: the display face at its normal width, on a 24px line.
-                  AnimatedNumberText('$percent%',
-                      style: paDisplayWide(16, height: 24 / 16, color: active ? Pa.b800 : const Color(0xFF94A3B8), weight: 700)),
+                  AnimatedNumberText(!active ? '0%' : regularPriceOf(reward) != null ? '$gives lei' : gives,
+                      style: paDisplayWide(regularPriceOf(reward) != null ? 12 : 16, height: 24 / 16, color: active ? Pa.b800 : const Color(0xFF94A3B8), weight: 700)),
                 ]),
               );
             }(),
@@ -153,7 +157,7 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
     final pendingByReward = <int, Map<String, dynamic>>{};
     for (final p in proposals) {
       if (p['status'] == 'pending') {
-        pendingByReward[toInt(p['reward_id'])] = p;
+        if (p['reward_id'] != null) pendingByReward[toInt(p['reward_id'])] = p;
       }
     }
 
@@ -206,7 +210,7 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
                 'Propune una nouă',
                 icon: 'plus',
                 kind: PaBtnKind.soft,
-                onTap: (!loaded || pendingByReward.containsKey(0)) ? null : () => _openProposal('new', null),
+                onTap: !loaded ? null : () => _openProposal('new', null),
               ),
             ),
           ]),
@@ -260,15 +264,15 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
   }
 
   Widget _buildRewardCard(Map<String, dynamic> reward, Map<String, dynamic>? openProposal) {
-    final uses = toInt(reward['uses_per_card'], 1);
     final validDays = reward['card_valid_days'] == null ? null : toInt(reward['card_valid_days']);
     final daily = reward['daily_limit_per_student'] == null ? null : toInt(reward['daily_limit_per_student']);
     final endsAt = reward['ends_at'];
     final onSale = truthy(reward['on_sale']);
 
     final meta = [
-      uses == 1 ? '1 folosire pe card' : '$uses folosiri pe card',
-      if (validDays != null && validDays > 0) 'valabil $validDays de zile',
+      if (regularPriceOf(reward) != null) 'preț normal ${lei(regularPriceOf(reward)!)}',
+      usesLabel(reward['uses_per_card']),
+      if (validDays != null && validDays > 0) 'valabil ${daysLabel(validDays)}',
       if (daily != null && daily > 0) 'cel mult $daily pe zi',
       if (endsAt != null && '$endsAt'.isNotEmpty) 'până pe ${_dayLong(endsAt)}',
     ].join(' · ');
@@ -277,6 +281,14 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
       pad: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (str(reward['image_url']).isNotEmpty) ...[
+            PaPressable(
+              onTap: () => openImageLightbox(context, src: str(reward['image_original'], str(reward['image_url'])), alt: str(reward['title'])),
+              semanticLabel: 'Vezi poza: ${str(reward['title'])}',
+              child: SizedBox(width: 96, child: PaCover(tone: CoverTone.amber, height: 54, seed: str(reward['title']), banner: str(reward['image_url']), radius: 16)),
+            ),
+            const SizedBox(width: 12),
+          ],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(str(reward['title']), style: PaType.disp(16, height: 24 / 16, weight: FontWeight.w600, color: const Color(0xFF0F172A))), // h3
@@ -287,7 +299,7 @@ class _PartnerOfferScreenState extends ConsumerState<PartnerOfferScreen> {
           PaTag(onSale ? 'La vânzare' : 'Nu se vinde', kind: onSale ? PaTagKind.ok : PaTagKind.brand),
         ]),
         const SizedBox(height: 12),
-        _Ladder(levels: asList(reward['levels'])),
+        _Ladder(reward: reward),
         const SizedBox(height: 12),
         Text(
           '${toInt(reward['cards_sold'])} carduri cumpărate · ${toInt(reward['cards_usable'])} încă de folosit · ${toInt(reward['xp_cost'])} credite (prețul îl stabilește CVISOR)',
@@ -368,7 +380,15 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
   late final TextEditingController _title = TextEditingController(text: str(widget.reward?['title']));
   late final TextEditingController _description = TextEditingController(text: str(widget.reward?['description']));
   late final Map<int, TextEditingController> _addCtrls;
-  late final TextEditingController _uses = TextEditingController(text: '${toInt(widget.reward?['uses_per_card'], 1)}');
+  late final TextEditingController _uses = TextEditingController(
+    text: widget.reward == null ? '1' : widget.reward!['uses_per_card'] == null ? '' : '${widget.reward!['uses_per_card']}',
+  );
+  late bool _fixed = widget.reward?['benefit_type'] == fixedPrice;
+  late final TextEditingController _regular = TextEditingController(text: typedAmount(widget.reward?['regular_price']));
+  late final Map<int, TextEditingController> _prices = {
+    for (final l in _levels) l: TextEditingController(text: typedPrice(asList(widget.reward?['levels']), l)),
+  };
+  late final _picture = RewardPictureController(widget.reward)..addListener(() { if (mounted) setState(() {}); });
   late final TextEditingController _validDays = TextEditingController(
     text: widget.reward != null
         ? (widget.reward!['card_valid_days'] == null ? '' : '${widget.reward!['card_valid_days']}')
@@ -386,7 +406,7 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
   @override
   void initState() {
     super.initState();
-    final levels = asList(widget.reward?['levels']);
+    final levels = _fixed ? const <Map<String, dynamic>>[] : asList(widget.reward?['levels']);
     _addCtrls = {
       for (final l in _levels)
         l: TextEditingController(text: '${_totalAt(levels, l) - (l > 1 ? _totalAt(levels, l - 1) : 0)}'),
@@ -400,12 +420,20 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
     for (final c in _addCtrls.values) {
       c.dispose();
     }
+    for (final c in _prices.values) {
+      c.dispose();
+    }
+    _regular.dispose();
+    _picture.dispose();
     _uses.dispose();
     _validDays.dispose();
     _daily.dispose();
     _note.dispose();
     super.dispose();
   }
+
+  /// Unlimited uses with nothing to end the card.
+  bool get _openEnded => _uses.text.isEmpty && _validDays.text.isEmpty && _endsAt.isEmpty;
 
   List<int> get _totals {
     var sum = 0;
@@ -440,8 +468,22 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
         toast('Scrie un titlu de cel puțin 3 litere.', error: true);
         return;
       }
+      final priced = _fixed ? readPrices(_regular.text, {for (final l in _levels) l: _prices[l]!.text}) : null;
+      if (priced?.error != null) {
+        toast(priced!.error!, error: true);
+        return;
+      }
+      if (_openEnded) {
+        toast(unlimitedNeedsEnd, error: true);
+        return;
+      }
+      final problem = rewardLimitsProblem(uses: _uses.text, days: _validDays.text, daily: _daily.text);
+      if (problem != null) {
+        toast(problem, error: true);
+        return;
+      }
       final totals = _totals;
-      if (totals.last > 100) {
+      if (priced == null && totals.last > 100) {
         toast('Totalul la nivelul 5 nu poate trece de 100%.', error: true);
         return;
       }
@@ -450,22 +492,28 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
         final add = int.tryParse(_addCtrls[_levels[i]]!.text) ?? 0;
         if (add > 0) levels.add({'level': _levels[i], 'percent': totals[i]});
       }
-      if (levels.isEmpty) {
+      if (priced == null && levels.isEmpty) {
         toast('Adaugă o reducere de cel puțin 1% la un nivel.', error: true);
         return;
       }
       String? endsIso;
       if (_endsAt.isNotEmpty) {
-        final p = _endsAt.split('-').map(int.parse).toList();
-        endsIso = DateTime(p[0], p[1], p[2], 23, 59, 59, 999).toUtc().toIso8601String();
+        endsIso = endOfRomanianDay(_endsAt)?.toIso8601String();
       }
       body['terms'] = {
         'title': title,
         'description': _description.text.trim().isEmpty ? null : _description.text.trim(),
-        'levels': levels,
+        'levels': priced?.levels ?? levels,
+        'benefit_type': _fixed ? fixedPrice : 'percent',
+        'regular_price': priced?.regular,
+        // Sent only when changed: the server keeps the picture the reward has now.
+        if (_picture.image != str(widget.reward?['image_url'])) ...{
+          'image_url': _picture.image.isEmpty ? null : _picture.image,
+          'image_original': _picture.original.isEmpty ? null : _picture.original,
+        },
         'starts_at': widget.reward?['starts_at'],
         'ends_at': endsIso,
-        'uses_per_card': int.tryParse(_uses.text) ?? 1,
+        'uses_per_card': int.tryParse(_uses.text),
         'card_valid_days': _validDays.text.isEmpty ? null : int.tryParse(_validDays.text),
         'daily_limit_per_student': _daily.text.isEmpty ? null : int.tryParse(_daily.text),
       };
@@ -493,6 +541,9 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
     String? placeholder,
     bool digits = false,
     bool compactLabel = false,
+    bool decimal = false,
+    String? hint,
+    TextAlign align = TextAlign.start,
   }) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
@@ -507,8 +558,10 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
           maxLines: maxLines,
           maxLength: maxLength,
           maxLengthEnforcement: MaxLengthEnforcement.enforced,
-          keyboardType: digits ? TextInputType.number : null,
-          inputFormatters: digits ? [FilteringTextInputFormatter.digitsOnly] : null,
+          onChanged: digits || decimal ? (_) => setState(() {}) : null,
+          textAlign: align,
+          keyboardType: digits ? TextInputType.number : decimal ? const TextInputType.numberWithOptions(decimal: true) : null,
+          inputFormatters: digits ? wholeNumberOnly : decimal ? decimalNumberOnly : null,
           style: PaType.text(15, weight: FontWeight.w500, height: maxLines > 1 ? 1.5 : PaType.normalGeist),
           decoration: InputDecoration(
             counterText: '',
@@ -523,6 +576,7 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
             focusedBorder: _border(Pa.b600, 1.5),
           ),
         ),
+        if (hint != null) ...[const SizedBox(height: 4), Text(hint, style: PaType.hint)],
       ]);
 
   @override
@@ -539,6 +593,39 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
         const SizedBox(height: 14),
         _input('Descriere (opțional)', _description, maxLines: 3, maxLength: 2000),
         const SizedBox(height: 14),
+        Text('Imagine (opțional)', style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
+        const SizedBox(height: 6),
+        if (_picture.image.isNotEmpty) ...[
+          RewardPicture(src: _picture.image, original: _picture.original, title: 'Imaginea ofertei'),
+          const SizedBox(height: 8),
+        ],
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          SizedBox(height: 40, child: PaButton(_picture.uploading ? 'Se încarcă…' : _picture.image.isNotEmpty ? 'Altă poză' : 'Adaugă o poză',
+              icon: _picture.image.isNotEmpty ? 'edit' : 'plus', kind: PaBtnKind.soft, onTap: _picture.uploading ? null : _picture.pick)),
+          if (_picture.image.isNotEmpty && !_picture.uploading) ...[
+            if (_picture.canReframe) SizedBox(height: 40, child: PaButton('Schimbă încadrarea', icon: 'crop', kind: PaBtnKind.soft, onTap: _picture.reframe)),
+            SizedBox(height: 40, child: PaButton('Scoate', kind: PaBtnKind.soft, onTap: _picture.clear)),
+          ],
+        ]),
+        const SizedBox(height: 14),
+        PaSegmented(items: const ['Reducere în procente', 'Preț fix'], index: _fixed ? 1 : 0, onChanged: (i) => setState(() => _fixed = i == 1)),
+        const SizedBox(height: 14),
+        if (_fixed) ...[
+          Text('Prețul pe fiecare nivel (lei)', style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
+          const SizedBox(height: 8),
+          _input('Preț normal, fără reducere', _regular, maxLength: 9, placeholder: '35', decimal: true),
+          const SizedBox(height: 10),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final l in _levels) ...[
+              if (l > 1) const SizedBox(width: 6),
+              Expanded(child: Semantics(label: 'Prețul la nivelul $l', child: _input('Nv $l', _prices[l]!, maxLength: 9, placeholder: '–', decimal: true, compactLabel: true, align: TextAlign.center,
+                  hint: priceDiscount(_prices[l]!.text, _regular.text) != null ? '−${priceDiscount(_prices[l]!.text, _regular.text)}%'
+                      : _levels.any((b) => b < l && _prices[b]!.text.isNotEmpty) ? 'la fel' : 'fără'))),
+            ],
+          ]),
+          const SizedBox(height: 8),
+          Text('De exemplu un combo: preț normal 35, nivelul 1 la 30, nivelul 3 la 27. Gol = nivelul păstrează prețul celui de dedesubt.', style: PaType.hint),
+        ] else ...[
         Text('Cât adaugă fiecare nivel (%)', style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
         const SizedBox(height: 8),
         Row(children: [
@@ -597,14 +684,16 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
           'Reducerile se adună: fiecare nivel adaugă procentul lui peste cele de dedesubt. 0 = nivelul păstrează reducerea celui de dedesubt.',
           style: PaType.hint,
         ),
+        ],
         const SizedBox(height: 14),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: _input('Folosiri pe card', _uses, maxLength: 3, digits: true, compactLabel: true)),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _input('Folosiri pe card', _uses, maxLength: 3, placeholder: 'Nelimitat', digits: true, compactLabel: true, hint: 'Gol = nelimitat')),
           const SizedBox(width: 8),
-          Expanded(child: _input('Valabil (zile)', _validDays, maxLength: 3, placeholder: 'Fără', digits: true, compactLabel: true)),
+          Expanded(child: _input('Valabil (zile)', _validDays, maxLength: 3, placeholder: 'Nu expiră', digits: true, compactLabel: true, hint: _endsAt.isNotEmpty ? 'Gol = până la final' : 'Gol = nu expiră')),
           const SizedBox(width: 8),
-          Expanded(child: _input('Pe zi / student', _daily, maxLength: 2, placeholder: 'Oricâte', digits: true, compactLabel: true)),
+          Expanded(child: _input('Pe zi / student', _daily, maxLength: 2, placeholder: 'Oricâte', digits: true, compactLabel: true, hint: 'Gol = oricâte')),
         ]),
+        ExpandableSection(open: _openEnded, alignment: Alignment.topLeft, child: const Padding(padding: EdgeInsets.only(top: 14), child: PaNote(unlimitedNeedsEnd, tone: PaNoteTone.amber))),
         const SizedBox(height: 14),
         Text('Se vinde până pe (opțional)', style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink)),
         const SizedBox(height: 6),
@@ -624,7 +713,7 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  _endsAt.isEmpty ? 'Fără dată limită' : _dayLong(_endsAt),
+                  _endsAt.isEmpty ? 'Până ceri oprirea' : _dayLong(_endsAt),
                   style: PaType.text(15, weight: FontWeight.w500, color: _endsAt.isEmpty ? Pa.soft : Pa.ink),
                 ),
               ),
@@ -652,7 +741,7 @@ class _ProposalSheetBodyState extends State<_ProposalSheetBody> {
         _busy ? 'Se trimite…' : 'Trimite propunerea',
         block: true,
         busy: _busy,
-        onTap: _busy ? null : _send,
+        onTap: _busy || _picture.uploading ? null : _send,
       ),
     ]);
   }

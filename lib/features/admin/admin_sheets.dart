@@ -15,27 +15,15 @@ import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart';
 import '../student/event_card.dart' show opportunityTypeLabel;
 import 'activity_chart.dart';
+import '../../core/numbers.dart';
 import 'ak_kit.dart';
 import '../../core/ui/motion.dart';
+import '../../core/format.dart';
 // The sheets the admin screens share: features/admin/opportunities/components (preview, statistics),
 // users/components (warning, deleting, new accounts) and the participants dialog.
 
 /// opportunity.ts getIsExpired: archived or expired, or the deadline's day is over.
-bool isExpiredOpp(Map<String, dynamic> o) {
-  if (o['status'] == 'archived' || o['status'] == 'expired') return true;
-  final raw = str(o['deadline']);
-  if (raw.isEmpty) return false;
-  final day = raw.contains('T') ? raw.split('T').first : raw;
-  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(day.trim());
-  DateTime? end;
-  if (m != null) {
-    end = DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!), 23, 59, 59, 999);
-  } else {
-    final d = DateTime.tryParse(raw)?.toLocal();
-    if (d != null) end = DateTime(d.year, d.month, d.day, 23, 59, 59, 999);
-  }
-  return end != null && end.isBefore(DateTime.now());
-}
+bool isExpiredOpp(Map<String, dynamic> o) => eventIsOver(o);
 
 /// shareOpportunity: the system share sheet with the student page's address.
 Future<void> shareOpportunity(Map<String, dynamic> opp) async {
@@ -292,7 +280,7 @@ class _WarnSheetState extends State<_WarnSheet> {
         ],
         children: [
           Text('${widget.name} îl primește în aplicație și pe email. Spune clar ce regulă a încălcat.', style: akSub),
-          AkField(label: 'Motivul', child: AkInput(controller: _reason, lines: 4, maxLength: 1000, hint: 'Ex.: linkul de bilete duce la alt site decât cel anunțat.')),
+          AkField(label: 'Motivul', child: AkInput(controller: _reason, lines: 4, maxLength: 500, hint: 'Ex.: linkul de bilete duce la alt site decât cel anunțat.')),
         ],
       );
 }
@@ -356,7 +344,7 @@ class _GiftSheetState extends State<_GiftSheet> {
             options: const [(10, '10'), (25, '25'), (50, '50'), (100, '100')],
             onChanged: (v) => setState(() => _amount.text = '$v'),
           ),
-          AkField(label: 'Credite', child: AkInput(controller: _amount, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+          AkField(label: 'Credite', child: AkInput(controller: _amount, maxLength: 4, formatters: wholeNumberOnly, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
           AkField(label: 'Motivul', child: AkInput(controller: _reason, lines: 3, maxLength: 200, hint: 'De ce primește creditele')),
         ],
       );
@@ -466,7 +454,7 @@ class _CreateOrgSheetState extends State<_CreateOrgSheet> {
         children: [
           Text(_welcome, style: akSub),
           AkField(label: 'Numele organizației', child: AkInput(controller: _name, maxLength: 200, hint: 'Liga Studenților Iași')),
-          AkField(label: 'Email de autentificare', child: AkInput(controller: _email, keyboard: TextInputType.emailAddress, hint: 'contact@liga.ro', capitalize: TextCapitalization.none)),
+          AkField(label: 'Email de autentificare', child: AkInput(controller: _email, maxLength: 255, keyboard: TextInputType.emailAddress, hint: 'contact@liga.ro', capitalize: TextCapitalization.none)),
           AkField(label: 'Tip', child: AkSelect(title: 'Tip', value: _type, options: [for (final t in _orgTypes) (t.$1, t.$2, false)], onChanged: (v) => setState(() => _type = v))),
           AkCheck(title: 'Verificată din start', hint: 'Poate publica imediat', value: _verified, onChanged: (v) => setState(() => _verified = v)),
         ],
@@ -538,7 +526,7 @@ class _CreateFacultySheetState extends State<_CreateFacultySheet> {
               options: [('', 'Toată universitatea (birou central)', false), for (final f in faculties) (str(f['id']), str(f['name']), false)],
               onChanged: (v) => setState(() => _facultyId = v)),
         ),
-        AkField(label: 'Email de autentificare', child: AkInput(controller: _email, keyboard: TextInputType.emailAddress, hint: 'decanat@facultatea.edu.ro', capitalize: TextCapitalization.none)),
+        AkField(label: 'Email de autentificare', child: AkInput(controller: _email, maxLength: 255, keyboard: TextInputType.emailAddress, hint: 'decanat@facultatea.edu.ro', capitalize: TextCapitalization.none)),
       ],
     );
   }
@@ -795,8 +783,9 @@ class _PersonRow extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           ClipOval(child: SizedBox(width: 40, height: 40, child: str(p['avatarUrl']).isNotEmpty
-              ? Image.network(mediaUrl(str(p['avatarUrl'])), fit: BoxFit.cover)
-              : DecoratedBox(
+              ? avatarImage(str(p['avatarUrl']), fallback: DecoratedBox(
+                  decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF60A5FA), Color(0xFF3B82F6)])),
+                  child: Center(child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?', style: PaType.text(14, weight: FontWeight.w700, color: Colors.white))))) : DecoratedBox(
                   decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF60A5FA), Color(0xFF3B82F6)])),
                   child: Center(child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?', style: PaType.text(14, weight: FontWeight.w700, color: Colors.white)))))),
           const SizedBox(width: 12),
@@ -883,8 +872,8 @@ class _ReportDialogState extends State<_ReportDialog> {
               Flexible(child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Gap(gap: 20, children: [
-                  PaTextField(label: 'Motiv *', hint: 'Ex: Comportament abuziv, profil fals...', controller: _reason),
-                  PaTextField(label: 'Detalii (opțional)', hint: 'Descrie situația...', controller: _details, maxLines: 3),
+                  PaTextField(label: 'Motiv *', hint: 'Ex: Comportament abuziv, profil fals...', controller: _reason, maxLength: 255),
+                  PaTextField(label: 'Detalii (opțional)', hint: 'Descrie situația...', controller: _details, maxLines: 3, maxLength: 1000),
                   Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     PaButton('Anulează', kind: PaBtnKind.ghost, onTap: _busy ? null : () => Navigator.of(context).pop()),
                     const SizedBox(width: 12),

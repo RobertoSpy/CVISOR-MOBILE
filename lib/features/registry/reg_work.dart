@@ -108,16 +108,16 @@ Future<bool> editHours(BuildContext context, RegAccess access, [Map<String, dyna
   final clientKey = newClientKey();
   final own = access.raw['department_id'];
   return regForm(context, title: h == null ? 'Cere ore' : 'Completează cererea', submit: 'Trimite spre aprobare', note: _hourFields, done: null, fields: [
-    RegField('title', 'Activitatea', required: true, initial: h?['title']),
+    RegField('title', 'Activitatea', required: true, max: 200, initial: h?['title']),
     RegField('worked_on', 'Data', type: RegType.date, required: true, initial: h?['worked_on'] ?? todayIso()),
     RegField('declared_minutes', 'Durata', type: RegType.minutes, required: true, initial: h?['declared_minutes']),
     RegField('from', 'De la (opțional)', type: RegType.time, initial: clockOf(h?['starts_at'])),
     RegField('to', 'Până la (opțional)', type: RegType.time, initial: clockOf(h?['ends_at'])),
     RegField('department_id', 'Departament', type: RegType.select, options: departments.isEmpty && own != null ? [('$own', str(access.raw['department_name']))] : departments, initial: null, hint: 'Implicit, departamentul din ziua activității.'),
-    RegField('project', 'Proiect', initial: h?['project']),
-    RegField('description', 'Descrierea', type: RegType.multiline, initial: h?['description']),
-    RegField('result', 'Rezultatul', type: RegType.multiline, initial: h?['result']),
-    RegField('evidence_link', 'Link de dovadă', initial: h?['evidence_link']),
+    RegField('project', 'Proiect', max: 150, initial: h?['project']),
+    RegField('description', 'Descrierea', type: RegType.multiline, max: 4000, initial: h?['description']),
+    RegField('result', 'Rezultatul', type: RegType.multiline, max: 2000, initial: h?['result']),
+    RegField('evidence_link', 'Link de dovadă', max: 500, initial: h?['evidence_link']),
   ], onSubmit: (v) async {
     if ((v['from'] == null) != (v['to'] == null)) throw 'Completează ambele ore sau niciuna.';
     if (toInt(v['declared_minutes']) <= 0) throw 'Durata trebuie să fie mai mare decât zero.';
@@ -154,7 +154,7 @@ class HoursDetail extends StatelessWidget {
       if (approve && same.isNotEmpty) RegField('counted_in_id', 'Timpul este deja numărat în', type: RegType.select,
           options: [for (final s in same) if (s['status'] == 'approved') ('${s['id']}', '${s['title']} (${fmtMinutes(s['approved_minutes'])})')],
           hint: 'Alege dacă e aceeași tură: rezultatul rămâne, timpul nu se adună încă o dată.'),
-      RegField('reason', 'Motivul', type: RegType.multiline, required: !approve),
+      RegField('reason', 'Motivul', type: RegType.multiline, required: !approve, max: 1000),
     ], onSubmit: (v) async {
       final counted = v['counted_in_id'] == null ? null : toInt(v['counted_in_id']);
       final minutes = counted == null ? v['approved_minutes'] : null;
@@ -169,7 +169,7 @@ class HoursDetail extends StatelessWidget {
   Future<void> _correct(BuildContext context, Map<String, dynamic> h, Future<void> Function() reload) async {
     final done = await regForm(context, title: 'Corectează orele', submit: 'Salvează corecția', fields: [
       RegField('approved_minutes', 'Durata corectă', type: RegType.minutes, required: true, initial: h['approved_minutes']),
-      const RegField('reason', 'Motivul', type: RegType.multiline, required: true),
+      const RegField('reason', 'Motivul', type: RegType.multiline, required: true, max: 1000),
     ], onSubmit: (v) async => regApi.post<dynamic>('$_path/correction', v));
     // The corrected row is a new one: this sheet would show the replaced one.
     if (done) { await onChanged(); if (context.mounted) Navigator.of(context).pop(); }
@@ -290,7 +290,7 @@ Future<bool> newTask(BuildContext context, RegAccess access, {required bool team
       ];
   return regForm(context, title: team ? 'Task nou' : 'Propune un task', submit: team ? 'Atribuie' : 'Trimite propunerea', fields: [
     const RegField('title', 'Titlul', required: true, max: 200),
-    const RegField('description', 'Descrierea', type: RegType.multiline),
+    const RegField('description', 'Descrierea', type: RegType.multiline, max: 4000),
     if (team) RegField('opportunity_id', 'Evenimentul', type: RegType.select,
         options: [for (final e in events) ('${e['id']}', '${str(e['title'])} · ${fmtDay(e['day'])}')]),
     if (team) for (final id in ['', for (final e in events) '${e['id']}'])
@@ -336,8 +336,8 @@ class _TaskDetailState extends State<TaskDetail> {
   Future<void> _act(Map<String, dynamic> body) async { await regApi.post<dynamic>('$_path/actions', body); toast('Salvat.', success: true); }
 
   Future<bool> _submit() => regForm(context, title: 'Predă taskul', submit: 'Predă', fields: [
-        const RegField('result', 'Rezultatul', type: RegType.multiline, required: true),
-        const RegField('result_link', 'Link către rezultat'),
+        const RegField('result', 'Rezultatul', type: RegType.multiline, required: true, max: 2000),
+        const RegField('result_link', 'Link către rezultat', max: 500),
         RegField('worked_on', 'Data lucrului', type: RegType.date, required: true, initial: todayIso()),
         const RegField('declared_minutes', 'Timpul lucrat', type: RegType.minutes, required: true),
         const RegField('from', 'De la (opțional)', type: RegType.time), const RegField('to', 'Până la (opțional)', type: RegType.time),
@@ -356,7 +356,7 @@ class _TaskDetailState extends State<TaskDetail> {
     if (t['assignee_id'] != null && !members.any((m) => m.$1 == '${t['assignee_id']}')) members.insert(0, ('${t['assignee_id']}', str(t['assignee_name'])));
     return regForm(context, title: 'Modifică', done: null, fields: [
       RegField('title', 'Titlul', required: true, max: 200, initial: t['title']),
-      RegField('description', 'Descrierea', type: RegType.multiline, initial: t['description']),
+      RegField('description', 'Descrierea', type: RegType.multiline, max: 4000, initial: t['description']),
       if (reassign) RegField('assignee_id', 'Cui', type: RegType.select, options: members, initial: t['assignee_id'] == null ? null : '${t['assignee_id']}'),
       RegField('due_on', 'Termen', type: RegType.date, initial: t['due_on'], hint: 'Ziua până la care trebuie gata. Cu o zi înainte, cine are taskul primește o notificare.'),
       RegField('estimated_minutes', 'Durata estimată', type: RegType.minutes, initial: t['estimated_minutes']),
@@ -377,7 +377,7 @@ class _TaskDetailState extends State<TaskDetail> {
     return regForm(context, title: 'Validează și confirmă timpul', submit: 'Validează', note: 'Dacă schimbi durata declarată, scrie motivul.', fields: [
       RegField('approved_minutes', 'Timpul confirmat', type: RegType.minutes, required: true, initial: declared, visible: (v) => v['counted_in_id'] == null),
       RegField('counted_in_id', 'Timpul este deja numărat în', type: RegType.select, options: [for (final h in hours) if (str(h['person_name']) == person && h['counted_in_id'] == null) ('${h['id']}', '${h['title']} · ${fmtDay(h['worked_on'])}')]),
-      const RegField('reason', 'Motivul', type: RegType.multiline),
+      const RegField('reason', 'Motivul', type: RegType.multiline, max: 1000),
     ], onSubmit: (v) async {
       // TasksPanel.tsx: another duration than the declared one needs a reason (the volunteer sees it; the API requires it).
       if (t['declared_minutes'] != null && v['approved_minutes'] != null && toInt(v['approved_minutes']) != toInt(t['declared_minutes']) && str(v['reason']).trim().isEmpty) {
@@ -422,7 +422,7 @@ class _TaskDetailState extends State<TaskDetail> {
               ],
               // TasksPanel.tsx: a manager cancels an assigned or started task, with an optional reason.
               if (manage && ['assigned', 'in_progress'].contains(status)) RegAction('Anulează taskul', () => run(() => regForm(context, title: 'Anulează taskul', submit: 'Anulează taskul', danger: true,
-                  fields: const [RegField('reason', 'Motivul', type: RegType.multiline)], onSubmit: (v) => _act({'action': 'cancel', 'reason': ?v['reason']}))), kind: PaBtnKind.red),
+                  fields: const [RegField('reason', 'Motivul', type: RegType.multiline, max: 1000)], onSubmit: (v) => _act({'action': 'cancel', 'reason': ?v['reason']}))), kind: PaBtnKind.red),
               if (manage && ['proposed', 'assigned', 'in_progress', 'submitted'].contains(status)) RegAction('Modifică', () => run(() => _edit(t)), icon: 'edit'),
             ]),
             if (widget.mine && status == 'validated') Row(children: [
@@ -434,7 +434,7 @@ class _TaskDetailState extends State<TaskDetail> {
             const Divider(height: 1, color: Pa.line),
             Text('Comentarii', style: PaType.title),
             for (final c in asList(data['comments'])) Text('${str(c['author_name'], 'Cont șters')} · ${fmtDay(c['created_at'])}\n${c['body']}', style: PaType.text(14, height: 1.4)),
-            PaTextField(hint: 'Scrie un comentariu', controller: _comment, maxLines: 2),
+            PaTextField(hint: 'Scrie un comentariu', controller: _comment, maxLines: 2, maxLength: 2000),
             RegAction('Trimite', () async {
               if (_comment.text.trim().isEmpty) return;
               await regApi.post<dynamic>('$_path/comments', {'body': _comment.text.trim()});

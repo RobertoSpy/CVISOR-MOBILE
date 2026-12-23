@@ -9,6 +9,7 @@ import '../../core/ui/shell.dart' show ShellScope;
 import '../../core/ui/widgets.dart';
 import 'more_kit.dart';
 import '../../core/ui/motion.dart';
+import '../../core/format.dart';
 
 // The shared form controls of the web app as they look inside the student shell (`.pa.nx-theme`):
 // FormField, Input / Textarea (`.ui-control`), Button secondary / ghost (`.ui-button-*`), the searchable
@@ -381,7 +382,7 @@ class _PanelRoute extends PopupRoute<String> {
               child: Container(
                 constraints: BoxConstraints(maxHeight: maxH),
                 padding: EdgeInsets.all(padding),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: slate200), boxShadow: const [
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius), border: Border.all(color: slate200), boxShadow: const [
                   BoxShadow(color: Color(0x1A0F172A), blurRadius: 25, spreadRadius: -5, offset: Offset(0, 20)),
                   BoxShadow(color: Color(0x1A0F172A), blurRadius: 10, spreadRadius: -6, offset: Offset(0, 8)),
                 ]),
@@ -412,7 +413,8 @@ String _iso(int y, int m, int d) => '$y-${_pad(m + 1)}-${_pad(d)}';
   final m = iso == null ? null : RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(iso);
   return m == null ? null : (int.parse(m[1]!), int.parse(m[2]!) - 1, int.parse(m[3]!));
 }
-String _todayIso() { final n = DateTime.now(); return _iso(n.year, n.month - 1, n.day); }
+/// Today in Romania, whatever the phone's own zone says.
+String _todayIso() => bucharestDay();
 
 class _UiDatePickerState extends ConsumerState<UiDatePicker> {
   final _key = GlobalKey();
@@ -579,7 +581,7 @@ Future<T?> showUiModal<T>(BuildContext context, {required WidgetBuilder builder,
         color: Colors.white, borderRadius: BorderRadius.circular(28), clipBehavior: Clip.antiAlias, elevation: 0,
         shadowColor: Colors.transparent,
         child: Container(
-          decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x80132A63), blurRadius: 60, spreadRadius: -30, offset: Offset(0, 30))]),
+          decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x80132A63), blurRadius: 60, spreadRadius: -30, offset: Offset(0, 30))]),
           child: SingleChildScrollView(padding: padding, child: builder(ctx)),
         ),
       )),

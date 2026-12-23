@@ -232,6 +232,7 @@ class _DropdownRoute extends PopupRoute<String> {
                 child: Container(
                   constraints: BoxConstraints(maxHeight: maxH, minWidth: 192),
                   decoration: BoxDecoration(
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: _slate200),
                     boxShadow: const [

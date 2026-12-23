@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'registry_availability.dart';
 import '../../core/api/api.dart';
+import '../../core/format.dart' show bucharestDay;
 import '../../core/external_links.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
@@ -151,7 +152,7 @@ class _EndSheet extends ConsumerStatefulWidget {
 
 class _EndSheetState extends ConsumerState<_EndSheet> {
   String _reason = 'mandate_ended', _by = 'org';
-  String _lastDay = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+  String _lastDay = bucharestDay();
   final _details = TextEditingController();
   bool _ending = false;
 
@@ -176,7 +177,7 @@ class _EndSheetState extends ConsumerState<_EndSheet> {
   Widget build(BuildContext context) {
     final d = ref.watch(dictProvider);
     const c = 'orgApp.volunteer';
-    final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+    final today = bucharestDay();
     final joined = str(widget.member['joined_at']);
     return orgBSheetBody([
       Text(d.t('$c.endBody', {'name': widget.name}), style: PaType.text(14, color: Pa.muted, height: 1.5)),
@@ -376,8 +377,9 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
         decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4, strokeAlign: BorderSide.strokeAlignOutside),
             boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 15, spreadRadius: -3, offset: Offset(0, 10)), BoxShadow(color: Color(0x1A000000), blurRadius: 6, spreadRadius: -4, offset: Offset(0, 4))]),
         child: avatar.isNotEmpty
-            ? Image.network(mediaUrl(avatar), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox())
-            : Container(color: const Color(0xFFEFF6FF), alignment: Alignment.center, child: _initialsOf(str(p['name'])).isEmpty
+            ? avatarImage(avatar, fallback: Container(color: const Color(0xFFEFF6FF), alignment: Alignment.center, child: _initialsOf(str(p['name'])).isEmpty
+                ? const PaIcon('user', size: 40, color: Color(0xFF1D4ED8))
+                : Text(_initialsOf(str(p['name'])), style: PaType.text(30, weight: FontWeight.w700, color: const Color(0xFF1D4ED8))))) : Container(color: const Color(0xFFEFF6FF), alignment: Alignment.center, child: _initialsOf(str(p['name'])).isEmpty
                 ? const PaIcon('user', size: 40, color: Color(0xFF1D4ED8))
                 : Text(_initialsOf(str(p['name'])), style: PaType.text(30, weight: FontWeight.w700, color: const Color(0xFF1D4ED8)))),
       )),

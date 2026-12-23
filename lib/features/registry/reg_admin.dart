@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/address_field.dart';
+import '../common/profile_editor.dart' show paFieldDecoration, paFieldStyle;
 import '../../core/api/api.dart';
 import '../../core/exports/files.dart';
 import '../../core/theme/tokens.dart';
@@ -358,6 +360,7 @@ class _OrgSettingsFormState extends State<_OrgSettingsForm> {
         'legal_rep_title': current['legal_rep_title']!.isEmpty ? 'Președinte' : current['legal_rep_title'],
       },
       'register_start_number': startNum,
+      'registered_office_token': ?addressToken(current['registered_office']),
     };
     _enqueue(
       () => regApi.put<dynamic>('/api/volunteer-contracts/org/legal', body),
@@ -373,16 +376,18 @@ class _OrgSettingsFormState extends State<_OrgSettingsForm> {
         if (!required) TextSpan(text: ' (opțional)', style: PaType.hint),
       ])),
       const SizedBox(height: 6),
+      if (key == 'registered_office')
+        PaAddressField(controller: _ctrls[key]!, title: label, style: paFieldStyle, decoration: paFieldDecoration(hint: hint), onPicked: (_) => _saveLegal())
+      else
       TextField(
         controller: _ctrls[key],
         focusNode: _nodes[key],
         keyboardType: keyboard,
-        maxLength: maxLength,
+        maxLength: maxLength, buildCounter: paCounter,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => FocusScope.of(context).unfocus(),
         style: PaType.text(15, weight: FontWeight.w500, height: PaType.normalGeist),
         decoration: InputDecoration(
-          counterText: '',
           filled: true,
           fillColor: const Color(0xFFFBFDFF),
           isDense: true,

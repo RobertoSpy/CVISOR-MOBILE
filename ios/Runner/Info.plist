@@ -74,6 +74,8 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>CVISOR folosește camera ca să scanezi codul QR al organizatorului și să-ți confirmi prezența.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>CVISOR îți arată pe hartă unde ești și ce evenimente și reduceri ai aproape.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>CVISOR îți cere acces la poze ca să alegi poza de profil sau imaginile evenimentelor.</string>
 	<key>NSLocalNetworkUsageDescription</key>

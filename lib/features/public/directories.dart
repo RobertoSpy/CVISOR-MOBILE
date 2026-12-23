@@ -92,7 +92,7 @@ class PublicFacultyScreen extends ConsumerWidget {
                 width: 128, height: 128,
                 clipBehavior: Clip.antiAlias,
                 decoration: _card.copyWith(color: const Color(0xFFF1F5F9), border: Border.all(color: Colors.white)),
-                child: avatar.isNotEmpty ? Image.network(mediaUrl(avatar), fit: BoxFit.cover) : const Center(child: Text('🏛️', style: TextStyle(fontSize: 48, height: 1))),
+                child: avatar.isNotEmpty ? avatarImage(avatar, fallback: const Center(child: Text('🏛️', style: TextStyle(fontSize: 48, height: 1)))) : const Center(child: Text('🏛️', style: TextStyle(fontSize: 48, height: 1))),
               )))),
               const SizedBox(height: 32),
               CssText('', style: PaType.text(30, weight: FontWeight.w900, color: _slate900, height: 37.5 / 30, tracking: -.75), spans: [
@@ -174,7 +174,8 @@ class PublicFacultyScreen extends ConsumerWidget {
           else
             Container(clipBehavior: Clip.antiAlias, decoration: _card, child: Column(children: [
               for (final (i, st) in hall.indexed) PaPressable(
-                onTap: st['id'] == null ? null : () => context.push('/app/${st['id']}'),
+                // Only a student who opted in and keeps a public CV has a page to open: the CV.
+                onTap: str(st['cv_slug']).isEmpty ? null : () => context.push('/cv/${Uri.encodeComponent(str(st['cv_slug']))}'),
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(border: i == hall.length - 1 ? null : const Border(bottom: BorderSide(color: Color(0xFFF8FAFC)))),
@@ -187,7 +188,7 @@ class PublicFacultyScreen extends ConsumerWidget {
                             color: [const Color(0xFFB45309), _slate600, const Color(0xFFC2410C)].elementAtOrNull(i) ?? _slate400))),
                     const SizedBox(width: 12),
                     Container(width: 40, height: 40, clipBehavior: Clip.antiAlias, decoration: const BoxDecoration(color: Color(0xFFE2E8F0), shape: BoxShape.circle),
-                        child: str(st['avatar_url']).isNotEmpty ? Image.network(mediaUrl(str(st['avatar_url'])), fit: BoxFit.cover) : const Center(child: Text('👤'))),
+                        child: str(st['avatar_url']).isNotEmpty ? avatarImage(str(st['avatar_url']), fallback: const Center(child: Text('👤'))) : const Center(child: Text('👤'))),
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(str(st['full_name']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(14, weight: FontWeight.w700, color: _slate800, height: 20 / 14)),
@@ -211,7 +212,7 @@ class PublicFacultyScreen extends ConsumerWidget {
                 Padding(padding: const EdgeInsets.all(8), child: Row(children: [
                   Container(width: 40, height: 40, clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE2E8F0))),
-                      child: str(pt['org_logo']).isNotEmpty ? Image.network(mediaUrl(str(pt['org_logo'])), fit: BoxFit.cover) : null),
+                      child: str(pt['org_logo']).isNotEmpty ? avatarImage(str(pt['org_logo'])) : null),
                   const SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(str(pt['org_name']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(14, weight: FontWeight.w700, color: _slate800, height: 20 / 14)),
@@ -865,7 +866,7 @@ class _PartnerCardState extends ConsumerState<_PartnerCard> {
                 decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: const CssGradientTransform(140),
                     colors: partner ? const [Color(0xFF6EE7B7), Color(0xFF059669)] : const [Pa.b400, Pa.b700])),
                 child: logo.isNotEmpty
-                    ? Image.network(mediaUrl(logo), fit: BoxFit.cover, width: 44, height: 44, errorBuilder: (_, _, _) => const SizedBox())
+                    ? avatarImage(logo, size: 44)
                     : Center(child: Text(initials, style: PaType.text(15, weight: FontWeight.w800, color: Colors.white, height: 1.5))),
               ),
             ),

@@ -12,6 +12,8 @@ import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart';
 import 'reg_kit.dart';
 import '../../core/ui/motion.dart';
+import '../../core/format.dart';
+import '../../core/numbers.dart';
 // Dues, the internal score and the meetings.
 
 const unitLabels = {'hour': 'oră', 'participation': 'participare', 'project': 'proiect', 'workshop': 'workshop', 'month': 'lună', 'item': 'bucată'};
@@ -106,7 +108,7 @@ class OrgDues extends StatelessWidget {
       RegField('iban', 'IBAN', required: true, max: 42, initial: p['iban'], visible: own),
       RegField('bank_name', 'Banca', max: 100, initial: p['bank_name'], visible: own),
       RegField('beneficiary', 'Beneficiar (opțional)', max: 150, initial: p['beneficiary'], hint: 'Gol: numele organizației.', visible: own),
-      RegField('payment_link', 'Link de plată', initial: p['payment_link'], hint: 'Poate fi Revolut, PayPal, Stripe sau orice link de plată care începe cu https://.'),
+      RegField('payment_link', 'Link de plată', max: 500, initial: p['payment_link'], hint: 'Poate fi Revolut, PayPal, Stripe sau orice link de plată care începe cu https://.'),
       RegField('starts_on', 'Din data', type: RegType.date, required: true, initial: p['starts_on'] ?? todayIso()),
       RegField('cash_allowed', 'Se poate plăti și cash', type: RegType.toggle, initial: p['cash_allowed']),
       RegField('full_members_only', 'Doar membrii cu drepturi depline', type: RegType.toggle, initial: p['full_members_only']),
@@ -182,7 +184,7 @@ class OrgDues extends StatelessWidget {
       actions: [
         if (manage && m['payment_id'] != null && announced) ...[
           RegAction('Confirmă', () async { await regApi.post<dynamic>(_path('dues/payments/${m['payment_id']}/decision'), {'confirm': true}); toast('Gata.', success: true); await reload(); }, kind: PaBtnKind.em),
-          RegAction('Nu am găsit plata', () async { final r = await askReason(context, 'Nu am găsit plata'); if (r != null) { await regApi.post<dynamic>(_path('dues/payments/${m['payment_id']}/decision'), {'confirm': false, 'reason': r}); toast('Gata.', success: true); await reload(); } }, kind: PaBtnKind.red),
+          RegAction('Nu am găsit plata', () async { final r = await askReason(context, 'Nu am găsit plata', max: 500); if (r != null) { await regApi.post<dynamic>(_path('dues/payments/${m['payment_id']}/decision'), {'confirm': false, 'reason': r}); toast('Gata.', success: true); await reload(); } }, kind: PaBtnKind.red),
           if (truthy(payment['has_proof'])) RegAction('Dovada plății', () => openPrivateFile(context, _path('dues/payments/${m['payment_id']}/proof'), 'dovada-${m['payment_id']}'), icon: 'eye'),
         ] else if (manage && plan.isNotEmpty && m['status'] != 'up_to_date')
           RegAction('Înregistrează plata', () async { if (await _record(context, m, plan)) await reload(); }),
@@ -203,7 +205,7 @@ class SemesterPicker extends StatelessWidget {
   final ValueChanged<String> onChanged;
   @override
   Widget build(BuildContext context) {
-    final items = [semesterOf(DateTime.now())];
+    final items = [semesterOf(bucharest(DateTime.now()))];
     for (var i = 0; i < 5; i++) { items.add(previousSemester(items.last)); }
     if (!label) return CustomSelect(value: value, placeholder: 'Semestrul', field: true, options: [for (final s in items) (s, semesterLabel(s))], onChanged: onChanged);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -239,14 +241,14 @@ class MyScore extends StatefulWidget {
 }
 
 class _MyScoreState extends State<MyScore> {
-  String _semester = semesterOf(DateTime.now());
+  String _semester = semesterOf(bucharest(DateTime.now()));
   static const _levels = {'very_active': 'Foarte activ', 'active': 'Activ', 'low': 'Minim implicat', 'inactive': 'Inactiv', 'new': 'Abia a intrat'};
   bool _history = false;
 
   // ScorePanels.tsx MyScorePanel: "Implicarea mea", the level against the organization's thresholds this semester.
   @override
   Widget build(BuildContext context) {
-    final semesters = [semesterOf(DateTime.now())];
+    final semesters = [semesterOf(bucharest(DateTime.now()))];
     for (var i = 0; i < 5; i++) { semesters.add(previousSemester(semesters.last)); }
     return RegCol(gap: 14, [
       RegHead('Implicarea mea', actions: [
@@ -333,7 +335,7 @@ class OrgScore extends StatefulWidget {
 }
 
 class _OrgScoreState extends State<OrgScore> {
-  String _semester = semesterOf(DateTime.now());
+  String _semester = semesterOf(bucharest(DateTime.now()));
   /// A decision on a contest or a score changes the summary: it is read again.
   int _revision = 0;
   /// The organization account sees its volunteers first, and how it measures them on a tab of its own.
@@ -495,7 +497,7 @@ class _SimpleScoringState extends State<SimpleScoring> {
       final body = _measure == 'hours'
           ? {'measure': _measure, 'levels': [for (final c in _levels['hours']!) num.tryParse(c.text.replaceAll(',', '.')) ?? 0]}
           : {'measure': _measure, 'levels': [for (final c in _levels['points']!) num.tryParse(c.text.replaceAll(',', '.')) ?? 0],
-              'points': {for (final k in _keys) k: num.tryParse(_points[k]!.text) ?? 0}};
+              'points': {for (final k in _keys) k: parseNumber(_points[k]!.text) ?? 0}};
       final r = asMap(await regApi.put<dynamic>(_path, body));
       toast('Salvat.', success: true);
       if (mounted) setState(() => _from = asMap(r['published'])['starts_on']?.toString());
@@ -623,7 +625,7 @@ class PersonScore extends StatelessWidget {
       const RegField('quantity', 'Cantitate', type: RegType.decimal, required: true, initial: 1),
       RegField('points', 'Puncte pe unitate (interval)', type: RegType.decimal, required: true, visible: (v) => v['rule_id'] != null && rule(v)['points'] == null),
       RegField('occurred_on', 'Data', type: RegType.date, required: true, initial: todayIso()),
-      const RegField('reason', 'Motivul', type: RegType.multiline, required: true),
+      const RegField('reason', 'Motivul', type: RegType.multiline, required: true, max: 1000),
     ], onSubmit: (v) async => regApi.post<dynamic>(_path('entries'), {...v, 'rule_id': toInt(v['rule_id']), 'person_id': person['person_id']}..removeWhere((_, x) => x == null)));
   }
 
@@ -716,7 +718,7 @@ class _RulesetEditorState extends State<RulesetEditor> {
   Future<void> _rule([int? index]) async {
     final r = index == null ? const <String, dynamic>{} : _rules[index];
     await regForm(context, title: index == null ? 'Adaugă regulă' : 'Regula', fields: [
-      RegField('code', 'Cod', required: true, initial: r['code']), RegField('name', 'Denumire', required: true, initial: r['name']), RegField('category', 'Categorie', required: true, initial: r['category'] ?? 'PA'),
+      RegField('code', 'Cod', required: true, max: 30, initial: r['code']), RegField('name', 'Denumire', required: true, max: 200, initial: r['name']), RegField('category', 'Categorie', required: true, max: 10, initial: r['category'] ?? 'PA'),
       RegField('kind', 'Fel', type: RegType.select, required: true, options: optionsOf(scoreKindLabels), initial: r['kind'] ?? 'award'),
       RegField('unit', 'Unitate', type: RegType.select, required: true, options: optionsOf(unitLabels), initial: r['unit'] ?? 'participation'),
       RegField('points', 'Puncte (fix)', type: RegType.decimal, initial: r['points'], hint: 'Lasă gol pentru un interval.'),
@@ -725,7 +727,7 @@ class _RulesetEditorState extends State<RulesetEditor> {
       RegField('cumulation', 'Cumul', type: RegType.select, required: true, options: optionsOf(cumulationLabels), initial: r['cumulation'] ?? 'repeatable'),
       RegField('auto_source', 'Se acordă automat pentru', type: RegType.select, options: optionsOf(autoSourceLabels), initial: r['auto_source']),
       RegField('is_major', 'Activitate de amploare', type: RegType.toggle, initial: r['is_major']), RegField('is_severe', 'Penalizare gravă', type: RegType.toggle, initial: r['is_severe']),
-      RegField('notes', 'Note', initial: r['notes']),
+      RegField('notes', 'Note', max: 1000, initial: r['notes']),
     ], onSubmit: (v) async {
       if (v['points'] == null && (v['min_points'] == null || v['max_points'] == null || v['max_points'] < v['min_points'])) throw 'Scrie punctele sau un interval valid.';
       if (_rules.indexed.any((e) => e.$1 != index && e.$2['code'] == v['code'])) throw 'Codul există deja.';
@@ -836,7 +838,7 @@ class Meetings extends StatelessWidget {
                       }, kind: PaBtnKind.blue),
                     ],
                   ] else if (!truthy(m['attended']) && asMap(m['excuse']).isEmpty) RegAction('Motivează absența', () async {
-                    final r = await askReason(context, 'Motivează absența');
+                    final r = await askReason(context, 'Motivează absența', max: 500);
                     if (r != null) { await regApi.post<dynamic>(_path(m, '/excuses'), {'reason': r}); toast('Motivarea a fost trimisă.', success: true); await reload(); }
                   }),
                 ]),

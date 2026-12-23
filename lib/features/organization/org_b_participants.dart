@@ -830,7 +830,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
       ))),
       OrgBField(
         label: d.t('$c.inviteEmail'), hint: _invalid ? d.t('$c.inviteEmailInvalid') : null, hintColor: Pa.danger,
-        child: OrgBInput(controller: _email, keyboard: TextInputType.emailAddress, hint: 'nume@student.uaic.ro', invalid: _invalid, onChanged: (_) => setState(() {}),
+        child: OrgBInput(controller: _email, maxLength: 255, keyboard: TextInputType.emailAddress, hint: 'nume@student.uaic.ro', invalid: _invalid, onChanged: (_) => setState(() {}),
             onSubmitted: () { if (_emails.isNotEmpty && !_inviting && !_invalid) _send(); }),
       ),
       Text(d.t('$c.inviteHint'), style: PaType.hint),

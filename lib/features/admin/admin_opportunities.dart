@@ -72,7 +72,11 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
   @override
   void dispose() { _undo.dispose();  _debounce?.cancel(); _search.dispose(); super.dispose(); }
 
-  Future<void> _load(int page) async {
+  // Taken out of the list by an action: a page read again must not bring them back.
+  final _gone = <Object?>{};
+
+  Future<void> _load(int page, {bool merge = false}) async {
+    if (page == 1 && !merge) _gone.clear();
     final id = ++_request;
     setState(() { _loading = true; _error = ''; });
     try {
@@ -88,7 +92,9 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
       final r = asMap(await api.get('/api/admin/opportunities', params));
       if (id != _request || !mounted) return;
       setState(() {
-        _items = page == 1 ? asList(r['items']) : [..._items, ...asList(r['items'])];
+        _items = page == 1 && !merge
+            ? asList(r['items'])
+            : [..._items, ...asList(r['items']).where((o) => !_gone.contains(o['id']) && !_items.any((p) => p['id'] == o['id']))];
         _tileCounts = r['tiles'] is Map ? asMap(r['tiles']) : null;
         _cities = [for (final c in (r['cities'] as List? ?? const [])) '$c'];
         _total = toInt(r['total']);
@@ -102,9 +108,16 @@ class _AdminOpportunitiesScreenState extends ConsumerState<AdminOpportunitiesScr
     }
   }
 
-  void _patch(Object id, Map<String, dynamic>? change) => setState(() {
-        _items = change == null ? _items.where((o) => o['id'] != id).toList() : [for (final o in _items) o['id'] == id ? {...o, ...change} : o];
-      });
+  void _patch(Object id, Map<String, dynamic>? change) {
+    if (change != null) {
+      setState(() => _items = [for (final o in _items) o['id'] == id ? {...o, ...change} : o]);
+      return;
+    }
+    _gone.add(id);
+    setState(() => _items = _items.where((o) => o['id'] != id).toList());
+    // The next item moved up into the pages already shown: read the last one again, or it would be skipped.
+    _load(_page, merge: true);
+  }
 
   Future<void> _togglePin(Map<String, dynamic> o) async {
     final pinned = !truthy(o['is_pinned']);

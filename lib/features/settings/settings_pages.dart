@@ -184,12 +184,12 @@ class _ChangePasswordState extends ConsumerState<ChangePasswordScreen> {
             padding: const EdgeInsets.only(left: 20, right: 56),
             alignment: Alignment.center,
             child: TextField(
-              controller: c, obscureText: !shown, autofillHints: autofill,
+              controller: c, obscureText: !shown, autofillHints: autofill, maxLength: 128,
               // Enter moves to the next field; on the last one it sends the form, as the web's <form> does.
               textInputAction: onDone == null ? TextInputAction.next : TextInputAction.done,
               onSubmitted: onDone == null ? null : (_) => onDone(),
               style: PaType.text(14, weight: FontWeight.w600, color: const Color(0xFF1E293B), height: 20 / 14),
-              decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),
+              decoration: const InputDecoration(isCollapsed: true, counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),
             ),
           )),
           Positioned(right: 8, top: -4, child: ExcludeFocusTraversal(child: SizedBox(width: 44, height: 44, child: PressScale(child: IconButton(

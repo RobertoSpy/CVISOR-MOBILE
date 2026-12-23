@@ -16,7 +16,8 @@ import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
-import 'student_common.dart';
+import '../common/reward_benefit.dart';
+import 'student_common.dart' hide shownPercent;
 import '../../core/ui/motion.dart';
 
 // features/student/credits/RewardParts.tsx, RewardPassSheet.tsx, features/rewards/rewardFilters.ts
@@ -98,12 +99,32 @@ class PartnerMark extends StatelessWidget {
         decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, transform: CssGradientTransform(140), colors: [Pa.b700, Pa.e500])),
         child: logo.isEmpty ? label : Stack(fit: StackFit.expand, children: [
           Center(child: label),
-          Image.network(mediaUrl(logo), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+          avatarImage(logo),
         ]),
       ),
     );
   }
 }
+
+/// walletBackground: the offer's picture under a dark veil that keeps the text readable, over the brand gradient.
+DecorationImage? _walletPicture(Map<String, dynamic> r) => str(r['image_url']).isEmpty ? null : DecorationImage(
+      image: NetworkImage(mediaUrl(str(r['image_url']))), fit: BoxFit.cover, onError: (_, _) {},
+      colorFilter: const ColorFilter.mode(Color(0xB3102878), BlendMode.srcATop));
+
+/// RewardCover: the offer's picture on top of its card, as an event's banner; nothing when it has none.
+class RewardCover extends StatelessWidget {
+  const RewardCover({super.key, required this.reward, required this.onOpen});
+  final Map<String, dynamic> reward;
+  final VoidCallback onOpen;
+  @override
+  Widget build(BuildContext context) => str(reward['image_url']).isEmpty ? const SizedBox.shrink()
+      // The title under it does the same, so it is not announced twice.
+      : ExcludeSemantics(child: PaPressable(onTap: onOpen, scale: .99, child: AspectRatio(aspectRatio: 2.6,
+          child: LayoutBuilder(builder: (_, c) => PaCover(tone: CoverTone.amber, height: c.maxHeight, seed: reward['id'] ?? 0, banner: str(reward['image_url']))))));
+}
+
+/// "35 lei" struck through: the normal price of a fixed-price reward.
+Widget _normalPrice(Map<String, dynamic> r, TextStyle style) => Text(lei(regularPriceOf(r)!), style: style.copyWith(decoration: TextDecoration.lineThrough, decorationColor: style.color));
 
 /// WalletCards: stacked wallet cards; each exposed header opens its own pass.
 class WalletCards extends ConsumerWidget {
@@ -127,14 +148,14 @@ class WalletCards extends ConsumerWidget {
             onTap: () => onOpen(r), scale: .99,
             child: Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(gradient: _cardTones[i % _cardTones.length], borderRadius: BorderRadius.circular(20), boxShadow: const [
+              decoration: BoxDecoration(gradient: _cardTones[i % _cardTones.length], image: _walletPicture(r), borderRadius: BorderRadius.circular(20), boxShadow: const [
                 BoxShadow(color: Color(0x73132A63), blurRadius: 18, spreadRadius: -10, offset: Offset(0, -6)),
                 BoxShadow(color: Color(0x99132A63), blurRadius: 30, spreadRadius: -18, offset: Offset(0, 16)),
               ]),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Row(children: [
                   Expanded(child: Text(str(asMap(r['partner'])['name']), style: PaType.text(13, weight: FontWeight.w700, color: Colors.white.withValues(alpha: .92)))),
-                  AnimatedNumberText('−${asMap(r['card'])['purchased_percent'] ?? shownPercent(r)}%', style: PaType.disp(26, height: 1.2, color: Colors.white, tracking: -.02)),
+                  AnimatedNumberText(cardBenefit(r), style: PaType.disp(26, height: 1.2, color: Colors.white, tracking: -.02)),
                 ]),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(str(r['title']), style: PaType.text(15, weight: FontWeight.w700, color: Colors.white, height: 1.25)),
@@ -164,8 +185,10 @@ class RewardRow extends ConsumerWidget {
     String c(String k, [Map<String, Object?> v = const {}]) => d.s('credits.$k', v);
     final r = reward;
     final action = rewardAction(d, r, verified);
-    final tiers = asList(r['levels']).where((t) => toInt(t['percent']) > 0).map((t) => '${c('tierLine', {'n': t['level']})}: ${t['percent']}%').join(' · ');
-    return PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final tiers = asList(r['levels']).where((t) => toInt(t['percent']) > 0).map((t) => '${c('tierLine', {'n': t['level']})}: ${benefitLabel(t['percent'], t['price']).replaceFirst('−', '')}').join(' · ');
+    return PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      RewardCover(reward: r, onOpen: onDetails),
+      Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PaPressable(
         onTap: onDetails, scale: .98, semanticLabel: c('details', {'title': r['title']}),
         child: Row(children: [
@@ -176,7 +199,10 @@ class RewardRow extends ConsumerWidget {
             Text(str(asMap(r['partner'])['name']), style: PaType.sub),
           ])),
           const SizedBox(width: 12),
-          AnimatedNumberText('−${shownPercent(r)}%', style: PaType.disp(24, height: 1.2, tracking: -.02, color: r['my_percent'] != null ? Pa.e700 : Pa.soft)),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            AnimatedNumberText(shownBenefit(r), style: PaType.disp(24, height: 1.2, tracking: -.02, color: r['my_percent'] != null ? Pa.e700 : Pa.soft)),
+            if (regularPriceOf(r) != null) _normalPrice(r, PaType.hint),
+          ]),
         ]),
       ),
       if (tiers.isNotEmpty) ...[const SizedBox(height: 10), Text(tiers, style: PaType.hint)],
@@ -192,6 +218,7 @@ class RewardRow extends ConsumerWidget {
         if (action.kind != 'none') PaButton(action.kind == 'open' ? c('openTheCard') : c('buy'), kind: PaBtnKind.ghost, size: PaBtnSize.sm, onTap: onAction)
         else Flexible(child: Text(action.label, textAlign: TextAlign.right, style: PaType.hint)),
       ]),
+      ])),
     ]));
   }
 }
@@ -221,14 +248,15 @@ class _RewardSheetState extends ConsumerState<_RewardSheet> {
     final p = asMap(r['partner']);
     final action = rewardAction(d, r, widget.verified);
     final level = widget.level;
-    final levels = asList(r['levels']);
     final hint = [
-      toInt(r['uses_per_card']) > 1 ? c('usesPerCard', {'n': r['uses_per_card']}) : c('oneUse'),
+      r['uses_per_card'] == null ? c('unlimitedUses') : toInt(r['uses_per_card']) > 1 ? c('usesPerCard', {'n': r['uses_per_card']}) : c('oneUse'),
       r['daily_limit_per_student'] != null && toInt(r['daily_limit_per_student']) > 0 ? c('perDay', {'n': r['daily_limit_per_student']}) : null,
+      toInt(r['card_valid_days']) > 0 ? c('validDays', {'d': daysLabel(toInt(r['card_valid_days']), d.locale)}) : null,
       r['ends_at'] != null ? c('validUntil', {'date': fmtDate(r['ends_at'], 'd MMM', d.locale)}) : null,
     ].whereType<String>().join(' · ');
 
     final items = <Widget>[
+      if (str(r['image_url']).isNotEmpty) RewardPicture(src: str(r['image_url']), original: str(r['image_original']), title: str(r['title'])),
       Row(children: [
         PartnerMark(reward: r, size: 48),
         const SizedBox(width: 12),
@@ -252,14 +280,13 @@ class _RewardSheetState extends ConsumerState<_RewardSheet> {
       }),
       if (str(r['description']).isNotEmpty) Text(str(r['description']), style: PaType.sub.copyWith(fontSize: 14, height: 1.5)),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PaMono(c('tiersTitle')),
+        PaMono(c(regularPriceOf(r) != null ? 'tiersTitlePrice' : 'tiersTitle')),
         const SizedBox(height: 8),
         Row(children: [
           for (final lvl in [1, 2, 3, 4, 5]) ...[
             if (lvl > 1) const SizedBox(width: 8),
             Expanded(child: Builder(builder: (_) {
               // Discounts stack: a level without its own tier keeps the one below it.
-              final pct = levels.where((t) => toInt(t['level']) <= lvl).fold(0, (best, t) => toInt(t['percent']) > best ? toInt(t['percent']) : best);
               final on = lvl == level, got = lvl < level;
               return Container(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -267,7 +294,7 @@ class _RewardSheetState extends ConsumerState<_RewardSheet> {
                 child: Column(children: [
                   Text(c('tierLine', {'n': lvl}), style: PaType.text(11, weight: FontWeight.w600, color: on ? const Color(0xFFDBEAFE) : Pa.soft)),
                   const SizedBox(height: 2),
-                  AnimatedNumberText(pct > 0 ? '$pct%' : '–', style: PaType.disp(18, height: 1, tracking: 0, color: on ? Colors.white : Pa.b800)),
+                  AnimatedNumberText(benefitAt(r, lvl), style: PaType.disp(regularPriceOf(r) != null ? 16 : 18, height: 1, tracking: 0, color: on ? Colors.white : Pa.b800)),
                 ]),
               );
             })),
@@ -277,7 +304,8 @@ class _RewardSheetState extends ConsumerState<_RewardSheet> {
           const SizedBox(height: 8),
           Text.rich(TextSpan(style: PaType.sub, children: [
             TextSpan(text: '${c('youAreAt', {'n': level})} '),
-            TextSpan(text: '−${r['my_percent']}%', style: const TextStyle(fontWeight: FontWeight.w700, color: Pa.e700)),
+            TextSpan(text: benefitLabel(r['my_percent'], r['my_price']), style: const TextStyle(fontWeight: FontWeight.w700, color: Pa.e700)),
+            if (regularPriceOf(r) != null) TextSpan(text: ' ${c('insteadOf', {'p': lei(regularPriceOf(r)!)})}'),
           ])),
         ],
       ]),
@@ -378,7 +406,10 @@ class _RewardPassState extends ConsumerState<_RewardPass> with WidgetsBindingObs
     final secondsLeft = exp == null ? 0 : (exp.difference(_now).inMilliseconds / 1000).round().clamp(0, 1 << 30);
     final expired = pass != null && secondsLeft == 0;
     final clockText = fmtDate(_now.toUtc(), 'HH:mm:ss', 'ro');
-    final usesLeft = toInt(pass?['uses_left'] ?? card['uses_left']);
+    // Null: unlimited uses.
+    final left = pass != null ? pass['uses_left'] : card['uses_left'];
+    final usesLeft = left == null ? null : toInt(left);
+    final regular = regularPriceOf(pass ?? const {}) ?? regularPriceOf(r);
 
     final items = <Widget>[
       Container(
@@ -394,7 +425,10 @@ class _RewardPassState extends ConsumerState<_RewardPass> with WidgetsBindingObs
               Text(str(pass?['partner_name'], str(partner['name'])), style: PaType.text(14, weight: FontWeight.w700, color: Colors.white)),
               Text(str(pass?['reward_title'], str(r['title'])), style: PaType.text(13, color: Colors.white.withValues(alpha: .85))),
             ])),
-            AnimatedNumberText('−${pass?['percent'] ?? card['purchased_percent'] ?? r['my_percent'] ?? 0}%', style: PaType.disp(34, height: 1.2, color: Colors.white, tracking: -.02)),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              AnimatedNumberText(pass != null ? benefitLabel(pass['percent'], pass['price']) : cardBenefit(r), style: PaType.disp(34, height: 1.2, color: Colors.white, tracking: -.02)),
+              if (regular != null) Text(lei(regular), style: PaType.text(14, color: Colors.white.withValues(alpha: .85)).copyWith(decoration: TextDecoration.lineThrough, decorationColor: Colors.white)),
+            ]),
           ]),
           Text('${str(pass?['student_name'])}${pass != null ? ' · ${p('verified')} · ${p('level', {'n': pass['level']})}' : ''}',
               style: PaType.text(14, weight: FontWeight.w600, color: Colors.white)),
@@ -411,7 +445,7 @@ class _RewardPassState extends ConsumerState<_RewardPass> with WidgetsBindingObs
         const SizedBox(height: 10),
         Text('$clockText${pass != null && !expired ? ' · ${p('changesIn', {'n': secondsLeft})}' : ''}', style: PaType.num(PaType.text(13, weight: FontWeight.w600, color: Pa.e700))),
         const SizedBox(height: 10),
-        Text('${p('showAtCounter')} · ${usesLeft == 1 ? p('oneLeft') : p('usesLeft', {'n': usesLeft})}${card['expires_at'] != null ? ' · ${p('validUntil', {'date': fmtDate(card['expires_at'], 'd MMM', d.locale)})}' : ''}',
+        Text('${p('showAtCounter')} · ${usesLeft == null ? p('unlimited') : usesLeft == 1 ? p('oneLeft') : p('usesLeft', {'n': usesLeft})}${card['expires_at'] != null ? ' · ${p('validUntil', {'date': fmtDate(card['expires_at'], 'd MMM', d.locale)})}' : ''}',
             textAlign: TextAlign.center, style: PaType.sub),
         if (str(partner['address']).isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -491,17 +525,22 @@ class StudentPartnerScreen extends ConsumerWidget {
             Builder(builder: (context) {
               final action = rewardAction(d, r, verified);
               final tiers = asList(r['levels']).where((t) => toInt(t['percent']) > 0).toList();
-              return PaCard(pad: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              return PaCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                RewardCover(reward: r, onOpen: () => openRewardSheet(context, ref, reward: r, level: level, verified: verified)),
+                Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   Expanded(child: Text(str(r['title']), style: PaType.title.copyWith(color: Pa.ink))),
                   const SizedBox(width: 10), // .between gap
                   // span.disp inherits the card's line-height 1.5: a 39px line, which sets the row's height
-                  AnimatedNumberText('−${shownPercent(r)}%', style: PaType.disp(26, height: 1.5, color: Pa.e700, tracking: -.02)),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    AnimatedNumberText(shownBenefit(r), style: PaType.disp(26, height: 1.5, color: Pa.e700, tracking: -.02)),
+                    if (regularPriceOf(r) != null) _normalPrice(r, PaType.hint),
+                  ]),
                 ]),
-                if (tiers.isNotEmpty) ...[const SizedBox(height: 8), CssText(tiers.map((t) => p('fromLevel', {'n': t['level'], 'p': t['percent']})).join(' · '), style: PaType.sub)],
+                if (tiers.isNotEmpty) ...[const SizedBox(height: 8), CssText(tiers.map((t) => t['price'] != null ? p('fromLevelPrice', {'n': t['level'], 'p': benefitLabel(t['percent'], t['price'])}) : p('fromLevel', {'n': t['level'], 'p': t['percent']})).join(' · '), style: PaType.sub)],
                 const SizedBox(height: 8),
                 CssText([
-                  toInt(r['uses_per_card']) > 1 ? c('usesPerCard', {'n': r['uses_per_card']}) : c('oneUse'),
+                  r['uses_per_card'] == null ? c('unlimitedUses') : toInt(r['uses_per_card']) > 1 ? c('usesPerCard', {'n': r['uses_per_card']}) : c('oneUse'),
                   toInt(r['xp_cost']) > 0 ? c('costN', {'n': r['xp_cost']}) : c('free'),
                 ].join(' · '), style: PaType.hint),
                 const SizedBox(height: 8),
@@ -512,6 +551,7 @@ class StudentPartnerScreen extends ConsumerWidget {
                   else PaButton(action.kind == 'open' ? c('openTheCard') : c('buy'), size: PaBtnSize.sm,
                       onTap: () => action.kind == 'open' ? openRewardPass(context, ref, r) : openRewardSheet(context, ref, reward: r, level: level, verified: verified)),
                 ]),
+                ])),
               ]));
             }),
           ],

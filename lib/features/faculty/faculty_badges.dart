@@ -132,7 +132,7 @@ class _FacultyBadgesScreenState extends ConsumerState<FacultyBadgesScreen> {
       formCard = FacStack(gap: 14, children: [
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           FacField(plainLabel: true, label: fb('studentIdLabel'), hint: fb('studentIdHint'),
-              child: FacInput(controller: _email, hint: fb('studentIdPlaceholder'), keyboard: TextInputType.emailAddress, onSubmitted: _isPrize ? null : () { if (!_submitting) _award(); })),
+              child: FacInput(controller: _email, maxLength: 254, hint: fb('studentIdPlaceholder'), keyboard: TextInputType.emailAddress, onSubmitted: _isPrize ? null : () { if (!_submitting) _award(); })),
           ExpandableSection(
             open: _isPrize,
             child: Padding(

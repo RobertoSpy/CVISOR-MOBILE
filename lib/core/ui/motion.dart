@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../theme/type.dart';
 
 // Micro-interaction primitives shared by every screen. The rules and timings are in
-// `.kiro/steering/micro-ui.md`; they mirror frontend/src/shared/components/motion in the web app.
+// `documentations/micro-ui.md` (web repo); they mirror frontend/src/shared/components/motion in the web app.
 
 /// Motion tokens (rule timings).
 abstract final class Motion {

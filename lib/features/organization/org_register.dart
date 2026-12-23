@@ -20,6 +20,7 @@ import '../student/contract_docs.dart';
 import '../student/more_kit.dart' show volunteerContractsEnabled;
 import 'org_b_admin.dart' show OrgBRegisterScreen;
 import '../../core/ui/motion.dart';
+import '../../core/format.dart';
 
 const _base = '/api/volunteer-contracts';
 String _day(Object? value) => str(value).split('T').first;
@@ -613,7 +614,7 @@ class _ContractFormState extends State<_ContractForm> {
   int? _student;
   String _endType = 'agreement';
   String get _mode => widget.mode;
-  String get _today => DateTime.now().toIso8601String().substring(0, 10);
+  String get _today => bucharestDay();
   num? get _enteredHours =>
       num.tryParse(_c('hours').text.trim().replaceAll(',', '.'));
   TextEditingController _c(String name) =>

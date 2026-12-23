@@ -17,7 +17,10 @@ import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../shells.dart';
 import 'event_card.dart';
-import 'student_common.dart';
+import 'map_logic.dart';
+import 'rewards.dart';
+import '../common/reward_benefit.dart';
+import 'student_common.dart' hide shownPercent;
 
 // app/(student)/app/opportunities/page.tsx: the Events tab (events, organizations, city, filters).
 
@@ -64,6 +67,12 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
   bool _orgLoading = true, _orgError = false, _orgStarted = false;
   int _orgReq = 0;
 
+  // Deals (partner discounts) filters
+  final _dealQuery = TextEditingController();
+  String _dealFilter = 'all';
+  String _dealSort = 'recommended';
+  int _dealVisible = 10;
+
   @override
   void initState() {
     super.initState();
@@ -79,7 +88,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
   }
 
   @override
-  void dispose() { _deb?.cancel(); _orgDeb?.cancel(); _query.dispose(); _orgQuery.dispose(); super.dispose(); }
+  void dispose() { _deb?.cancel(); _orgDeb?.cancel(); _query.dispose(); _orgQuery.dispose(); _dealQuery.dispose(); super.dispose(); }
 
   void _pickCity(String name) {
     setState(() => _city = name);
@@ -187,7 +196,7 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     _load(reset: true);
   }
 
-  void _setView(String v) => context.go(v == 'orgs' ? '/app/opportunities?view=orgs' : '/app/opportunities');
+  void _setView(String v) => context.go(v == 'events' ? '/app/opportunities' : '/app/opportunities?view=$v');
 
   @override
   Widget build(BuildContext context) {
@@ -195,11 +204,28 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     const e = 'events';
     final profile = ref.watch(currentProfileProvider);
     final orgsUnlocked = profile.completion >= studentCompletionThreshold;
-    final view = widget.view == 'orgs' ? 'orgs' : 'events';
+    final view = widget.view == 'orgs' ? 'orgs' : (widget.view == 'deals' ? 'deals' : 'events');
+    final viewIndex = view == 'events' ? 0 : (view == 'deals' ? 1 : 2);
 
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     final header = Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Expanded(child: Text(_city.isNotEmpty ? d.s('$e.title', {'city': _city}) : d.s('$e.titleAll'), style: PaType.h1)),
-      const SizedBox(width: 10),
+      const SizedBox(width: 8),
+      PaPressable(
+        onTap: () => context.push(view == 'deals'
+            ? buildMapRoute(layer: 'partners', city: _city, from: 'deals')
+            : buildMapRoute(layer: 'events', city: _city, from: 'events')),
+        semanticLabel: d.s('map.openMap'),
+        child: Container(
+          height: 40, padding: EdgeInsets.symmetric(horizontal: narrow ? 10 : 12),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Pa.b100), boxShadow: Pa.shadow),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const PaIcon('map', size: 16, color: Pa.b700),
+            if (!narrow) ...[const SizedBox(width: 6), Text(d.s('map.title'), style: PaType.text(14, weight: FontWeight.w600, color: Pa.b700))],
+          ]),
+        ),
+      ),
+      const SizedBox(width: 6),
       PaPressable(
         onTap: _openCity, semanticLabel: d.s('$e.cityAria', {'city': _city.isNotEmpty ? _city : d.s('$e.allCities')}),
         child: Container(
@@ -214,10 +240,16 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
       ),
     ]);
 
-    final seg = PaSegmented(items: [d.s('$e.tabEvents'), d.s('$e.tabOrgs')], index: view == 'orgs' ? 1 : 0, onChanged: (i) => _setView(i == 1 ? 'orgs' : 'events'));
+    final seg = PaSegmented(
+      items: [d.s('$e.tabEvents'), d.s('$e.tabDeals'), d.s('$e.tabOrgs')],
+      index: viewIndex,
+      onChanged: (i) => _setView(i == 1 ? 'deals' : (i == 2 ? 'orgs' : 'events')),
+    );
 
     Widget body;
-    if (view == 'events') {
+    if (view == 'deals') {
+      body = _dealsView(d);
+    } else if (view == 'events') {
       final list = <Widget>[
         Row(children: [
           Expanded(child: PaSearchField(hint: d.s('$e.searchEvents'), controller: _query)),
@@ -260,8 +292,290 @@ class _StudentEventsScreenState extends ConsumerState<StudentEventsScreen> {
     }
 
     return PaPage(
-      onRefresh: () async { if (view == 'events') { await _load(reset: true); } else { revalidate(ref, key('/api/users/follows')); await _loadOrgs(reset: true); } },
-      children: [header, seg, DirectionalSwitcher(index: view == 'events' ? 0 : 1, child: body)],
+      onRefresh: () async {
+        if (view == 'events') {
+          await _load(reset: true);
+        } else if (view == 'deals') {
+          revalidate(ref, rewardsKey);
+          revalidate(ref, key('/api/students/points'));
+        } else {
+          revalidate(ref, key('/api/users/follows'));
+          await _loadOrgs(reset: true);
+        }
+      },
+      children: [header, seg, DirectionalSwitcher(index: viewIndex, child: body)],
+    );
+  }
+
+  Widget _dealsView(Dict d) {
+    const e = 'events';
+    String c(String k, [Map<String, Object?> v = const {}]) => d.s('credits.$k', v);
+    final rewardsV = ref.watch(swr(rewardsKey));
+    final pointsV = ref.watch(swr(key('/api/students/points')));
+    final badgesV = ref.watch(swr(key('/api/students/badges')));
+    final points = toInt(asMap(pointsV.value)['points']).clamp(0, 1 << 30);
+    final badges = (asMap(badgesV.value)['badges'] as List?)?.map((x) => '$x').toList() ?? const <String>[];
+    final progress = levelProgress(points, badges);
+
+    final rewardsData = asMap(rewardsV.value);
+    final list = asList(rewardsData['rewards']);
+    final verified = truthy(rewardsData['verified']);
+    final level = rewardsData['level'] != null ? toInt(rewardsData['level']) : progress.level;
+    final walletCount = list.where((r) => r['card'] != null).length;
+    final shown = filterRewards(list, query: _dealQuery.text, filter: _dealFilter, sort: _dealSort, verified: verified);
+
+    void openDetail(Map<String, dynamic> r) => openRewardSheet(context, ref, reward: r, level: level, verified: verified);
+    void act(Map<String, dynamic> r) => r['card'] != null ? openRewardPass(context, ref, r) : openDetail(r);
+
+    // Single clean search + compact amber balance pill row (matching Events & Orgs top bar)
+    final topRow = Row(children: [
+      Expanded(child: PaSearchField(hint: c('search'), controller: _dealQuery, onChanged: (_) => setState(() => _dealVisible = 10))),
+      const SizedBox(width: 8),
+      PaPressable(
+        onTap: () => context.push('/app/credits'),
+        semanticLabel: d.s('$e.dealsWallet'),
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Pa.a200),
+            gradient: const LinearGradient(colors: [Colors.white, Pa.a50]),
+            boxShadow: Pa.shadow,
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const PaIcon('gift', size: 15, color: Pa.a700),
+            const SizedBox(width: 5),
+            AnimatedNumberText('$points ${d.s('common.creditsShort')}', style: PaType.text(13, weight: FontWeight.w700, color: Pa.a700)),
+            if (walletCount > 0) ...[
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(color: Pa.e100, borderRadius: BorderRadius.circular(999)),
+                child: AnimatedNumberText('$walletCount', style: PaType.text(11, weight: FontWeight.w700, color: Pa.e700)),
+              ),
+            ],
+            const SizedBox(width: 2),
+            const PaIcon('chevron', size: 13, color: Pa.a700),
+          ]),
+        ),
+      ),
+    ]);
+
+    final children = <Widget>[topRow];
+    if (list.length >= 2) {
+      children.addAll([
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: () {
+            final opts = [
+              ('all', c('hAll')),
+              ('buyable', c('hAvailable')),
+              ('mine', walletCount > 0 ? '${c('wallet')} ($walletCount)' : c('wallet')),
+            ];
+            return SlidingGroup(
+              index: opts.indexWhere((o) => o.$1 == _dealFilter),
+              count: opts.length,
+              tabBackground: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Pa.b100)),
+              indicator: BoxDecoration(gradient: Pa.chipGradient, borderRadius: BorderRadius.circular(999)),
+              builder: (context, tab) => Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final (i, (id, label)) in opts.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  tab(i, Semantics(
+                    selected: _dealFilter == id,
+                    child: PaPressable(
+                      onTap: () => setState(() { _dealFilter = id; _dealVisible = 10; }),
+                      scale: .96,
+                      semanticLabel: label,
+                      child: Container(
+                        height: 34,
+                        padding: const EdgeInsets.symmetric(horizontal: 13),
+                        alignment: Alignment.center,
+                        child: AnimatedDefaultTextStyle(
+                          duration: Motion.of(context, Motion.fast),
+                          style: PaType.text(12.5, weight: FontWeight.w600, color: _dealFilter == id ? Colors.white : Pa.b800, height: 1),
+                          child: Text(label),
+                        ),
+                      ),
+                    ),
+                  )),
+                ],
+              ]),
+            );
+          }(),
+        ),
+        PaSegmented(
+          mini: true,
+          index: ['recommended', 'discount', 'price'].indexOf(_dealSort),
+          onChanged: (i) => setState(() => _dealSort = ['recommended', 'discount', 'price'][i]),
+          items: [d.t('rewardsPage.sortRecommended'), d.t('rewardsPage.sortDiscount'), d.t('rewardsPage.sortPrice')],
+        ),
+      ]);
+    }
+
+    if (rewardsV.hasError && !rewardsV.hasValue) {
+      children.add(LoadError(message: c('loadFailed'), onRetry: () => revalidate(ref, rewardsKey)));
+    } else if (!rewardsV.hasValue) {
+      children.add(Column(children: [for (var i = 0; i < 2; i++) ...[if (i > 0) const SizedBox(height: 12), const PaSkeleton(height: 230)]]));
+    } else if (list.isEmpty) {
+      children.add(PaCard(pad: true, child: Column(children: [
+        Text(c('noRewards'), textAlign: TextAlign.center, style: PaType.title),
+        const SizedBox(height: 6),
+        Text(d.s('$e.dealsHint'), textAlign: TextAlign.center, style: PaType.sub),
+      ])));
+    } else if (shown.isEmpty) {
+      children.add(PaCard(pad: true, child: Row(children: [
+        Expanded(child: Text(c('noResults'), style: PaType.sub)),
+        const SizedBox(width: 10),
+        PaButton(c('clear'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => setState(() { _dealQuery.clear(); _dealFilter = 'all'; _dealVisible = 10; })),
+      ])));
+    } else {
+      final page = shown.take(_dealVisible).toList();
+      children.add(AnimatedReorderList<Map<String, dynamic>>(
+        items: page,
+        keyOf: (r) => '${r['id']}',
+        spacing: 12,
+        itemBuilder: (context, r) {
+          final partner = asMap(r['partner']);
+          final pName = str(partner['name']);
+          final pAddr = str(partner['address']);
+          final pLogo = partner['logo_url']?.toString();
+          final hasCard = r['card'] != null;
+          final unlocked = r['my_percent'] != null;
+          final cost = toInt(r['xp_cost']);
+          final costLabel = hasCard ? c('inWallet') : (cost > 0 ? c('costN', {'n': cost}) : c('free'));
+          final action = rewardAction(d, r, verified);
+          return PaRise(
+            index: page.indexOf(r).clamp(0, 1000) % 4,
+            child: PaCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                GestureDetector(
+                  onTap: () => openDetail(r),
+                  child: PaCover(
+                    tone: CoverTone.em,
+                    seed: 'deal-${r['id']}',
+                    banner: r['image_url']?.toString(),
+                    height: 110,
+                    child: Stack(children: [
+                      Positioned(
+                        left: 12,
+                        top: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: hasCard ? Pa.e600 : const Color(0xEBFFFFFF),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            costLabel,
+                            style: PaType.text(12, weight: FontWeight.w700, color: hasCard ? Colors.white : Pa.ink),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 12,
+                        top: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: const Color(0xF5FFFFFF), borderRadius: BorderRadius.circular(999)),
+                          child: AnimatedNumberText(
+                            shownBenefit(r),
+                            style: PaType.text(14.5, weight: FontWeight.w800, color: unlocked ? Pa.e700 : Pa.muted),
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      PaPressable(
+                        onTap: () => openDetail(r),
+                        scale: .97,
+                        // The width is needed: in a Row an OverflowBox without one takes infinite room and pushes the name out.
+                        child: SizedBox(
+                          width: 54,
+                          height: 30,
+                          child: OverflowBox(
+                            alignment: Alignment.bottomLeft,
+                            minHeight: 54,
+                            maxHeight: 54,
+                            child: Container(
+                              width: 54,
+                              height: 54,
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                              padding: const EdgeInsets.all(3),
+                              child: PaAvatar(name: pName, url: pLogo, size: 48, color: Pa.e600),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: PaPressable(
+                          onTap: () => context.push('/app/partners/${partner['id']}'),
+                          child: Text(pName, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: PaType.text(12.5, weight: FontWeight.w600, color: Pa.soft)),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () => openDetail(r),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(str(r['title']), maxLines: 2, overflow: TextOverflow.ellipsis, style: PaType.title.copyWith(color: Pa.ink)),
+                        if (pAddr.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Row(children: [
+                            const PaIcon('pin', size: 13, color: Pa.soft),
+                            const SizedBox(width: 4),
+                            Expanded(child: Text(pAddr, maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub.copyWith(fontSize: 12.5))),
+                          ]),
+                        ],
+                      ]),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.only(top: 10),
+                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Pa.line))),
+                      child: Row(children: [
+                        PaPressable(
+                          onTap: () => openDetail(r),
+                          child: Text(c('detailsCta'), style: PaType.text(13, weight: FontWeight.w600, color: Pa.b700)),
+                        ),
+                        const Spacer(),
+                        if (action.kind != 'none')
+                          PaButton(
+                            action.kind == 'open' ? c('openTheCard') : c('buy'),
+                            icon: action.kind == 'open' ? 'qr' : null,
+                            size: PaBtnSize.sm,
+                            kind: action.kind == 'open' ? PaBtnKind.em : PaBtnKind.blue,
+                            onTap: () => act(r),
+                          )
+                        else
+                          Flexible(child: Text(action.label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: PaType.hint)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          );
+        },
+      ));
+      if (shown.length > _dealVisible) {
+        children.add(PaButton(c('more'), kind: PaBtnKind.soft, onTap: () => setState(() => _dealVisible += 10)));
+      }
+    }
+
+    if (rewardsV.hasValue && !verified) {
+      children.add(PaButton(c('verifyFirst'), onTap: () => context.push('/app/credits')));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 12), children[i]]],
     );
   }
 

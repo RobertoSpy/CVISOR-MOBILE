@@ -225,7 +225,7 @@ class _SeasonSheet extends StatefulWidget {
 class _SeasonSheetState extends State<_SeasonSheet> {
   late final _name = TextEditingController(text: widget.season != null ? str(widget.season!['name']) : 'Sezon nou · ${DateTime.now().year}');
   late String _start = widget.season != null ? str(widget.season!['start_date']).substring(0, 10) : _today();
-  late String _end = widget.season != null ? str(widget.season!['end_date']).substring(0, 10) : DateTime.now().toUtc().add(const Duration(days: 90)).toIso8601String().substring(0, 10);
+  late String _end = widget.season != null ? str(widget.season!['end_date']).substring(0, 10) : bucharestDay(DateTime.now().add(const Duration(days: 90)));
   late bool _active = widget.season != null && truthy(widget.season!['is_active']);
   late bool _hasChampionship = widget.season != null && truthy(widget.season!['has_championship']);
   late int _minLevel = widget.season != null ? toInt(widget.season!['championship_min_level'], 2) : 2;

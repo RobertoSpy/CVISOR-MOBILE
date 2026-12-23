@@ -367,8 +367,8 @@ class _DescriptionSheetState extends ConsumerState<_DescriptionSheet> {
       await api.patch('/api/cv/entries/${widget.entry['id']}/learnings', {'learnings': widget.controller.text.trim()});
       toast(d.s('cv.saved'), success: true);
       if (mounted) Navigator.of(context).pop(widget.controller.text.trim());
-    } catch (_) {
-      toast(d.s('cv.saveFailed'), error: true);
+    } catch (e) {
+      toast(e is ApiError && e.message.isNotEmpty ? e.message : d.s('cv.saveFailed'), error: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -381,7 +381,7 @@ class _DescriptionSheetState extends ConsumerState<_DescriptionSheet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Transform.translate(offset: const Offset(0, -6), child: Text(str(widget.entry['title'], str(widget.entry['event_title'])), style: PaType.sub)),
       const SizedBox(height: 8),
-      PaTextField(label: d.s('cv.description'), hint: d.s('cv.descriptionPh'), controller: c, maxLines: 5),
+      PaTextField(label: d.s('cv.description'), hint: d.s('cv.descriptionPh'), controller: c, maxLines: 5, maxLength: 500, ownCounter: true),
       const SizedBox(height: 14),
       Row(children: [
         Expanded(child: Text(d.s('cv.appearsUnder'), style: PaType.hint)),

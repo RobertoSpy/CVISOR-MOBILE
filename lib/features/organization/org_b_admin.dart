@@ -17,6 +17,7 @@ import 'org_a_common.dart' show oaPct;
 import 'org_b_common.dart';
 import '../faculty/faculty_ui.dart' show fmtNum;
 import '../../core/ui/motion.dart';
+import '../../core/format.dart';
 // app/(organization)/organization: sezon, raport and registru-voluntari.
 
 Widget _backTitle(BuildContext context, Dict d, String title, {Widget? trailing}) => Row(children: [
@@ -150,7 +151,7 @@ const _launch = '2026-10-01';
 String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
 
 (String, String) _preset(String p) {
-  final n = DateTime.now().toUtc();
+  final n = bucharest(DateTime.now());
   final y = n.year, m = n.month - 1;
   late DateTime from, to;
   if (p == 'month') { from = DateTime.utc(y, m, 1); to = DateTime.utc(y, m + 1, 0); }
@@ -168,7 +169,7 @@ class OrgBReportScreen extends ConsumerStatefulWidget {
 
 class _OrgBReportState extends ConsumerState<OrgBReportScreen> {
   String _presetId = 'custom';
-  late (String, String) _range = (_launch, _iso(DateTime.now()));
+  late (String, String) _range = (_launch, bucharestDay());
   late (String, String) _custom = _range;
   Map<String, dynamic>? _report;
   String _status = 'loading';

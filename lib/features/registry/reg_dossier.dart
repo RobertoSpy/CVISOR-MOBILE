@@ -528,7 +528,7 @@ class _OrgDossierState extends State<OrgDossier> {
       notes: [if (str(r['reason']).isNotEmpty) PaNote(str(r['reason']), tone: PaNoteTone.amber)],
       actions: [
         if (r['status'] == 'requested') RegAction('Previzualizează', () => openPrivateFile(context, _path('attestations/${r['id']}/preview'), 'previzualizare-adeverinta-${r['id']}'), icon: 'eye'),
-        if (issue) RegAction('Respinge', () async { final reason = await askReason(context, 'Respinge', danger: true); if (reason != null) { await regApi.post<dynamic>(_path('attestations/${r['id']}/reject'), {'reason': reason}); await reload(); } }),
+        if (issue) RegAction('Respinge', () async { final reason = await askReason(context, 'Respinge', danger: true, max: 500); if (reason != null) { await regApi.post<dynamic>(_path('attestations/${r['id']}/reject'), {'reason': reason}); await reload(); } }),
         // Dossier.tsx:515: the number first (NumberSheet).
         if (issue) RegAction('Emite', () async {
           if (await askDocumentNumber(context, a, kind: 'attestation', title: 'Emite adeverința', submit: 'Emite',

@@ -42,6 +42,54 @@ String bucharestDay([DateTime? at]) {
   return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 
+/// The instant of a day ("2026-07-01") and an hour ("10:00") on Romania's clock, summer or winter; null when either is
+/// wrong. The phone's own zone does not count: a form filled in from London still means Romania's hour.
+DateTime? romanianInstant(String day, String clock) {
+  final d = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(day.trim());
+  final h = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$').firstMatch(clock.trim());
+  if (d == null || h == null) return null;
+  final wall = DateTime.utc(int.parse(d[1]!), int.parse(d[2]!), int.parse(d[3]!), int.parse(h[1]!), int.parse(h[2]!), int.parse(h[3] ?? '0'));
+  if (wall.day != int.parse(d[3]!)) return null;
+  for (final offset in const [3, 2]) {
+    final instant = wall.subtract(Duration(hours: offset));
+    final shown = bucharest(instant);
+    if (shown.day == wall.day && shown.hour == wall.hour && shown.minute == wall.minute) return instant;
+  }
+  return null;
+}
+
+/// The last moment of a day in Romania, for "is it past" checks; null when there is no date.
+DateTime? endOfRomanianDay(Object? value) {
+  if (value == null || '$value'.trim().isEmpty) return null;
+  final text = '$value'.trim();
+  final day = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text) ? text : DateTime.tryParse(text) == null ? null : bucharestDay(DateTime.parse(text));
+  return day == null ? null : romanianInstant(day, '23:59:59');
+}
+
+String _foldPlace(String text) {
+  const from = 'ăâîșşțţ', to = 'aaisstt';
+  final lower = text.toLowerCase().split('').map((c) => from.contains(c) ? to[from.indexOf(c)] : c);
+  return lower.join();
+}
+
+/// "Aula Magna, Iași": the place with its city, which an address picked from the suggestions already ends with.
+String placeWithCity(Object? location, Object? city) {
+  final place = '${location ?? ''}'.trim(), town = '${city ?? ''}'.trim();
+  if (place.isEmpty || town.isEmpty) return place.isEmpty ? town : place;
+  return _foldPlace(place).contains(_foldPlace(town)) ? place : '$place, $town';
+}
+
+/// opportunity.ts getIsOver: archived or expired, or its last day has passed: a program's end; else the event's own day,
+/// which comes after the deadline when sign-ups close earlier; else the deadline.
+bool eventIsOver(Map<String, dynamic> o) {
+  if (o['status'] == 'archived' || o['status'] == 'expired') return true;
+  final program = o['is_program'] == true || o['is_program'] == 1 || o['is_program'] == 'true';
+  bool given(Object? v) => v != null && '$v'.isNotEmpty;
+  final last = program || given(o['event_end_date']) ? o['event_end_date'] : given(o['event_start_date']) ? o['event_start_date'] : o['deadline'];
+  final end = endOfRomanianDay(last);
+  return end != null && end.isBefore(DateTime.now());
+}
+
 /// Short relative time ("acum 5 min", "ieri") as the notification lists show it.
 String relativeTime(Object? value, String locale) {
   final d = value is DateTime ? value : DateTime.tryParse('$value');

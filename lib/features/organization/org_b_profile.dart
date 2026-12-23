@@ -275,7 +275,7 @@ class _PublicState extends ConsumerState<_Public> {
                   Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(str(e['title']), style: PaType.text(16, weight: FontWeight.w700, color: Pa.ink, height: 1.25)),
                     if (str(e['location']).isNotEmpty || str(e['city']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4),
-                        child: Text([str(e['location']), str(e['city'])].where((x) => x.isNotEmpty).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub)),
+                        child: Text(placeWithCity(e['location'], e['city']), maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub)),
                   ])),
                 ]))),
               ],
@@ -486,15 +486,15 @@ class _PublicState extends ConsumerState<_Public> {
         ]),
         Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 0, runSpacing: 2, children: [
           AnimatedNumberText('${toInt(p['followerCount'])}', style: muted().copyWith(color: Pa.ink, fontWeight: FontWeight.w700)),
-          Text(' ${t('followers')}', style: muted()),
+          Text(' ${countedNoun(toInt(p['followerCount']), t('followers'))}', style: muted()),
           if (showVolunteers) ...[
             Text(' · ', style: muted()),
             AnimatedNumberText('${p['volunteers']}', style: muted().copyWith(color: Pa.ink, fontWeight: FontWeight.w700)),
-            Text(' ${t('volunteers')}', style: muted()),
+            Text(' ${countedNoun(toInt(p['volunteers']), t('volunteers'))}', style: muted()),
           ],
           Text(' · ', style: muted()),
           AnimatedNumberText('${events.length}', style: muted().copyWith(color: Pa.ink, fontWeight: FontWeight.w700)),
-          Text(' ${t('events')}', style: muted()),
+          Text(' ${countedNoun(events.length, t('events'))}', style: muted()),
         ]),
       ])),
       // .seg on #e6eefc: the four sections

@@ -80,19 +80,9 @@ String roDate(Object? value, String pattern) {
   return fmtDate('$value'.length == 10 ? '$value' : d.toUtc(), pattern, 'ro', capitalize: false);
 }
 
-/// getErrorMessage: the API's message (with its field details), else the fallback.
-String errMsg(Object e, String fallback) {
-  if (e is ApiError) {
-    final data = e.data;
-    if (data is Map && data['errors'] is List && (data['errors'] as List).isNotEmpty) {
-      final details = (data['errors'] as List).map((x) => x is Map ? (x['field'] != null ? '${x['field']}: ${x['message']}' : x['message']) : null).where((x) => x != null && '$x'.isNotEmpty).join(', ');
-      if (details.isNotEmpty) return '${e.message.isNotEmpty ? e.message : 'Date invalide'}: $details';
-    }
-    if (e.message.isNotEmpty && e.message != 'Something went wrong') return e.message;
-    return fallback;
-  }
-  return fallback;
-}
+/// getErrorMessage: the API's message (with what to fix in a rejected form), else the fallback.
+String errMsg(Object e, String fallback) =>
+    e is ApiError && e.message.isNotEmpty && e.message != 'Something went wrong' ? e.message : fallback;
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 
@@ -224,7 +214,7 @@ class AkAvatar extends StatelessWidget {
       width: s, height: s, clipBehavior: Clip.antiAlias, alignment: Alignment.center,
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius ?? (large ? 22 : 14))),
       child: url != null && url!.isNotEmpty
-          ? Image.network(mediaUrl(url), width: s, height: s, fit: BoxFit.cover, errorBuilder: (_, _, _) => child ?? letters)
+          ? avatarImage(url!, size: s, fallback: child ?? letters)
           : child ?? letters,
     );
   }
@@ -761,7 +751,9 @@ OutlineInputBorder _ctlBorder(Color c, [double w = 1]) => OutlineInputBorder(bor
 /// [lines] > 1 is the textarea (min 110, line-height 1.5, grows with its text).
 class AkInput extends StatelessWidget {
   const AkInput({super.key, required this.controller, this.hint, this.lines = 1, this.minHeight, this.keyboard, this.maxLength, this.onChanged, this.enabled = true,
-      this.mono = false, this.formatters, this.compact = false, this.semanticLabel, this.capitalize = TextCapitalization.sentences});
+      this.mono = false, this.formatters, this.compact = false, this.semanticLabel, this.capitalize = TextCapitalization.sentences, this.ownCounter = false});
+  /// The form writes its own "used/limit" (in the field's hint): no second one under the field.
+  final bool ownCounter;
   final TextEditingController controller;
   final String? hint, semanticLabel;
   final int lines;
@@ -787,6 +779,7 @@ class AkInput extends StatelessWidget {
         constraints: BoxConstraints(minHeight: minH),
         child: TextField(
           controller: controller, enabled: enabled, onChanged: onChanged, keyboardType: keyboard ?? (area ? TextInputType.multiline : null),
+          maxLength: maxLength, buildCounter: ownCounter ? paNoCounter : paCounter, maxLengthEnforcement: MaxLengthEnforcement.enforced,
           textInputAction: area ? null : TextInputAction.next,
           minLines: area ? ((minH - 24) / (15 * 1.5)).floor().clamp(1, 20) : 1, maxLines: area ? null : 1,
           inputFormatters: [if (maxLength != null) LengthLimitingTextInputFormatter(maxLength), ...?formatters],
@@ -877,7 +870,8 @@ class AkSelect extends StatelessWidget {
 }
 
 String _iso(int y, int m, int d) => '${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
-String todayIso() { final n = DateTime.now(); return _iso(n.year, n.month, n.day); }
+/// Today in Romania, where every event is, whatever the phone's own zone says.
+String todayIso() => bucharestDay();
 String _longDay(String iso) => iso.length < 10 ? '' : DateFormat('d MMMM y', 'ro').format(DateTime(int.parse(iso.substring(0, 4)), int.parse(iso.substring(5, 7)), int.parse(iso.substring(8, 10))));
 
 /// DateField.tsx: the date in words; a tap opens the month calendar in a sheet (YYYY-MM-DD values).

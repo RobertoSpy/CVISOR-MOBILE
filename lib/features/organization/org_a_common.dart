@@ -34,20 +34,7 @@ String oaDay(dynamic v) {
 /// The type label of CategoryBanner (opportunityTypeLabel).
 String oaKind(Dict d, dynamic type) => opportunityTypeLabel(d, type?.toString());
 
-/// Local calendar day as YYYY-MM-DD (getEndOfDayTimestamp works in the device's day).
-String _localDay(DateTime t) => '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
-
-/// shared/lib/opportunity.ts getIsOver: archived or expired, or its last day (a program's end, else the deadline) has passed.
-bool oaIsOver(Map<String, dynamic> o) {
-  final status = str(o['status']);
-  if (status == 'archived' || status == 'expired') return true;
-  final last = truthy(o['is_program']) ? o['event_end_date'] : o['deadline'];
-  if (last == null || '$last'.isEmpty) return false;
-  final s = '$last'.split('T').first.trim();
-  if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s)) return s.compareTo(_localDay(DateTime.now())) < 0;
-  final d = DateTime.tryParse('$last');
-  return d != null && _localDay(d.toLocal()).compareTo(_localDay(DateTime.now())) < 0;
-}
+bool oaIsOver(Map<String, dynamic> o) => eventIsOver(o);
 
 /// eventDisplay.whenLabel: "Azi", "Lun 27 oct", "Din 3 nov" for a program, "Până pe 30.10" for a recruitment.
 String oaWhenLabel(Map<String, dynamic> e, Dict d) {
@@ -484,7 +471,7 @@ List<OaInfo> oaFacts(Dict d, Map<String, dynamic> opp, {required String seats}) 
   String fmtDay(String v) => fmtDate(v, d.isEn ? 'EEE d MMM' : 'EEE, d MMM', d.locale, capitalize: false);
   final whenText = start.isEmpty ? '' : (end.isNotEmpty && end != start ? '${fmtDay(start)} – ${fmtDay(end)}' : fmtDay(start));
   final online = truthy(opp['event_is_online']);
-  final place = online ? d.t('$ev.online') : [str(opp['location']), str(opp['city'])].where((s) => s.isNotEmpty).join(', ');
+  final place = online ? d.t('$ev.online') : placeWithCity(opp['location'], opp['city']);
   final time = str(opp['event_time']);
   final hours = opp['duration_hours'];
   final hasHours = hours != null && '$hours'.isNotEmpty && '$hours' != '0';
@@ -494,7 +481,7 @@ List<OaInfo> oaFacts(Dict d, Map<String, dynamic> opp, {required String seats}) 
     if (whenText.isNotEmpty) OaInfo(d.t('$ev.when'), whenText, small: time.isNotEmpty ? '$time${hasHours ? ' · $hours h' : ''}' : null),
     if (place.isNotEmpty) OaInfo(d.t('$ev.where'), place,
         link: !online && str(opp['location']).isNotEmpty
-            ? 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent([str(opp['location']), str(opp['city'])].where((s) => s.isNotEmpty).join(', '))}'
+            ? 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(placeWithCity(opp['location'], opp['city']))}'
             : null,
         linkLabel: d.t('$ev.openMaps')),
     if (type != 'anunt' && type != 'sedinta') OaInfo(d.t('$ev.seats'), seats, small: opp['audience'] == 'students' ? d.t('$ev.audienceStudents') : d.t('$ev.audienceAll')),

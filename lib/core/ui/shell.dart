@@ -409,7 +409,7 @@ class _TabAvatar extends StatelessWidget {
         const BoxShadow(color: Colors.white, spreadRadius: 2),
       ]),
       child: ClipOval(child: url != null && url!.isNotEmpty
-          ? Image.network(mediaUrl(url), width: 34, height: 34, fit: BoxFit.cover, errorBuilder: (_, _, _) => letters)
+          ? avatarImage(url!, size: 34, fallback: letters)
           : letters),
     );
   }

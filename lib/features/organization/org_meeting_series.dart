@@ -204,10 +204,12 @@ class _MeetingSeriesPanelState extends ConsumerState<MeetingSeriesPanel> {
           style: PaType.text(14, color: Pa.muted),
         )),
         // Three buttons do not fit one phone row: the first gets its own, the rest share one.
-        if (open && buttons.length > 2) buttons.first,
-        if (open) Row(children: [
-          for (final (i, b) in (buttons.length > 2 ? buttons.sublist(1) : buttons).indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: b)],
-        ]),
+        ExpandableSection(open: open, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (buttons.length > 2) ...[buttons.first, const SizedBox(height: 8)],
+          Row(children: [
+            for (final (i, b) in (buttons.length > 2 ? buttons.sublist(1) : buttons).indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: b)],
+          ]),
+        ])),
       ])),
     );
   }

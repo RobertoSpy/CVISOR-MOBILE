@@ -195,7 +195,7 @@ class RegInbox extends StatelessWidget {
         ? 'Contractul încetează la data lui de sfârșit (${fmtDay(end)}), iar voluntarul iese din echipă și trece la alumni. Dacă vrea să continue, folosește în schimb Act adițional (prelungire).'
         : 'Contractul încetează la data lui de sfârșit (${fmtDay(end)}). Scoaterea din echipă o face contul organizației.';
     if (await regForm(context, title: title, submit: title, danger: true, note: note, fields: const [
-      RegField('reason', 'Motivul', type: RegType.multiline),
+      RegField('reason', 'Motivul', type: RegType.multiline, max: 1000),
     ], onSubmit: (v) async {
       await regApi.post<dynamic>(_path('contracts/${x['id']}/terminate'), {
         'type': 'expired',

@@ -10,6 +10,7 @@ import '../../core/ui/widgets.dart';
 import 'org_b_common.dart';
 import 'registry_availability.dart';
 import '../../core/ui/motion.dart';
+import '../../core/format.dart';
 // app/(organization)/organization/invitations (features/organization/volunteers/components/InvitationsList.tsx).
 
 const _statuses = ['sent', 'accepted', 'declined', 'withdrawn', 'expired'];
@@ -30,7 +31,7 @@ class _OrgBInvitationsScreenState extends ConsumerState<OrgBInvitationsScreen> {
   int _shown = _page;
 
   String _day(Object? v) {
-    final t = DateTime.tryParse(str(v))?.toLocal();
+    final t = parseDate(v);
     if (t == null) return '';
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(t.day)}.${two(t.month)}.${t.year}';

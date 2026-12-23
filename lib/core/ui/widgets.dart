@@ -47,6 +47,8 @@ class _PaPressableState extends State<PaPressable> {
             child: widget.child,
           )
         : widget.child;
+    // Like aria-label: the given label replaces the text inside, or a screen reader says it twice.
+    if (widget.semanticLabel != null) content = ExcludeSemantics(child: content);
     if (active && animateScale) {
       // Drive press scale straight from pointer events so buttons inside ScrollViews press
       // immediately on touch and never play a delayed double-bounce after finger lift.
@@ -471,6 +473,20 @@ class PaIco extends StatelessWidget {
   }
 }
 
+/// A picture of a person or an organization, as UserAvatar loads it on the site: the thumbnail, then the
+/// original if the thumbnail fails, then [fallback] (the initials).
+Widget avatarImage(String url, {double? size, Widget fallback = const SizedBox(), bool original = false}) {
+  // `original: true` for a large picture, where the 256px thumbnail would look soft.
+  final full = mediaUrl(url), thumb = original ? full : avatarThumbUrl(url);
+  Widget load(String src, Widget Function() onError) =>
+      Image.network(src, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => onError(),
+          // On a slow connection the initials stand in until the picture arrives, not an empty circle.
+          frameBuilder: (_, child, frame, sync) => sync || frame != null
+              ? child
+              : SizedBox(width: size, height: size, child: Center(child: fallback)));
+  return load(thumb, () => thumb == full ? fallback : load(full, () => fallback));
+}
+
 /// `.av`: initials on b600 (display face, 800), or the photo; radius 14 unless round.
 class PaAvatar extends StatelessWidget {
   const PaAvatar({super.key, required this.name, this.url, this.size = 44, this.radius, this.color = Pa.b600});
@@ -490,8 +506,7 @@ class PaAvatar extends StatelessWidget {
         child: Container(
           width: size, height: size, color: color, alignment: Alignment.center,
           child: url != null && url!.isNotEmpty
-              ? Image.network(mediaUrl(url), width: size, height: size, fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Text(initials(name), style: PaType.av(size * 0.36)))
+              ? avatarImage(url!, size: size, fallback: Text(initials(name), style: PaType.av(size * 0.36)))
               : Text(initials(name), style: PaType.av(size * 0.36)),
         ),
       );
@@ -646,15 +661,17 @@ class PaSearchField extends StatelessWidget {
 
 /// `.field` + `.ctl`: a 14/600 label over a 48 tall input (radius 14, b100 border, #fbfdff; focus b600 + 3px b100 ring).
 class PaTextField extends StatelessWidget {
-  const PaTextField({super.key, this.required = false, this.label, this.hint, this.controller, this.obscure = false, this.keyboard, this.maxLines = 1, this.onChanged, this.autofill, this.error, this.suffix, this.textInputAction, this.onSubmitted, this.enabled = true, this.maxLength});
+  const PaTextField({super.key, this.required = false, this.label, this.hint, this.controller, this.obscure = false, this.keyboard, this.maxLines = 1, this.onChanged, this.autofill, this.error, this.suffix, this.textInputAction, this.onSubmitted, this.enabled = true, this.maxLength, this.ownCounter = false});
   final String? label, hint, error;
+  /// The form writes its own "used/limit" next to the field: no second one under it.
+  final bool ownCounter;
   /// Must be filled: a red asterisk after the label.
   final bool required;
   final TextEditingController? controller;
   final bool obscure;
   final TextInputType? keyboard;
   final int maxLines;
-  /// The most characters typed (the site's maxLength); no counter is drawn.
+  /// The most characters typed (the site's maxLength).
   final int? maxLength;
   final ValueChanged<String>? onChanged;
   final Iterable<String>? autofill;
@@ -672,11 +689,11 @@ class PaTextField extends StatelessWidget {
       TextField(
         controller: controller, obscureText: obscure, keyboardType: keyboard, maxLines: obscure ? 1 : maxLines,
         onChanged: onChanged, autofillHints: autofill, textInputAction: textInputAction, onSubmitted: onSubmitted, enabled: enabled,
-        maxLength: maxLength,
+        maxLength: maxLength, buildCounter: ownCounter ? paNoCounter : paCounter,
         style: PaType.text(15, weight: FontWeight.w500, height: maxLines > 1 ? 1.5 : PaType.normalGeist),
         decoration: InputDecoration(
           hintText: hint, hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft, height: maxLines > 1 ? 1.5 : PaType.normalGeist),
-          filled: true, fillColor: const Color(0xFFFBFDFF), isDense: true, counterText: maxLength == null ? null : '',
+          filled: true, fillColor: const Color(0xFFFBFDFF), isDense: true,
           // `.pa .ctl`: min-height 48, padding 12px 14px; `textarea.ctl`: min-height 100.
           constraints: BoxConstraints(minHeight: maxLines > 1 ? 100 : 48),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -945,3 +962,14 @@ double cssBorder(BuildContext context, double width) {
   final px = (width * dpr).floorToDouble();
   return (px < 1 ? 1 : px) / dpr;
 }
+
+/// "used/limit" under a long field once it is 60% full, red near the limit (the web's CharCounter). Fields under
+/// 100 characters have none: their limit is not something people reach.
+Widget? paCounter(BuildContext context, {required int currentLength, required bool isFocused, required int? maxLength}) {
+  if (maxLength == null || maxLength < 100 || !isFocused || currentLength < maxLength * .6) return null;
+  return Text('$currentLength/$maxLength',
+      style: PaType.text(12, weight: FontWeight.w600, color: currentLength >= maxLength * .95 ? Pa.danger : Pa.soft).copyWith(fontFeatures: const [FontFeature.tabularFigures()]));
+}
+
+/// For a field whose form writes its own "used/limit" next to it.
+Widget? paNoCounter(BuildContext context, {required int currentLength, required bool isFocused, required int? maxLength}) => null;

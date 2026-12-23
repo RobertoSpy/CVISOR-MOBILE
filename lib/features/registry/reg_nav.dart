@@ -137,7 +137,7 @@ class _ZoneTab extends StatelessWidget {
     final ground = active ? Pa.b50 : Colors.white;
     return Semantics(selected: active, button: true, child: PaPressable(
       onTap: onTap, scale: 0.97, semanticLabel: item.count > 0 ? '${item.label}, ${item.count}' : item.label,
-      child: LayoutBuilder(builder: (context, box) => Container(
+      child: LayoutBuilder(builder: (context, box) => SizedBox(
         height: 58,
         child: Stack(clipBehavior: Clip.none, children: [
           Positioned.fill(child: Padding(

@@ -362,12 +362,14 @@ class _PartnerReportScreenState extends State<PartnerReportScreen> {
         final uses = asList(report['uses']);
         final m = str(report['month'], _month);
         await saveCsv([
-          ['Data și ora', 'Recompensă', 'Nivel', 'Reducere (%)'],
+          ['Data și ora', 'Recompensă', 'Nivel', 'Reducere (%)', 'Preț plătit (lei)', 'Preț normal (lei)'],
           for (final u in uses) [
             fmtDate(u['redeemed_at'], 'dd.MM.y, HH:mm', 'ro', capitalize: false),
             str(u['reward_title']),
             toInt(u['level']),
             toInt(u['percent']),
+            u['price'] ?? '',
+            u['price'] != null ? u['regular_price'] ?? '' : '',
           ],
         ], 'raport-cvisor-$m.csv');
       }

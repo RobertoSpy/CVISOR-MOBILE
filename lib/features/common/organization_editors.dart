@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/address_field.dart';
 import '../../core/social.dart';
 import '../../core/api/api.dart';
 import '../../core/i18n.dart';
@@ -89,7 +90,7 @@ class OrganizationEditorsState extends ConsumerState<OrganizationEditors> {
       cities.isEmpty
           ? ProfileField('location', d.t('$e.city'))
           : ProfileField('location', d.t('$e.city'), options: [('', d.t('$e.cityPh')), if (current.isNotEmpty && !cities.contains(current)) (current, current), for (final c in cities) (c, c)]),
-      ProfileField('address', d.t('$e.address'), maxLength: 500),
+      ProfileField('address', d.t('$e.address'), maxLength: 500, address: true),
     ]);
   }
 
@@ -183,7 +184,7 @@ class OrganizationEditorsState extends ConsumerState<OrganizationEditors> {
   static final _peopleFields = [
     const ProfileField('name', 'Nume', required: true, maxLength: 100), const ProfileField('role', 'Rol', maxLength: 100),
     ProfileField('email', 'Email', maxLength: 255, validator: _email, keyboard: TextInputType.emailAddress),
-    const ProfileField('phone', 'Telefon', maxLength: 30, keyboard: TextInputType.phone),
+    const ProfileField('phone', 'Telefon', maxLength: 25, keyboard: TextInputType.phone),
   ];
 
   @override
@@ -227,10 +228,12 @@ Future<void> editLegalProfile(BuildContext context, Dict d) async {
   if (!context.mounted) return;
   await editProfileSection(context, title: d.t('orgApp.profile.legal'), values: legal, saveLabel: d.t('orgApp.profile.save'),
     fields: [for (final k in keys) ProfileField(k, d.t('orgApp.profile.legalFields.$k'), maxLength: 500,
+      address: k == 'registered_office',
       keyboard: k == 'register_start_number' ? TextInputType.number : null,
       validator: k == 'register_start_number' ? (v) => v.isEmpty || (int.tryParse(v) != null && int.parse(v) > 0) ? null : 'Introdu un număr întreg pozitiv.' : null)],
     onSave: (changes) async { await api.put('/api/volunteer-contracts/org/legal', {
       for (final k in keys) k: k == 'register_start_number' ? int.tryParse(changes[k] ?? '') : (changes[k]?.isEmpty == true ? null : changes[k]),
+      'registered_office_token': ?addressToken(changes['registered_office']),
     }); });
 }
 

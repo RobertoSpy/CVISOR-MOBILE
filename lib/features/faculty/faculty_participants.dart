@@ -287,8 +287,7 @@ class _Table extends StatelessWidget {
                 width: 40, height: 40, clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(shape: BoxShape.circle, border: avatar.isNotEmpty ? Border.all(color: _gray100, width: 2) : null,
                     gradient: avatar.isEmpty ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF60A5FA), Color(0xFF3B82F6)]) : null),
-                child: avatar.isNotEmpty ? Image.network(mediaUrl(avatar), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox())
-                    : Center(child: Text(str(p['name']).isNotEmpty ? str(p['name']).characters.first.toUpperCase() : '?', style: PaType.text(14, weight: FontWeight.w700, color: Colors.white))),
+                child: avatar.isNotEmpty ? avatarImage(avatar, fallback: Center(child: Text(str(p['name']).isNotEmpty ? str(p['name']).characters.first.toUpperCase() : '?', style: PaType.text(14, weight: FontWeight.w700, color: Colors.white)))) : Center(child: Text(str(p['name']).isNotEmpty ? str(p['name']).characters.first.toUpperCase() : '?', style: PaType.text(14, weight: FontWeight.w700, color: Colors.white))),
               ),
               const SizedBox(width: 12),
               ConstrainedBox(constraints: const BoxConstraints(maxWidth: 220), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

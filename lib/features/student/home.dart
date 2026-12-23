@@ -14,7 +14,8 @@ import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
 import '../shells.dart';
-import 'student_common.dart';
+import '../common/reward_benefit.dart';
+import 'student_common.dart' hide shownPercent;
 import '../common/badges.dart' show badgeName, badgeEmoji;
 import '../common/level_upgrade.dart';
 import '../organization/org_a_modals.dart' show showBadgeUnlock, showSeasonReward;
@@ -380,7 +381,7 @@ class _LevelCard extends ConsumerWidget {
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(d.s('home.wallet'), style: PaType.title.copyWith(color: Pa.ink)),
                   Text(cards.isEmpty ? d.s('home.walletEmpty')
-                      : '${cards.length == 1 ? d.s('home.walletOne') : d.s('home.walletCards', {'n': cards.length})} · ${asMap(first!['partner'])['name']} −${asMap(first['card'])['purchased_percent'] ?? shownPercent(first)}%',
+                      : '${cards.length == 1 ? d.s('home.walletOne') : d.s('home.walletCards', {'n': cards.length})} · ${asMap(first!['partner'])['name']} ${cardBenefit(first)}',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.sub),
                 ])),
                 const SizedBox(width: 12),
@@ -459,7 +460,7 @@ class _ForYouState extends ConsumerState<_ForYou> {
     }).toList();
     final partners = dailyPicks(widget.rewards ?? const [], widget.seed, 4).map((r) => ('partner', FeedCard(
           key: 'r${r['id']}', href: '/app/partners/${asMap(r['partner'])['id']}', type: 'recrutare', banner: r['image_url']?.toString(),
-          flag: r['my_percent'] != null ? d.s('home.flagPartner', {'n': shownPercent(r)}) : d.s('home.flagPartnerLocked', {'n': r['min_level'] ?? widget.userLevel + 1}),
+          flag: r['my_percent'] != null ? regularPriceOf(r) != null ? d.s('home.flagPartnerPrice', {'p': shownBenefit(r)}) : d.s('home.flagPartner', {'n': shownPercent(r)}) : d.s('home.flagPartnerLocked', {'n': r['min_level'] ?? widget.userLevel + 1}),
           flagTone: 'par', title: str(r['title']), sub: d.s('home.partnerSub', {'cost': r['xp_cost'], 'partner': asMap(r['partner'])['name']}),
         ))).toList();
     final all = [...events.where((e) => e.$1 == 'soon'), ...events.where((e) => e.$1 == 'today'), ...partners];

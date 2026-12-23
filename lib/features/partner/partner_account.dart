@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/address_field.dart';
+import '../common/profile_editor.dart' show paFieldDecoration, paFieldStyle;
 import '../../core/api/api.dart';
 import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
@@ -10,6 +12,8 @@ import '../../core/theme/type.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/shell.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/media_upload.dart';
+import '../common/image_crop.dart';
 import 'partner_parts.dart';
 import 'partner_shell.dart';
 
@@ -42,7 +46,7 @@ const _fields = [
   ),
   _FieldSpec(key: 'address', label: 'Adresa (opțional)', max: 255),
   _FieldSpec(key: 'opening_hours', label: 'Program (opțional)', max: 255),
-  _FieldSpec(key: 'phone', label: 'Telefon (opțional)', max: 30, keyboard: TextInputType.phone),
+  _FieldSpec(key: 'phone', label: 'Telefon (opțional)', max: 25, keyboard: TextInputType.phone),
   _FieldSpec(key: 'website', label: 'Site sau pagină (opțional)', max: 255, keyboard: TextInputType.url, placeholder: 'https://'),
 ];
 
@@ -60,7 +64,8 @@ class _PartnerAccountScreenState extends ConsumerState<PartnerAccountScreen> {
   final Map<String, String> _saved = {};
   bool _initialized = false;
   bool _leaving = false;
-  ({String field, String text, bool error})? _status;
+  final Map<String, ({String text, bool error})> _status = {};
+  bool _logoBusy = false;
   // Serializes field saves so a quick second blur never overtakes the first.
   Future<void> _queue = Future.value();
 
@@ -96,30 +101,67 @@ class _PartnerAccountScreenState extends ConsumerState<PartnerAccountScreen> {
       _saved[f.key] = value;
       _ctrls[f.key]!.text = value;
     }
+    _saved['logo_url'] = str(data['logo_url']);
   }
 
-  void _save(String field) {
+  /// The logo is framed as the rounded square it is shown in, uploaded, and saved at once.
+  Future<void> _pickLogo() async {
+    final file = await pickProfileImage(context);
+    if (file == null || !mounted) return;
+    setState(() => _logoBusy = true);
+    try {
+      final url = await uploadImage(file, 'avatar');
+      if (mounted) _save('logo_url', url);
+    } catch (e) {
+      if (mounted) setState(() => _status['logo_url'] = (text: e is ApiError && e.message.isNotEmpty ? e.message : 'Nu am putut încărca logo-ul.', error: true));
+    } finally {
+      if (mounted) setState(() => _logoBusy = false);
+    }
+  }
+
+  /// [value]: what to save when it is not the text of a field (the logo).
+  void _save(String field, [String? value]) {
     if (!_initialized) return;
-    final next = _ctrls[field]!.text.trim();
+    final next = value ?? _ctrls[field]!.text.trim();
     if (next == (_saved[field] ?? '')) return;
-    setState(() => _status = (field: field, text: 'Se salvează…', error: false));
+    setState(() => _status[field] = (text: 'Se salvează…', error: false));
     _queue = _queue.then((_) async {
       try {
-        final saved = asMap(await api.patch('/api/partner/profile', {field: next}));
+        final saved = asMap(await api.patch('/api/partner/profile', {field: next, if (field == 'address') 'addressToken': ?addressToken(next)}));
         if (!mounted) return;
         for (final f in _fields) {
           if (saved.containsKey(f.key)) _saved[f.key] = str(saved[f.key]);
         }
-        _saved[field] = str(saved[field], next);
+        _saved[field] = saved.containsKey(field) ? str(saved[field]) : next;
         revalidate(ref, _profileKey);
         revalidate(ref, partnerSummaryKey);
-        setState(() => _status = (field: field, text: 'Salvat. Studenții îl văd de acum.', error: false));
+        setState(() => _status[field] = (text: 'Salvat. Studenții îl văd de acum.', error: false));
       } catch (e) {
         if (!mounted) return;
         final msg = e is ApiError && e.message.isNotEmpty ? e.message : 'Nu am putut salva.';
-        setState(() => _status = (field: field, text: msg, error: true));
+        setState(() => _status[field] = (text: msg, error: true));
       }
     });
+  }
+
+  Widget _logoField(String name) {
+    final url = _saved['logo_url'] ?? '';
+    final status = _status['logo_url'];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Logo (opțional)', style: PaType.text(14, weight: FontWeight.w600, color: Pa.ink, height: 1.5)),
+      const SizedBox(height: 6),
+      Row(children: [
+        ClipRRect(borderRadius: BorderRadius.circular(20), child: PaAvatar(name: name, url: url, size: 72, radius: 20, color: Pa.b600)),
+        const SizedBox(width: 14),
+        Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: [
+          PaButton(_logoBusy ? 'Se încarcă…' : url.isEmpty ? 'Alege logo-ul' : 'Schimbă', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _logoBusy ? null : _pickLogo),
+          if (url.isNotEmpty && !_logoBusy) PaButton('Scoate', kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: () => _save('logo_url', '')),
+        ])),
+      ]),
+      const SizedBox(height: 6),
+      Semantics(liveRegion: status != null, child: Text(status?.text ?? 'Apare la recompensele voastre și pe prima pagină CVISOR.',
+          style: status == null ? PaType.hint : PaType.text(12, color: status.error ? const Color(0xFFBE123C) : const Color(0xFF64748B)))),
+    ]);
   }
 
   @override
@@ -162,20 +204,24 @@ class _PartnerAccountScreenState extends ConsumerState<PartnerAccountScreen> {
           pad: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Ce văd studenții despre voi', style: PaType.h3),
-            Text('Se salvează singur când treci la alt câmp. Numele și logo-ul le schimbă echipa CVISOR.', style: PaType.hint),
+            Text('Se salvează singur când treci la alt câmp. Numele îl schimbă echipa CVISOR.', style: PaType.hint),
             const SizedBox(height: 16),
             if (!_initialized)
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < 4; i++) ...[const PaSkeleton(height: 14, radius: 7, width: 120), const SizedBox(height: 6), const PaSkeleton(height: 48, radius: 14), const SizedBox(height: 16)]])
-            else
+            else ...[
+              _logoField(str(asMap(summaryData['partner'])['name'])),
+              const SizedBox(height: 16),
               for (var i = 0; i < _fields.length; i++) ...[
                 if (i > 0) const SizedBox(height: 16),
                 _ProfileField(
                   spec: _fields[i],
                   controller: _ctrls[_fields[i].key]!,
                   focusNode: _nodes[_fields[i].key]!,
-                  status: _status?.field == _fields[i].key ? _status : null,
+                  status: _status[_fields[i].key],
+                  onPicked: () => _save(_fields[i].key),
                 ),
               ],
+            ],
           ]),
         ),
         PaCard(
@@ -224,11 +270,12 @@ class _PartnerAccountScreenState extends ConsumerState<PartnerAccountScreen> {
 }
 
 class _ProfileField extends StatelessWidget {
-  const _ProfileField({required this.spec, required this.controller, required this.focusNode, this.status});
+  const _ProfileField({required this.spec, required this.controller, required this.focusNode, this.status, required this.onPicked});
+  final VoidCallback onPicked;
   final _FieldSpec spec;
   final TextEditingController controller;
   final FocusNode focusNode;
-  final ({String field, String text, bool error})? status;
+  final ({String text, bool error})? status;
 
   @override
   Widget build(BuildContext context) {
@@ -239,6 +286,9 @@ class _ProfileField extends StatelessWidget {
       const SizedBox(height: 6),
       // `.pa .ctl`: 48 tall, 12px 14px; `textarea.ctl`: 100 tall. The height is set here, so the platform's
       // visual density cannot shrink the outline.
+      if (spec.key == 'address')
+        PaAddressField(controller: controller, title: spec.label, style: paFieldStyle, decoration: paFieldDecoration(), onPicked: (_) => onPicked())
+      else
       Theme(
         data: Theme.of(context).copyWith(visualDensity: VisualDensity.standard),
         child: SizedBox(

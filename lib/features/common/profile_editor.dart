@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/ui/address_field.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/type.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/motion.dart';
 import '../../core/ui/select_field.dart';
 import '../../core/ui/widgets.dart';
+import '../student/form_kit.dart' show UiDatePicker;
 
 // The sheet forms look like the rest of CVisor (`.field` + `.ctl`): a 14/600 label over a rounded, softly filled control.
 
@@ -49,7 +51,13 @@ class ProfileField {
     this.visibleWhen,
     this.enabledWhen,
     this.onPicked,
+    this.address = false,
+    this.date = false,
   });
+  /// Picked on the calendar; saved as YYYY-MM-DD.
+  final bool date;
+  /// Chosen from the address suggestions instead of typed.
+  final bool address;
   /// Options that depend on the other fields (the faculties of the chosen university); makes the field a select.
   final List<(String, String)> Function(Map<String, String> values)? optionsFor;
   /// Shown only while this holds (the "other" text under a select).
@@ -236,14 +244,49 @@ class _EditorState extends State<_Editor> {
                       ? field.label
                       : field.validator?.call(value ?? ''),
                 ))
+              : field.address
+              ? paLabeled(field.label, required: field.required, PaAddressField(
+                  controller: _controllers[field.key]!,
+                  title: field.label,
+                  city: () => _controllers['location']?.text ?? '',
+                  enabled: !_saving && enabledOf(field),
+                  style: paFieldStyle,
+                  decoration: paFieldDecoration(),
+                  validator: (value) => field.required && (value == null || value.trim().isEmpty) ? field.label : null,
+                ))
+              : field.date
+              ? paLabeled(field.label, required: field.required, FormField<String>(
+                  validator: (_) {
+                    final value = _controllers[field.key]!.text.trim();
+                    return field.required && value.isEmpty ? field.label : field.validator?.call(value);
+                  },
+                  builder: (state) {
+                    final value = _controllers[field.key]!.text;
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      IgnorePointer(
+                        ignoring: _saving || !enabledOf(field),
+                        child: UiDatePicker(
+                          // Older entries keep only the year and the month.
+                          value: value.length == 7 ? '$value-01' : value,
+                          required: field.required,
+                          onChanged: (v) => setState(() { _controllers[field.key]!.text = v; state.didChange(v); }),
+                        ),
+                      ),
+                      ExpandableSection(open: state.errorText != null, alignment: Alignment.topLeft, child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+                        child: Text(state.errorText ?? '', style: PaType.text(12.5, color: Pa.danger)),
+                      )),
+                    ]);
+                  },
+                ))
               : paLabeled(field.label, required: field.required, TextFormField(
                   controller: _controllers[field.key],
                   maxLines: field.lines,
-                  maxLength: field.maxLength,
+                  maxLength: field.maxLength, buildCounter: paCounter,
                   enabled: !_saving && enabledOf(field),
                   keyboardType: field.keyboard,
                   style: paFieldStyle,
-                  decoration: paFieldDecoration(counter: field.lines > 1),
+                  decoration: paFieldDecoration(counter: true),
                   validator: (value) =>
                       field.required &&
                           (value == null || value.trim().isEmpty)

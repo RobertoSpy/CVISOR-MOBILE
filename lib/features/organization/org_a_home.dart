@@ -599,8 +599,8 @@ class _ImpactCard extends ConsumerWidget {
           AnimatedNumberText('$presences', style: PaType.disp(24, color: Pa.e700, tracking: -.02)),
         ]),
         PaKpis(items: [
-          ('$events', d.t('$h.events')),
-          ('$followers', d.t('$h.followers')),
+          ('$events', countedNoun(events, d.t('$h.events'))),
+          ('$followers', countedNoun(followers, d.t('$h.followers'))),
           (volunteers > 0 ? '+$volunteers' : '0', d.t('$h.newVolunteers')),
         ]),
       ]),

@@ -14,6 +14,7 @@ import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart';
 import '../shells.dart';
 import '../../core/ui/motion.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 
 // features/faculty/facultyUi.tsx and the small pieces every faculty screen shares.
 
@@ -288,7 +289,10 @@ class FacField extends StatelessWidget {
 
 /// `.ctl`: the 48 tall input (radius 14, b100 border, #fbfdff); [error] draws the danger border.
 class FacInput extends StatelessWidget {
-  const FacInput({super.key, required this.controller, this.hint, this.maxLength, this.keyboard, this.lines = 1, this.minLines, this.error = false, this.enabled = true, this.onChanged, this.onSubmitted});
+  const FacInput({super.key, required this.controller, this.hint, this.maxLength, this.keyboard, this.lines = 1, this.minLines, this.error = false, this.enabled = true, this.onChanged, this.onSubmitted, this.ownCounter = false, this.formatters});
+  /// The form writes its own "used/limit" (in the field's hint): no second one under the field.
+  final bool ownCounter;
+  final List<TextInputFormatter>? formatters;
   /// Set on a form's last field: the keyboard shows "done" and sends the form; the others show "next".
   final VoidCallback? onSubmitted;
   final TextEditingController controller;
@@ -305,14 +309,14 @@ class FacInput extends StatelessWidget {
     final multi = lines > 1 || (minLines ?? 1) > 1;
     final h = multi ? 1.5 : PaType.normalGeist;
     return TextField(
-      controller: controller, maxLength: maxLength, keyboardType: multi ? TextInputType.multiline : keyboard,
+      controller: controller, maxLength: maxLength, buildCounter: ownCounter ? paNoCounter : paCounter, keyboardType: multi ? TextInputType.multiline : keyboard, inputFormatters: formatters,
       textAlignVertical: multi ? null : TextAlignVertical.center,
       minLines: multi ? (minLines ?? lines) : null, maxLines: multi ? null : 1, enabled: enabled, onChanged: onChanged,
       textInputAction: multi ? null : onSubmitted == null ? TextInputAction.next : TextInputAction.done,
       onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
       style: PaType.text(15, weight: FontWeight.w500, color: Pa.ink, height: h),
       decoration: InputDecoration(
-        counterText: '', hintText: hint, hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft, height: h),
+        hintText: hint, hintStyle: PaType.text(15, weight: FontWeight.w500, color: Pa.soft, height: h),
         filled: true, fillColor: const Color(0xFFFBFDFF), isDense: true,
         constraints: multi ? null : const BoxConstraints(minHeight: 48), // .ctl min-height
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),

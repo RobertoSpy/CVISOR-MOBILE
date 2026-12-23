@@ -38,7 +38,7 @@ Dict _dict() {
 bool _isGif(String name) => name.toLowerCase().endsWith('.gif');
 
 /// frame(): the framing dialog; the same file back for a GIF (a cut would keep only its first frame), null when given up.
-Future<PickedFile?> _frame(PickedFile file) async {
+Future<PickedFile?> _frame(PickedFile file, {bool offer = false}) async {
   final context = rootNavigatorKey.currentContext;
   if (context == null || _isGif(file.name)) return file;
   ui.Image? image;
@@ -59,7 +59,7 @@ Future<PickedFile?> _frame(PickedFile file) async {
     return await showDialog<PickedFile>(
       context: ctx,
       barrierDismissible: false,
-      builder: (_) => BannerCropDialog(image: image!, name: file.name),
+      builder: (_) => BannerCropDialog(image: image!, name: file.name, offer: offer),
     );
   } finally {
     image.dispose();
@@ -68,8 +68,9 @@ Future<PickedFile?> _frame(PickedFile file) async {
 
 /// uploadBanner: asks how the banner should be framed, then uploads the cut and the whole picture
 /// (POST /api/upload, category banner, in parallel). Null when the person closes the framing dialog.
-Future<FramedBanner?> uploadBanner(PickedFile file, void Function(int percent) onProgress) async {
-  final cut = await _frame(file);
+/// [offer]: the dialog speaks of a reward's picture, not of an event's banner.
+Future<FramedBanner?> uploadBanner(PickedFile file, void Function(int percent) onProgress, {bool offer = false}) async {
+  final cut = await _frame(file, offer: offer);
   if (cut == null) return null;
   onProgress(0);
   if (identical(cut, file)) {
@@ -89,7 +90,7 @@ Future<FramedBanner?> uploadBanner(PickedFile file, void Function(int percent) o
 
 /// reframeBanner: frames again a banner already uploaded, from its whole picture, without picking the file once more.
 /// Throws when the picture cannot be read; null when given up (or a GIF).
-Future<FramedBanner?> reframeBanner({required String bannerImage, String bannerOriginal = '', required void Function(int percent) onProgress}) async {
+Future<FramedBanner?> reframeBanner({required String bannerImage, String bannerOriginal = '', required void Function(int percent) onProgress, bool offer = false}) async {
   final whole = bannerOriginal.isNotEmpty ? bannerOriginal : bannerImage;
   // Through the API's own origin: the CDN may not allow the bytes to be read.
   final local = RegExp(r'^https?://[^/]+(/uploads/.*)$', caseSensitive: false).firstMatch(whole);
@@ -97,7 +98,7 @@ Future<FramedBanner?> reframeBanner({required String bannerImage, String bannerO
   final bytes = await api.publicBytes(path);
   final name = whole.split('/').last.split('?').first;
   final file = PickedFile(name.isNotEmpty ? name : 'banner.jpg', bytes);
-  final cut = await _frame(file);
+  final cut = await _frame(file, offer: offer);
   if (cut == null || identical(cut, file)) return null;
   onProgress(0);
   return FramedBanner(bannerImage: await uploadImage(cut, 'banner', onProgress: onProgress), bannerOriginal: whole, bytes: cut.bytes);
@@ -124,7 +125,8 @@ Future<PickedFile> _cut(ui.Image image, Rect source, String name) async {
 
 /// BannerCropDialog: the organizer moves and zooms the picture inside the banner's shape. The whole picture is kept separately.
 class BannerCropDialog extends ConsumerStatefulWidget {
-  const BannerCropDialog({super.key, required this.image, required this.name});
+  const BannerCropDialog({super.key, required this.image, required this.name, this.offer = false});
+  final bool offer;
   final ui.Image image;
   final String name;
   @override
@@ -179,9 +181,9 @@ class _BannerCropDialogState extends ConsumerState<BannerCropDialog> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(c('title'), style: PaType.text(18, weight: FontWeight.w700, color: const Color(0xFF111827))),
+            Text(c(widget.offer ? 'offerTitle' : 'title'), style: PaType.text(18, weight: FontWeight.w700, color: const Color(0xFF111827))),
             const SizedBox(height: 4),
-            Text(c('description'), style: PaType.text(14, color: const Color(0xFF4B5563))),
+            Text(c(widget.offer ? 'offerDescription' : 'description'), style: PaType.text(14, color: const Color(0xFF4B5563))),
             const SizedBox(height: 16),
             LayoutBuilder(builder: (context, box) {
               final width = box.maxWidth;

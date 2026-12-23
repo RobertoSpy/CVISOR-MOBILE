@@ -138,7 +138,7 @@ class _Calendar extends StatefulWidget {
 
 class _CalendarState extends State<_Calendar> {
   late DateTime _view;
-  final _today = _iso(DateTime.now());
+  final _today = bucharestDay();
 
   @override
   void initState() {
