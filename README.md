@@ -3,6 +3,25 @@
 Aplicația de telefon a CVISOR, aceleași ecrane ca site-ul (`frontend/`), pe Android, iOS și web.
 Vorbește cu același backend (`backend/`) și folosește aceleași texte (dicționarele site-ului).
 
+## APK de release (producție), pe scurt
+
+1. Instalează **Flutter 3.47.9**, **Android Studio**, **JDK 17** și **Node.js 24**.
+2. Cere în privat, de la echipă, cele două fișiere de semnare: cheia (`cvisor-local-test.jks`) și `key.properties`.
+3. Pune-le în folderul `android/`. Sunt excluse din git: **nu le urca niciodată aici**, repo-ul e public.
+4. Din folderul proiectului:
+
+   ```bash
+   git checkout dev
+   git pull
+   flutter pub get --enforce-lockfile
+   node tool/build.mjs apk production
+   ```
+
+5. APK-ul pentru telefoanele de acum (≈ 18 MB) e aici: `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`.
+
+Aplicația folosește serverul real, `api.cvisor.ro`: pentru probe folosește un cont și o organizație de test.
+Pentru lucru pe backend-ul local, vezi „Pornire”.
+
 Portarea este în curs. Înregistrarea unei rute nu dovedește că toate stările și acțiunile ei au fost
 verificate față de React. Paginile publice au acum implementări, inclusiv pagina principală,
 evenimente, organizații, universități, documente și portalul partenerului. Profilul studentului are
