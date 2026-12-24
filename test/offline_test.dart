@@ -24,6 +24,19 @@ class _Server implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Fails while [fail] says so, then answers.
+class _Once implements HttpClientAdapter {
+  _Once(this.fail);
+  final bool Function() fail;
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
+    if (fail()) throw DioException.connectionError(requestOptions: options, reason: 'cut');
+    return ResponseBody.fromString('{}', 200, headers: {'content-type': ['application/json']});
+  }
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   late Directory folder;
   late _Server server;
@@ -74,9 +87,34 @@ void main() {
     expect(await client.post<dynamic>('/api/applications', {'id': 1}), isNotNull);
   });
 
+  test('it sees by itself that the phone lost its network, and that it is back', () async {
+    var network = true;
+    final link = Connection(() async => true, hasNetwork: () async => network);
+    addTearDown(link.dispose);
+    await link.look();
+    expect(link.value, Link.online);
+    network = false;
+    await link.look();
+    expect(link.value, Link.offline);
+    network = true;
+    await link.look();
+    await link.check();
+    expect(link.value, Link.online);
+  });
+
   test('one failed answer while the server is fine raises nothing', () async {
-    client.connection.network(true);
-    expect(client.connection.value, Link.online);
+    var first = true;
+    final flaky = Api(
+      client: Dio(BaseOptions(baseUrl: 'https://api.test', validateStatus: (_) => true))..httpClientAdapter = _Once(() {
+        final fail = first;
+        first = false;
+        return fail;
+      }),
+      offline: OfflineStore(folder: () async => folder), keepsOffline: true,
+    );
+    addTearDown(flaky.connection.dispose);
+    await expectLater(flaky.get<dynamic>('/api/users/me'), throwsA(isA<ApiError>()));
+    expect(flaky.connection.value, Link.online);
   });
 
   test('other people, contracts, codes and sessions are never kept', () async {

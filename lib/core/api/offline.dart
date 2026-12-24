@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
@@ -12,11 +11,15 @@ import 'package:uuid/uuid.dart';
 /// not answer over it (a Wi-Fi without internet, or the server is down).
 enum Link { online, offline, unreachable }
 
-/// Whether the app reaches CVISOR. The phone says at once when its network goes away; a failed request is checked
-/// with /health before anything is shown, so one slow answer does not raise the strip.
+/// Whether the app reaches CVISOR. While the app is open it looks every few seconds whether the phone has any network
+/// address (a local question, nothing is sent); a failed request is checked with /health before anything is shown, so
+/// one slow answer does not raise the strip.
 class Connection extends ValueNotifier<Link> {
-  Connection(this._probe) : super(Link.online);
+  Connection(this._probe, {Future<bool> Function()? hasNetwork}) : _hasNetwork = hasNetwork ?? _anyAddress, super(Link.online);
   final Future<bool> Function() _probe;
+  final Future<bool> Function() _hasNetwork;
+
+  static Future<bool> _anyAddress() async => (await NetworkInterface.list()).isNotEmpty;
 
   /// Counts the actions refused while offline: the strip answers each with a shake.
   final refused = ValueNotifier(0);
@@ -28,17 +31,28 @@ class Connection extends ValueNotifier<Link> {
   int _tries = 0;
   Timer? _next;
   Future<void>? _checking;
-  StreamSubscription<List<ConnectivityResult>>? _radio;
+  Timer? _watch;
 
+  /// Watches while the app is on screen; [stop] when it is not.
   void start() {
-    try {
-      final radio = Connectivity();
-      _radio = radio.onConnectivityChanged.listen(_onRadio, onError: (_) {});
-      unawaited(radio.checkConnectivity().then(_onRadio).catchError((_) {}));
-    } catch (_) {/* Without the plugin, failed requests still tell. */}
+    _watch ??= Timer.periodic(const Duration(seconds: 3), (_) => look());
+    unawaited(look());
   }
 
-  void _onRadio(List<ConnectivityResult> now) => network(now.any((r) => r != ConnectivityResult.none));
+  void stop() {
+    _watch?.cancel();
+    _watch = null;
+  }
+
+  Future<void> look() async {
+    final bool now;
+    try {
+      now = await _hasNetwork();
+    } catch (_) {
+      return; // Not told: failed requests still say it.
+    }
+    if (now != _network) network(now);
+  }
 
   void network(bool available) {
     _network = available;
@@ -81,7 +95,7 @@ class Connection extends ValueNotifier<Link> {
   @override
   void dispose() {
     _next?.cancel();
-    _radio?.cancel();
+    _watch?.cancel();
     refused.dispose();
     super.dispose();
   }

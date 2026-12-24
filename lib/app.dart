@@ -30,7 +30,14 @@ class _CvisorAppState extends ConsumerState<CvisorApp> with WidgetsBindingObserv
   void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && api.keepsOffline && api.connection.value != Link.online) api.connection.check();
+    if (api.keepsOffline) {
+      if (state == AppLifecycleState.resumed) {
+        api.connection.start();
+        if (api.connection.value != Link.online) api.connection.check();
+      } else if (state == AppLifecycleState.paused) {
+        api.connection.stop();
+      }
+    }
     if (state != AppLifecycleState.resumed || !ref.read(sessionProvider).signedIn) return;
     final now = DateTime.now();
     if (_lastResume != null && now.difference(_lastResume!).inSeconds < 5) return;

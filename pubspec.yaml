@@ -57,7 +57,6 @@ dependencies:
   vector_map_tiles: ^9.0.0-beta.13
   vector_tile_renderer: ^6.1.0
   geolocator: ^14.0.1
-  connectivity_plus: ^7.3.1
   path_provider: ^2.1.7
 
 dev_dependencies:
