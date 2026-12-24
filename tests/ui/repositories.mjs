@@ -1,8 +1,6 @@
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const mobileRoot = fileURLToPath(new URL('../../', import.meta.url));
-export const cvisorRoot = path.resolve(process.env.CVISOR_ROOT || path.join(mobileRoot, '..', 'CVisor'));
-
-export const backendRequire = createRequire(path.join(cvisorRoot, 'backend/package.json'));
+/** The API the tests talk to: the mock kept here (tool/sync-ui-mock.mjs), or a CVisor checkout when CVISOR_ROOT names one. */
+export const cvisorRoot = process.env.CVISOR_ROOT ? path.resolve(process.env.CVISOR_ROOT) : path.join(mobileRoot, 'tests', 'ui', 'mock');

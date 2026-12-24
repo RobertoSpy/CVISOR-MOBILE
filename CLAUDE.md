@@ -13,7 +13,7 @@ Commands (Flutter 3.47.x pinned in `.fvmrc`): `flutter pub get`, `flutter analyz
 ## Things that still point at the CVisor repo
 
 - `tool/sync-i18n.mjs` copies the site's dictionaries from `../frontend/src` into `assets/i18n/`; `test/widget_test.dart` compares them only when `../frontend` exists.
-- `tests/ui` (Playwright) starts `../../frontend/tests/e2e/fixture-server.mjs` and loads validators from `../../backend`; without those siblings the suite cannot run, and the `ui-mobile` CI job is disabled (`if: false`) for that reason.
+- `tests/ui` (Playwright) runs on the mock API in `tests/ui/mock`: a copy of the website's fixture server plus the server's request rules as JSON Schema, so it needs no CVisor checkout. After changing the fixture or a validator there, run `node tool/sync-ui-mock.mjs` (`--check` compares). `CVISOR_ROOT` makes the suite use a checkout's fixture instead.
 - `tool/gen-landing-hero.mjs` and `tool/check-qr.mjs` read files from `../frontend` and `../backend`.
 - Measuring parity needs the React app and the backend running (see the gotchas below); the measurement harness itself was a temporary scratchpad script and is not in this repo.
 

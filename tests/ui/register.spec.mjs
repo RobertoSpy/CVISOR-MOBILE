@@ -1,7 +1,5 @@
-import { backendRequire } from './repositories.mjs';
+import { expectAccepted } from './contracts.mjs';
 import { test, expect, prepare, authenticate, open, texts, findText, expectText, revealText, tapText } from './helpers.mjs';
-const schemas = backendRequire('./src/modules/volunteer-contracts/volunteerContracts.validator.js');
-const documents = backendRequire('./src/modules/registry-documents/registryDocuments.validator.js');
 const clauses = 'Clauzele contractului și protecția voluntarului sunt respectate de ambele părți.';
 const confirmed = {group:'Educație',activities:'Activități educaționale confirmate',results:'Un atelier livrat',minutes:750,hours_ids:[1]};
 const initial = {id:7,person_id:5,student_id:1,student_name:'Ana Contract',student_email:'ana@example.test',status:'active',register_number:12,registered_at:'2026-01-01',start_date:'2026-01-01',end_date:null,activities:'Organizarea evenimentelor educaționale',schedule:'4 ore pe săptămână',rights_obligations:clauses,protection:clauses,volunteer_signed_at:'2026-01-02',certificate_list:[]};
@@ -37,15 +35,15 @@ async function setup(page,context,request,{contracts=[],failCreateOnce=false,vol
     if(p.endsWith('/certificate-preview'))return send({period_start:'2026-01-01',period_end:'2026-10-01',total_minutes:750,rows:[confirmed],lines:[{id:1}],suggested:{skills:'Comunicare',coordinator_name:'Coordonator'},missing:[]});
     if(method!=='GET')state.writes.push({p,method,body});
     if((p==='/org'||p==='/contracts')&&method==='POST'&&failCreateOnce){failCreateOnce=false;return route.fulfill({status:503,json:{message:'Salvarea nu este disponibilă temporar.'}});}
-    const check = schema=>{const result=schema.safeParse(body);expect(result.success,JSON.stringify(result.error?.issues)).toBe(true);};
-    if((p==='/org'||p==='/contracts')&&method==='POST'){check(schemas.createContractSchema);const c={...initial,...body,id:8,status:'draft',register_number:null,volunteer_signed_at:null};state.contracts.push(c);return send(c);}
-    if(p==='/org/paper'||p==='/contracts/paper'){check(schemas.paperContractSchema);const c={...initial,...body,id:8,status:'active',source:'paper'};state.contracts.push(c);return send(c);}
-    if(p==='/org/bulk'||p==='/contracts/bulk'){check(schemas.bulkContractSchema);state.contracts.push({...initial,id:8,status:'draft',register_number:null});return send({created:[8],skipped:[],sent:0});}
+    const check = name=>expectAccepted(name,body);
+    if((p==='/org'||p==='/contracts')&&method==='POST'){check('createContract');const c={...initial,...body,id:8,status:'draft',register_number:null,volunteer_signed_at:null};state.contracts.push(c);return send(c);}
+    if(p==='/org/paper'||p==='/contracts/paper'){check('paperContract');const c={...initial,...body,id:8,status:'active',source:'paper'};state.contracts.push(c);return send(c);}
+    if(p==='/org/bulk'||p==='/contracts/bulk'){check('bulkContract');state.contracts.push({...initial,id:8,status:'draft',register_number:null});return send({created:[8],skipped:[],sent:0});}
     const c=state.contracts.find(c=>c.id===Number(p.match(/\d+/)?.[0]));
     if(p.endsWith('/send')){c.status='awaiting_volunteer';c.register_number=13;return send(c);}
-    if(p.endsWith('/terminate')){check(schemas.terminateSchema);c.status='terminated';c.terminated_at='2026-11-15';return send(c);}
-    if(p.endsWith('/certificates')){check(documents.certificateSchema);return send({documents:[{id:1,kind:'certificate'},{id:2,kind:'activity_report'}]});}
-    if(method==='PATCH'){check(schemas.updateContractSchema);Object.assign(c,body);return send(c);}
+    if(p.endsWith('/terminate')){check('terminateContract');c.status='terminated';c.terminated_at='2026-11-15';return send(c);}
+    if(p.endsWith('/certificates')){check('certificate');return send({documents:[{id:1,kind:'certificate'},{id:2,kind:'activity_report'}]});}
+    if(method==='PATCH'){check('updateContract');Object.assign(c,body);return send(c);}
     if(method==='DELETE'){state.contracts=state.contracts.filter(x=>x!==c);return send({ok:true});}
     if(c)return send(c);
     return route.fulfill({status:501,json:{message:'Unmodeled register request '+method+' '+p}});

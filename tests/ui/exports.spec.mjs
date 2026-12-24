@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { backendRequire } from './repositories.mjs';
+import sharp from 'sharp';
 import { test, expect, prepare, authenticate, open, expectText, tapText, revealText, expectNothingOffScreen } from './helpers.mjs';
-const sharp = backendRequire('sharp');
 
 test.beforeEach(async ({ page, request }) => {
   await prepare(page, request);

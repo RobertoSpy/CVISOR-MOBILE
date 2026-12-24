@@ -1,0 +1,2265 @@
+{
+ "userProfile": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 100
+   },
+   "first_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 100
+   },
+   "last_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 100
+   },
+   "headline": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "bio": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "location": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "mobile_phone_country_iso2": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z]{2}$"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "mobile_phone": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 32
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "landline_phone_country_iso2": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z]{2}$"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "landline_phone": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 32
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "avatarDataUrl": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "const": ""
+       },
+       {
+        "type": "string",
+        "maxLength": 2048
+       },
+       {
+        "type": "string",
+        "maxLength": 5242880,
+        "pattern": "^data:image\\/"
+       }
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "avatarUrl": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "const": ""
+       },
+       {
+        "type": "string",
+        "maxLength": 2048
+       },
+       {
+        "type": "string",
+        "maxLength": 5242880,
+        "pattern": "^data:image\\/"
+       }
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "social": {
+    "type": "object",
+    "properties": {
+     "instagram": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string",
+        "maxLength": 2048
+       }
+      ]
+     },
+     "facebook": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string",
+        "maxLength": 2048
+       }
+      ]
+     },
+     "tiktok": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string",
+        "maxLength": 2048
+       }
+      ]
+     },
+     "linkedin": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string",
+        "maxLength": 2048
+       }
+      ]
+     }
+    }
+   },
+   "education": {
+    "maxItems": 10,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "school": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 150
+      },
+      "degree": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 150
+      },
+      "faculty": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 150
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "start": {
+       "type": "string",
+       "maxLength": 50
+      },
+      "end": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 50
+          },
+          {
+           "type": "string",
+           "const": ""
+          }
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "is_ongoing": {
+       "type": "boolean"
+      },
+      "details": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 1000
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      }
+     },
+     "required": [
+      "id",
+      "school",
+      "degree",
+      "start"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "experience": {
+    "maxItems": 10,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "role": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 150
+      },
+      "company": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 150
+      },
+      "start": {
+       "type": "string",
+       "maxLength": 50
+      },
+      "end": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 50
+          },
+          {
+           "type": "string",
+           "const": ""
+          }
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "is_ongoing": {
+       "type": "boolean"
+      },
+      "details": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 1000
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "participationType": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "enum": [
+            "participant",
+            "volunteer",
+            "project_manager"
+           ]
+          },
+          {
+           "type": "string",
+           "const": ""
+          }
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "id",
+      "role",
+      "company",
+      "start"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "languages": {
+    "maxItems": 10,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "language_id": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 9007199254740991
+      },
+      "language": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 40
+      },
+      "level": {
+       "type": "string",
+       "enum": [
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+        "C1",
+        "C2",
+        "native"
+       ]
+      },
+      "certificate": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 80
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      }
+     },
+     "required": [
+      "language",
+      "level"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "opportunityRefs": {
+    "maxItems": 100,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "title": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "role": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 100
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "org": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 150
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "date": {
+       "type": "string",
+       "maxLength": 50
+      },
+      "tags": {
+       "maxItems": 20,
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 50
+       }
+      },
+      "rating": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 5
+      },
+      "testimonial": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 1000
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "cover": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "anyOf": [
+            {
+             "type": "string",
+             "maxLength": 2048
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          {
+           "type": "string",
+           "const": ""
+          }
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "certificateUrl": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "anyOf": [
+            {
+             "type": "string",
+             "maxLength": 2048
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          {
+           "type": "string",
+           "const": ""
+          }
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "media": {
+       "maxItems": 20,
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "image",
+           "video"
+          ]
+         },
+         "url": {
+          "anyOf": [
+           {
+            "anyOf": [
+             {
+              "anyOf": [
+               {
+                "type": "string",
+                "maxLength": 2048
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             {
+              "type": "string",
+              "const": ""
+             }
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "caption": {
+          "anyOf": [
+           {
+            "anyOf": [
+             {
+              "type": "string",
+              "maxLength": 255
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           {
+            "type": "string",
+            "const": ""
+           }
+          ]
+         }
+        },
+        "required": [
+         "id",
+         "kind"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "id",
+      "title"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "videoUrl": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "anyOf": [
+         {
+          "type": "string",
+          "maxLength": 2048
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "allow_hall_of_fame": {
+    "type": "boolean"
+   },
+   "faculty_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "university_domain": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   }
+  },
+  "required": [
+   "name",
+   "education",
+   "experience",
+   "opportunityRefs"
+  ],
+  "additionalProperties": false
+ },
+ "orgProfile": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "const": ""
+     },
+     {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200
+     }
+    ]
+   },
+   "headline": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "bio": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "history": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 3000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "volunteerOffer": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "avatarUrl": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "anyOf": [
+         {
+          "type": "string",
+          "maxLength": 2048
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "bannerUrl": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "anyOf": [
+         {
+          "type": "string",
+          "maxLength": 2048
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "location": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "volunteers": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 1000000
+   },
+   "social": {
+    "type": "object",
+    "propertyNames": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 50
+    },
+    "additionalProperties": {
+     "anyOf": [
+      {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 2048
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "keyPeople": {
+    "maxItems": 20,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100
+      },
+      "role": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 100
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "email": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 255,
+         "format": "email",
+         "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "phone": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 25
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "responsibilities": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 1000
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      }
+     },
+     "required": [
+      "name"
+     ]
+    }
+   },
+   "contactPersons": {
+    "maxItems": 10,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100
+      },
+      "role": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 100
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "email": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 255,
+         "format": "email",
+         "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "phone": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 25
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      }
+     },
+     "required": [
+      "name"
+     ]
+    }
+   },
+   "faq": {
+    "maxItems": 10,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "question": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 200
+      },
+      "answer": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 1000
+      }
+     },
+     "required": [
+      "question",
+      "answer"
+     ]
+    }
+   },
+   "videoUrl": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "anyOf": [
+         {
+          "type": "string",
+          "maxLength": 2048
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "address": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "addressToken": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2048
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "founded_year": {
+    "type": "integer",
+    "minimum": 1800,
+    "maximum": 2027
+   },
+   "org_type": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "student_association",
+         "ngo",
+         "company",
+         "other",
+         "public_institution"
+        ]
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "university_domain": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "faculty_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "createContract": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "student_id": {
+    "type": "integer",
+    "exclusiveMinimum": 0,
+    "maximum": 9007199254740991
+   },
+   "activities": {
+    "type": "string",
+    "minLength": 10,
+    "maxLength": 1500
+   },
+   "schedule": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 160
+   },
+   "start_date": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+   },
+   "end_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "string",
+      "const": ""
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "rights_obligations": {
+    "type": "string",
+    "minLength": 20,
+    "maxLength": 1650
+   },
+   "requirements": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 550
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "protection": {
+    "type": "string",
+    "minLength": 20,
+    "maxLength": 400
+   },
+   "coordinator_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "department_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "role_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "volunteer": {
+    "type": "object",
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 300
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     "address_token": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2048
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 25
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "format": "email",
+        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     "cnp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "required": [
+   "student_id",
+   "activities",
+   "schedule",
+   "start_date"
+  ],
+  "additionalProperties": false
+ },
+ "updateContract": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "activities": {
+    "type": "string",
+    "minLength": 10,
+    "maxLength": 1500
+   },
+   "schedule": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 160
+   },
+   "start_date": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+   },
+   "end_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "string",
+      "const": ""
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "rights_obligations": {
+    "type": "string",
+    "minLength": 20,
+    "maxLength": 1650
+   },
+   "requirements": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 550
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "protection": {
+    "type": "string",
+    "minLength": 20,
+    "maxLength": 400
+   },
+   "coordinator_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "department_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "role_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "volunteer": {
+    "type": "object",
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 300
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     "address_token": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2048
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 25
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "format": "email",
+        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     },
+     "cnp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "string",
+        "const": ""
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "additionalProperties": false
+ },
+ "paperContract": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "student_id": {
+    "type": "integer",
+    "exclusiveMinimum": 0,
+    "maximum": 9007199254740991
+   },
+   "register_number": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 1000000
+   },
+   "registered_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "string",
+      "const": ""
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "volunteer_legal_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "activities": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 5000
+   },
+   "schedule": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "start_date": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+   },
+   "end_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "string",
+      "const": ""
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "terminated_at": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "string",
+      "const": ""
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "termination_type": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "expired",
+       "agreement",
+       "denunciation",
+       "org_ceased",
+       "impossibility"
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "termination_reason": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "coordinator_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "department_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "role_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "paper_note": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   }
+  },
+  "required": [
+   "student_id",
+   "register_number",
+   "activities",
+   "start_date"
+  ],
+  "additionalProperties": false
+ },
+ "bulkContract": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "student_ids": {
+    "minItems": 1,
+    "maxItems": 200,
+    "type": "array",
+    "items": {
+     "type": "integer",
+     "exclusiveMinimum": 0,
+     "maximum": 9007199254740991
+    }
+   },
+   "activities": {
+    "type": "string",
+    "minLength": 10,
+    "maxLength": 1500
+   },
+   "schedule": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 160
+   },
+   "start_date": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+   },
+   "end_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "string",
+      "const": ""
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "requirements": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 550
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "coordinator_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "rights_obligations": {
+    "type": "string",
+    "minLength": 20,
+    "maxLength": 1650
+   },
+   "protection": {
+    "type": "string",
+    "minLength": 20,
+    "maxLength": 400
+   },
+   "send": {
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "student_ids",
+   "activities",
+   "schedule",
+   "start_date"
+  ],
+  "additionalProperties": false
+ },
+ "terminateContract": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "type": {
+    "type": "string",
+    "enum": [
+     "expired",
+     "agreement",
+     "denunciation",
+     "org_ceased",
+     "impossibility"
+    ]
+   },
+   "reason": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "ends_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "string",
+      "const": ""
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "type"
+  ],
+  "additionalProperties": false
+ },
+ "certificate": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "idempotency_key": {
+    "type": "string",
+    "minLength": 8,
+    "maxLength": 80,
+    "pattern": "^[\\w:.-]+$"
+   },
+   "number": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 1000000
+   },
+   "period_start": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "period_end": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "rows": {
+    "maxItems": 200,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "group": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 150
+      },
+      "activities": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 2000
+      },
+      "results": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 2000
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        {
+         "type": "string",
+         "const": ""
+        }
+       ]
+      },
+      "minutes": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "hours_ids": {
+       "minItems": 1,
+       "maxItems": 1000,
+       "type": "array",
+       "items": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991
+       }
+      }
+     },
+     "required": [
+      "group",
+      "activities",
+      "hours_ids"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "skills": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "evaluation": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "coordinator_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "secretary_name": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "replaces_document_id": {
+    "type": "integer",
+    "exclusiveMinimum": 0,
+    "maximum": 9007199254740991
+   },
+   "evaluation_id": {
+    "type": "integer",
+    "exclusiveMinimum": 0,
+    "maximum": 9007199254740991
+   },
+   "evaluation_results": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   }
+  },
+  "required": [
+   "idempotency_key",
+   "period_start",
+   "period_end"
+  ],
+  "additionalProperties": false
+ }
+}

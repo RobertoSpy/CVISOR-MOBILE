@@ -95,36 +95,17 @@ jobs:
           path: build/web
           retention-days: 3
 
+  # The app's web build in a browser, on the mock API kept in tests/ui/mock: no secret, so it also runs on pull requests.
   ui-mobile:
     name: Mobile UI (Playwright)
-    if: github.event_name != 'pull_request' && github.repository == 'RobertoSpy/CVISOR-MOBILE' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     needs: quality-mobile
     timeout-minutes: 45
     env:
-      CVISOR_ROOT: ${{ github.workspace }}/cvisor-web
       NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-
-      - name: Check access to the private test fixture
-        env:
-          HAS_TOKEN: ${{ secrets.CVISOR_READ_TOKEN != '' }}
-        run: |
-          if [ "$HAS_TOKEN" != "true" ]; then
-            echo "::error::Set the CVISOR_READ_TOKEN Actions secret with Contents read access to RobertoSpy/CVisor, then rerun this job."
-            exit 1
-          fi
-
-      - name: Check out the paired backend and its test fixture
-        uses: actions/checkout@v4
-        with:
-          repository: RobertoSpy/CVisor
-          ref: ${{ vars.CVISOR_PARITY_REF || github.ref_name }}
-          path: cvisor-web
-          token: ${{ secrets.CVISOR_READ_TOKEN }}
           persist-credentials: false
 
       - name: Setup Node.js
@@ -137,18 +118,6 @@ jobs:
       - name: Install dependencies
         working-directory: tests/ui
         run: npm ci
-
-      - name: Check that the Flutter and React dictionaries match
-        run: node tool/sync-i18n.mjs --check
-        env:
-          CVISOR_ROOT: ${{ github.workspace }}/cvisor-web
-
-      - name: Install shared backend payload validators and fixture dependencies
-        working-directory: cvisor-web/backend
-        run: npm ci
-
-      - name: Verify the live backend contract
-        run: node tool/check-api-contract.cjs
 
       - name: Install Chromium
         working-directory: tests/ui
@@ -163,9 +132,6 @@ jobs:
       - name: "✅ UI tests (Playwright)"
         working-directory: tests/ui
         run: npm test -- --workers=2
-        env:
-          CVISOR_ROOT: ${{ github.workspace }}/cvisor-web
-          NODE_ENV: test
 
       - name: Upload Playwright results, traces and screenshots
         if: always()
@@ -176,6 +142,50 @@ jobs:
             tests/ui/test-results/
             tests/ui/playwright-report/
           retention-days: 7
+
+  # What the app copies from the private CVisor repository (texts, API contract, mock) against its current state.
+  # Without the CVISOR_READ_TOKEN secret nothing is compared, and the job says so in a warning.
+  paired-cvisor:
+    name: Copies from CVisor are current
+    if: github.event_name != 'pull_request' && github.repository == 'RobertoSpy/CVISOR-MOBILE' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_TOKEN: ${{ secrets.CVISOR_READ_TOKEN != '' }}
+      CVISOR_ROOT: ${{ github.workspace }}/cvisor-web
+      NODE_ENV: test
+    steps:
+      - name: Say when there is nothing to compare with
+        if: env.HAS_TOKEN != 'true'
+        run: echo "::warning::Not compared with CVisor. Set the CVISOR_READ_TOKEN secret (Contents read access to RobertoSpy/CVisor) to turn this check on."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_TOKEN == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Check out the paired backend
+        if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: RobertoSpy/CVisor
+          ref: ${{ vars.CVISOR_PARITY_REF || github.ref_name }}
+          path: cvisor-web
+          token: ${{ secrets.CVISOR_READ_TOKEN }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: env.HAS_TOKEN == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Compare the texts, the API contract and the mock
+        if: env.HAS_TOKEN == 'true'
+        run: |
+          npm --prefix cvisor-web/backend ci
+          node tool/sync-i18n.mjs --check
+          node tool/check-api-contract.cjs
+          node tool/sync-ui-mock.mjs --check
 
   # On request only (Run workflow > visual_parity): the phone design may differ from the website's, so a pixel
   # difference is something to look at, not a reason to stop a push.

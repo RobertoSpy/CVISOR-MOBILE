@@ -158,7 +158,7 @@ flutter build appbundle --dart-define-from-file=config/production.json      # f�
 flutter analyze                 # analiză statică
 flutter test                    # logica (comparată cu cea a site-ului), dicționarele, componente și ecrane
 
-# testele UI (Playwright) pe build-ul web, cu API-ul simulat al testelor site-ului:
+# testele UI (Playwright) pe build-ul web, cu API-ul simulat din tests/ui/mock (nu cer CVisor):
 flutter build web --release --no-web-resources-cdn --dart-define=VERIFY=true --dart-define=FEATURE_VOLUNTEER_CONTRACTS=true
 cd tests/ui && npm ci && npx playwright install chromium && npm test
 ```
@@ -166,7 +166,7 @@ cd tests/ui && npm ci && npx playwright install chromium && npm test
 `VERIFY=true` publică în pagină `window.cvisorTexts()` (unde e desenat fiecare text), din care testele citesc ecranul.
 În CI, la fiecare push pe `dev` și `main`:
 
-- `ci.yml`: contractul cu API-ul, analiza, testele (o dată în UTC și o dată pe ora României), buildul web și testele UI cu backendul din CVisor (cer secretul `CVISOR_READ_TOKEN`);
+- `ci.yml`: contractul cu API-ul, analiza, testele (o dată în UTC și o dată pe ora României), buildul web și testele UI pe API-ul simulat din `tests/ui/mock`, fără secrete. Jobul „Copies from CVisor are current” compară textele, contractul și simularea cu repo-ul privat CVisor doar dacă există secretul `CVISOR_READ_TOKEN`; altfel afișează un avertisment;
 - `mobile-android.yml` și `mobile-ios.yml`: aplicația pornită pe emulator și pe simulator, cu pluginurile native;
 - `workflow-lint.yml`: verifică fișierele de CI. Unul greșit nu rulează deloc și nu spune de ce.
 
