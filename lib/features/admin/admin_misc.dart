@@ -12,7 +12,7 @@ import 'ak_kit.dart';
 
 // ── /admin/create ─────────────────────────────────────────────────────────────
 
-/// Which account the admin opens, and a note that CVISOR events are published from the association's account.
+/// Publish for an organization, or open an account.
 class AdminCreateScreen extends ConsumerStatefulWidget {
   const AdminCreateScreen({super.key});
   @override
@@ -20,26 +20,14 @@ class AdminCreateScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminCreateScreenState extends ConsumerState<AdminCreateScreen> {
-  bool _pageLoaded = false;
-  Map<String, dynamic>? _page;
-
   @override
   void initState() {
     super.initState();
     Future.microtask(() => refreshSignals(ref));
-    api.get('/api/admin/official-page').then((r) {
-      if (!mounted) return;
-      final org = asMap(r)['org'];
-      setState(() {
-        _pageLoaded = true;
-        _page = org is Map ? asMap(org) : null;
-      });
-    }).catchError((_) {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final orgName = _page != null ? (str(_page!['name']).isNotEmpty ? str(_page!['name']) : 'aleasă') : '';
     return AkPage(children: [
       const AkHead(title: 'Creează', lead: 'Un eveniment sau un cont'),
       AkSec(head: Text('Eveniment', style: akDisp(22)), children: [
@@ -48,16 +36,6 @@ class _AdminCreateScreenState extends ConsumerState<AdminCreateScreen> {
               sub: 'Vezi ce are deja și adaugă un eveniment sau un anunț în numele ei', chevron: true),
         ]),
       ]),
-      AkCard(
-        padding: const EdgeInsets.all(14),
-        child: Gap(gap: 6, children: [
-          Text('Evenimentele CVISOR se postează din contul asociației', style: akLbl),
-          Text(
-            'Adminii nu publică în nume propriu. Asociația CVISOR${_page != null ? ' ($orgName)' : ''} postează din contul ei, ca orice organizație: autodezvoltare, petreceri, anunțuri, recrutări și ședințe, cu credite, participanți și rapoarte.${_pageLoaded && _page == null ? ' Alege-o din Utilizatori → fișa asociației → „Pagina oficială CVISOR”.' : ''}',
-            style: akSub,
-          ),
-        ]),
-      ),
       AkSec(
         head: Text('Cont nou', style: akDisp(22)),
         children: [
