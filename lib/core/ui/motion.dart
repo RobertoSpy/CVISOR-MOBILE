@@ -23,7 +23,8 @@ abstract final class Motion {
 
   /// Reduced motion (rule "Accessibility"): animations change at once.
   static bool reduced(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-  static Duration of(BuildContext context, Duration d) => reduced(context) ? Duration.zero : d;
+  /// Not zero: AnimatedSize with no duration at all changes itself while it is being laid out, which Flutter reports as an error.
+  static Duration of(BuildContext context, Duration d) => reduced(context) ? const Duration(milliseconds: 1) : d;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -432,7 +433,7 @@ class _ExpandableSectionState extends State<ExpandableSection> with SingleTicker
     if (widget.open == old.open) return;
     final d = Motion.of(context, Motion.base);
     _c.duration = d;
-    if (d == Duration.zero) {
+    if (Motion.reduced(context)) {
       _c.value = widget.open ? 1 : 0;
     } else if (widget.open) {
       _c.forward();
@@ -795,7 +796,7 @@ class _DirectionalSwitcherState extends State<DirectionalSwitcher> {
       _direction = widget.index > old.index ? 1 : -1;
       _settle?.cancel();
       final d = Motion.of(context, Motion.base);
-      if (d == Duration.zero) {
+      if (Motion.reduced(context)) {
         _animating = false;
       } else {
         _animating = true;

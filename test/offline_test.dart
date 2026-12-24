@@ -162,27 +162,31 @@ void main() {
     expect(await store.read('/api/students/opportunities/0'), isNull);
   });
 
-  testWidgets('the strip shows without internet, shakes at a refused action and says when it is back', (tester) async {
-    DictNotifier.initial = Dict('ro', const {}, const {});
-    Api.I = client;
-    addTearDown(() => Api.I = Api());
-    await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: ConnectionStrip(child: Scaffold(body: Text('ecran'))))));
-    expect(find.byKey(const Key('connection-strip')), findsNothing);
+  for (final reduced in [false, true]) {
+    testWidgets('the strip shows without internet, shakes at a refused action and says when it is back${reduced ? ' (phone with animations off)' : ''}', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reduced);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      DictNotifier.initial = Dict('ro', const {}, const {});
+      Api.I = client;
+      addTearDown(() => Api.I = Api());
+      await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: ConnectionStrip(child: Scaffold(body: Text('ecran'))))));
+      expect(find.byKey(const Key('connection-strip')), findsNothing);
 
-    client.connection.network(false);
-    await tester.pumpAndSettle();
-    expect(find.text('Nu ai internet. Vezi ce ai deschis ultima dată.'), findsOneWidget);
-    expect(find.text('ecran'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      client.connection.network(false);
+      await tester.pumpAndSettle();
+      expect(find.text('Nu ai internet. Vezi ce ai deschis ultima dată.'), findsOneWidget);
+      expect(find.text('ecran'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-    client.connection.refused.value++;
-    await tester.pumpAndSettle();
+      client.connection.refused.value++;
+      await tester.pumpAndSettle();
 
-    client.connection.reached();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Ai din nou internet'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('connection-strip')), findsNothing);
-  });
+      client.connection.reached();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Ai din nou internet'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('connection-strip')), findsNothing);
+    });
+  }
 }
