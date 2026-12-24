@@ -1,5 +1,5 @@
 {
-  "backendCommit": "bdfabc54a3368ed9f1c0063bbe61f3bfac0bb2c2",
+  "backendCommit": "4b6d119583e20ad8a15a4af5e80e73b7ed2dbd6d",
   "paths": {
     "/api/admin/official-page": {
       "get": {},
@@ -1256,6 +1256,9 @@
       "get": {}
     },
     "/api/map/pins": {
+      "get": {}
+    },
+    "/api/map/style.json": {
       "get": {}
     },
     "/api/meeting-series": {

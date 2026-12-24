@@ -43,6 +43,10 @@ android {
         versionName = flutter.versionName
     }
 
+    // An APK that is sent as a file carries its libraries compressed: about half the size. A Play bundle does not need
+    // it (Play compresses the download itself) and is better without: the libraries then take no second copy on the phone.
+    packaging { jniLibs { useLegacyPackaging = System.getenv("CVISOR_COMPACT_APK") == "1" } }
+
     signingConfigs {
         if (releaseSigningReady) create("release") {
             storeFile = rootProject.file(releaseStore!!)

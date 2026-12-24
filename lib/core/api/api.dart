@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../environment.dart';
+import 'offline.dart';
 
 /// Where the app talks to. On the web build the page is served by tool/serve.mjs, which forwards /api
 /// and /uploads to the backend on the same origin (cookies, as on the site). A phone build talks to
@@ -180,8 +181,10 @@ typedef Query = Map<String, Object?>;
 /// ApiClient of the web app (shared/lib/api/client.ts): get/post/put/patch/delete and uploads with
 /// progress; a 401 outside the auth endpoints ends the session (after one token refresh on a phone).
 class Api {
-  Api({Dio? client, TokenStore? tokenStore})
+  Api({Dio? client, TokenStore? tokenStore, OfflineStore? offline, bool? keepsOffline})
       : tokens = tokenStore ?? TokenStore(),
+        offline = offline ?? OfflineStore(),
+        keepsOffline = keepsOffline ?? !kIsWeb,
         _dio = client ?? Dio(BaseOptions(
           baseUrl: Env.apiBase, connectTimeout: const Duration(seconds: 20),
           receiveTimeout: const Duration(seconds: 40), validateStatus: (_) => true,
@@ -192,6 +195,31 @@ class Api {
 
   final TokenStore tokens;
   final Dio _dio;
+
+  /// A phone shows what was opened before when there is no internet, and refuses to send until there is. The web build has neither.
+  final bool keepsOffline;
+  final OfflineStore offline;
+  late final connection = Connection(_answers);
+
+  Future<bool> _answers() async {
+    try {
+      await _dio.get('/health', options: Options(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6)));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool _isLost(DioException e) => switch (e.type) {
+    DioExceptionType.connectionError || DioExceptionType.connectionTimeout || DioExceptionType.receiveTimeout || DioExceptionType.sendTimeout => true,
+    DioExceptionType.unknown => e.error != null,
+    _ => false,
+  };
+
+  static String _offlineKey(String path, Query? params) {
+    final sorted = [for (final e in (params ?? const {}).entries) if (e.value != null) '${e.key}=${e.value}']..sort();
+    return sorted.isEmpty ? path : '$path${path.contains('?') ? '&' : '?'}${sorted.join('&')}';
+  }
 
   /// Called once when a protected call answers 401 (the shell sends the user to /login?redirect=…).
   void Function()? onUnauthorized;
@@ -267,6 +295,20 @@ class Api {
     ResponseType responseType = ResponseType.json,
   }) async {
     final isForm = body is FormData;
+    final saved = keepsOffline && method == 'GET' && sessionAuth && responseType == ResponseType.json && OfflineStore.keeps(path)
+        ? _offlineKey(path, params)
+        : null;
+    if (keepsOffline && connection.value != Link.online) {
+      if (saved != null) {
+        final before = await offline.read(saved);
+        if (before != null) return before as T;
+      }
+      // Without a network nothing is sent, and the person hears it now, not after a 20 s wait.
+      if (method != 'GET' && connection.value == Link.offline) {
+        connection.refused.value++;
+        throw ApiError(connection.message);
+      }
+    }
     Response r;
     try {
       r = await _dio.request(
@@ -292,8 +334,15 @@ class Api {
               },
       );
     } on DioException catch (e) {
-      throw ApiError('Network error', data: e.message);
+      if (!keepsOffline || !_isLost(e)) throw ApiError('Network error', data: e.message);
+      await connection.check();
+      if (saved != null) {
+        final before = await offline.read(saved);
+        if (before != null) return before as T;
+      }
+      throw ApiError(connection.value == Link.online ? 'Network error' : connection.message, data: e.message);
     }
+    if (keepsOffline) connection.reached();
     final status = r.statusCode ?? 0;
     if (status >= 200 && status < 300) {
       // Optional session auth returns 200/user:null when a native bearer expires. Browsers can
@@ -306,6 +355,7 @@ class Api {
       if (method != 'GET' && sessionAuth) {
         onMutation?.call(path, method, r.data);
       }
+      if (saved != null) unawaited(offline.write(saved, r.data));
       return (responseType == ResponseType.bytes ? Uint8List.fromList((r.data as List<int>?) ?? const []) : r.data) as T;
     }
     if (status == 401 && sessionAuth && !isAuthEndpoint(path)) {

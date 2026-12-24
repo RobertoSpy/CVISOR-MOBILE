@@ -114,6 +114,8 @@ class SessionNotifier extends Notifier<SessionState> {
       final cached = await _cached();
       if (v != _version) return;
       if (cached != null) {
+        // Not waited for: the store works in order, so the screens' reads come after it.
+        unawaited(api.offline.own(cached.id));
         state = SessionState(user: cached, loading: false);
       } else if (_attempt >= 4) {
         state = const SessionState(user: null, loading: false);
@@ -125,6 +127,7 @@ class SessionNotifier extends Notifier<SessionState> {
 
   Future<void> _remember(AuthUser? user) async {
     if (kIsWeb) return;
+    unawaited(api.offline.own(user?.id));
     try {
       final prefs = await SharedPreferences.getInstance();
       if (user == null) {

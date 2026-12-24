@@ -38,7 +38,8 @@ for (const key of ['API_BASE','SITE_BASE','MEDIA_BASE']) {
 const isRelease = !(environment === 'development' && target !== 'web');
 const args = ['build', target, isRelease ? '--release' : '--debug', `--dart-define-from-file=${relative}`];
 if (isRelease && target !== 'web') {
-  args.push(`--split-debug-info=build/debug-info/${target}`);
+  // Short names in the compiled code; build/debug-info holds what turns a crash report back into real ones.
+  args.push('--obfuscate', `--split-debug-info=build/debug-info/${target}`);
 }
 if (target === 'apk' && !values.universal) {
   args.push('--split-per-abi');
@@ -52,6 +53,7 @@ if (process.env.CVISOR_BUILD_NUMBER) {
 }
 if (target === 'web') args.push('--base-href=/mobile/', '--no-web-resources-cdn', '--no-wasm-dry-run', '--output=build/web-production');
 if (values.check) { console.log(JSON.stringify({environment,target,configuration:relative,command:['flutter',...args]},null,2)); process.exit(0); }
+if (isRelease && target === 'apk') process.env.CVISOR_COMPACT_APK = '1';
 const result = spawnSync(process.platform === 'win32' ? 'flutter.bat' : 'flutter', args, {cwd:root,stdio:'inherit',shell:process.platform === 'win32'});
 if (result.error) { console.error(result.error.message); process.exit(1); }
 process.exit(result.status ?? 1);

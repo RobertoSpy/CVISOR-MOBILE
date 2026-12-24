@@ -12,6 +12,9 @@ import 'router.dart';
 import 'core/session.dart';
 import 'core/environment.dart';
 import 'core/dev_tools.dart';
+import 'core/api/api.dart';
+import 'core/api/offline.dart';
+import 'core/ui/connection_strip.dart';
 
 class CvisorApp extends ConsumerStatefulWidget {
   const CvisorApp({super.key});
@@ -27,6 +30,7 @@ class _CvisorAppState extends ConsumerState<CvisorApp> with WidgetsBindingObserv
   void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && api.keepsOffline && api.connection.value != Link.online) api.connection.check();
     if (state != AppLifecycleState.resumed || !ref.read(sessionProvider).signedIn) return;
     final now = DateTime.now();
     if (_lastResume != null && now.difference(_lastResume!).inSeconds < 5) return;
@@ -73,7 +77,7 @@ class _CvisorAppState extends ConsumerState<CvisorApp> with WidgetsBindingObserv
       builder: (context, child) {
         final app = AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Pa.ground),
-          child: child ?? const SizedBox(),
+          child: api.keepsOffline ? ConnectionStrip(child: child ?? const SizedBox()) : child ?? const SizedBox(),
         );
         // A compile-time constant: a build without DEV_TOOLS=true does not contain the switcher at all.
         return devToolsEnabled ? DevSwitcherOverlay(child: app) : app;

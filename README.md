@@ -71,6 +71,14 @@ Sursa atlasului este în `.atlas-publish/` (exclusă local din Git). Pagina de s
 Flutter curent și distinge capturile istorice de verificările curente. Modificarea sursei locale nu
 publică schimbările pe linkul Claude; acesta necesită acces la editorul artefactului.
 
+## Fără internet, cache și mărimea aplicației
+
+- **Banda „Nu ai internet”** (`lib/core/ui/connection_strip.dart`) apare în aplicație, sus, și împinge ecranul în jos. Telefonul anunță imediat când pică rețeaua; o cerere eșuată e verificată întâi cu `/health`. Când revine conexiunea, ecranele se recitesc singure.
+- **Ce merge fără internet:** paginile deschise deja (`OfflineStore` din `lib/core/api/offline.dart`). Se păstrează doar căile din lista `_kept`: profilul propriu, evenimente, aplicări, salvate, credite, notificări, CV, hartă. Nu se păstrează date ale altora, contracte, date de identitate, coduri sau sesiuni. O cale nouă se adaugă în listă doar dacă răspunsul conține numai datele omului logat sau date publice.
+- **Ce nu merge:** orice trimitere (aplicare, salvare, publicare). E refuzată pe loc, cu mesaj, iar banda se scutură.
+- **Limite pe telefon:** 2 MB pentru pagini (14 zile), 12 MB pentru hartă (14 zile), 50 MB de memorie pentru imagini, cât aplicația e deschisă. Paginile se șterg la delogare și la schimbarea contului.
+- **APK mic:** `node tool/build.mjs apk production` comprimă bibliotecile și scurtează numele din cod. Pentru Google Play se folosește `appbundle`, pe care Play îl comprimă singur la descărcare. Folderul `build/debug-info` al fiecărei versiuni publicate trebuie păstrat: fără el, rapoartele de erori nu se pot citi.
+
 ## Ce îți trebuie
 
 - **Flutter 3.47.9** (canal `stable`, fixat în `.fvmrc`) — `flutter --version`

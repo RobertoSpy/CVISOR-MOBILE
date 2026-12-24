@@ -18,6 +18,9 @@ Future<void> main() async {
   await initializeDateFormatting('en');
   registerScreens();
   await api.init();
+  if (api.keepsOffline) api.connection.start();
+  // Pictures stay in memory only while they are of use: half of Flutter's default is plenty for a list of cards.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20;
   DictNotifier.initial = await loadDict(await savedLocale());
   final container = ProviderContainer();
   bindContainer(container);

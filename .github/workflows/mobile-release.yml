@@ -54,6 +54,9 @@ jobs:
         run: flutter pub get && node tool/build.mjs appbundle production
       - uses: actions/upload-artifact@v4
         with: {name: cvisor-android-production, path: build/app/outputs/bundle/release/app-release.aab, retention-days: 14}
+      # The code in the bundle has short names: without these files a crash report cannot be read.
+      - uses: actions/upload-artifact@v4
+        with: {name: cvisor-android-debug-info, path: build/debug-info/appbundle, if-no-files-found: error, retention-days: 90}
       - name: Remove temporary keystore
         if: always()
         shell: bash

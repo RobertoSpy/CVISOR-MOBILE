@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -22,6 +21,7 @@ import '../../core/ui/overlays.dart';
 import '../../core/ui/pa_icon.dart';
 import '../../core/ui/widgets.dart';
 import 'map_logic.dart';
+import 'map_tiles.dart';
 
 const _cityKey = 'cvisor:student_city';
 const _defaultCenter = LatLng(47.1585, 27.6014);
@@ -136,14 +136,9 @@ class _StudentMapScreenState extends ConsumerState<StudentMapScreen> with Single
   }
 
   Future<void> _loadLocalStyle() async {
-    // The web build talks to its own origin.
-    final base = Env.apiBase.isEmpty && kIsWeb ? Uri.base.origin : Env.apiBase.replaceAll(RegExp(r'/+$'), '');
-    if (base.isEmpty) return;
-    try {
-      final style = await StyleReader(uri: '$base/api/map/style.json').read();
-      if (mounted) setState(() => _vectorStyle = style);
-    } catch (_) {
-      // Without the map data the pins still stand on plain paper.
+    await for (final style in MapTiles.styles(() => api.get<dynamic>('/api/map/style.json'))) {
+      if (!mounted) return;
+      setState(() => _vectorStyle = style);
     }
   }
 
@@ -481,7 +476,11 @@ class _StudentMapScreenState extends ConsumerState<StudentMapScreen> with Single
             ),
             children: [
               if (_vectorStyle != null)
-                VectorTileLayer(tileProviders: _vectorStyle!.providers, theme: _vectorStyle!.theme, layerMode: VectorTileLayerMode.vector),
+                VectorTileLayer(
+                  tileProviders: _vectorStyle!.providers, theme: _vectorStyle!.theme, layerMode: VectorTileLayerMode.vector,
+                  // A city at every zoom is 2-3 MB: room for the places a person goes to, and no more of the phone.
+                  fileCacheMaximumSizeInBytes: 12 << 20, fileCacheTtl: const Duration(days: 14),
+                ),
               MarkerLayer(markers: _markers()),
             ],
           ),

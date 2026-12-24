@@ -1,4 +1,5 @@
 import 'package:cvisor/core/api/api.dart';
+import 'package:cvisor/core/api/offline.dart';
 import 'package:cvisor/core/environment.dart';
 import 'package:cvisor/core/i18n.dart';
 import 'package:cvisor/features/auth/auth_screens.dart';
@@ -67,5 +68,22 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 200));
     expect(find.byType(ForgotPasswordScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    // The phone's own disk keeps an opened page, the strip shows without a network, and nothing is sent until it is back.
+    reached('offline');
+    await api.offline.own(1);
+    await api.offline.write('/api/users/me', {'name': 'Ana'});
+    expect(await api.offline.read('/api/users/me'), {'name': 'Ana'});
+    api.connection.network(false);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('connection-strip')), findsOneWidget);
+    await expectLater(api.post<dynamic>('/api/applications', {}), throwsA(isA<ApiError>()));
+    reached('back online');
+    await api.connection.check();
+    expect(api.connection.value, Link.online);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byKey(const Key('connection-strip')), findsNothing);
+    await api.offline.own(null);
+    expect(await api.offline.read('/api/users/me'), isNull);
   }, timeout: const Timeout(Duration(minutes: 4)));
 }
