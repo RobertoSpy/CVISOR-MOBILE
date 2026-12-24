@@ -47,6 +47,12 @@ jobs:
         with:
           node-version: '24'
       - run: flutter pub get --enforce-lockfile
+      # Before the emulator starts: the first Gradle build needs most of the machine's memory for several minutes.
+      - name: Build development APK
+        run: flutter build apk --debug --no-pub --dart-define=APP_ENV=development
+      # The test below builds its own APK over this one.
+      - name: Keep the development APK
+        run: cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/cvisor-development.apk"
       - name: Start the local test API
         run: bash .github/scripts/start-native-fixture.sh
       - name: Allow the runner to use KVM
@@ -54,20 +60,27 @@ jobs:
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
       - name: Run the app and its native plugins on Android
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: flutter test integration_test/native_smoke_test.dart -d emulator-5554 --no-pub --dart-define=APP_ENV=test --dart-define=API_BASE=http://10.0.2.2:4371 --dart-define=SITE_BASE=http://10.0.2.2:4371
-      - name: Build development APK
-        run: flutter build apk --debug --no-pub --dart-define=APP_ENV=development
+          script: bash .github/scripts/native-smoke.sh emulator-5554 http://10.0.2.2:4371 "$RUNNER_TEMP/android-smoke"
       - uses: actions/upload-artifact@v4
         with:
           name: cvisor-android-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: ${{ runner.temp }}/cvisor-development.apk
           if-no-files-found: error
+          retention-days: 7
+      - name: Upload the device log and screen
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cvisor-android-smoke
+          path: ${{ runner.temp }}/android-smoke
+          if-no-files-found: ignore
           retention-days: 7
       - name: Stop the local test API
         if: always() && env.FIXTURE_PID != ''

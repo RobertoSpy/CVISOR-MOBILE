@@ -15,10 +15,13 @@ void main() {
   testWidgets('native storage, test API and protected login navigation', (
     tester,
   ) async {
+    // On a device a test waits forever by default, and these lines are all a stuck run leaves behind.
+    void reached(String step) => debugPrint('smoke: $step');
     final environment = AppEnvironment.current;
     expect(environment.name, 'test');
     expect(Uri.parse(environment.api).host, anyOf('127.0.0.1', '10.0.2.2'));
 
+    reached('secure storage');
     // Exercise the device's secure storage and preferences plugins.
     final store = TokenStore();
     await store.load();
@@ -32,16 +35,19 @@ void main() {
     await cleared.load();
     expect(cleared.access, isNull);
 
+    reached('test API');
     // Check HTTP connectivity to the fixture from inside the emulator or simulator.
     final providers = asMap(await api.get('/api/auth/providers'));
     expect(providers['google'], isTrue);
 
+    reached('app start');
     await app.main();
     await tester.pump();
     final context = tester.element(find.byType(MaterialApp));
     final container = ProviderScope.containerOf(context, listen: false);
     final router = container.read(routerProvider);
     router.go('/app/opportunities');
+    reached('login page');
     for (var attempt = 0; attempt < 120; attempt++) {
       await tester.pump(const Duration(milliseconds: 500));
       if (find.text('AUTENTIFICARE').evaluate().isNotEmpty) break;
@@ -54,10 +60,12 @@ void main() {
 
     // The app's own text: a reworded link must not break the native check.
     final forgot = find.text(container.read(dictProvider).t('auth.login.forgotPassword'));
+    reached('forgot password link');
     await tester.ensureVisible(forgot);
     await tester.tap(forgot);
+    reached('forgot password page');
     await tester.pumpAndSettle(const Duration(milliseconds: 200));
     expect(find.byType(ForgotPasswordScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+  }, timeout: const Timeout(Duration(minutes: 4)));
 }

@@ -220,11 +220,11 @@ jobs:
       - name: Compare both applications on the shared fixture
         run: |
           set -euo pipefail
-          NODE_ENV=test node cvisor-web/frontend/tests/e2e/fixture-server.mjs > "$RUNNER_TEMP/fixture.log" 2>&1 &
+          NODE_ENV="test" node cvisor-web/frontend/tests/e2e/fixture-server.mjs > "$RUNNER_TEMP/fixture.log" 2>&1 &
           fixture_pid=$!
           curl --retry 30 --retry-connrefused --retry-delay 1 -fsS "$API_URL/health"
           NODE_OPTIONS=--max-old-space-size=4096 npm --prefix cvisor-web/frontend run build
-          (cd cvisor-web/frontend && NODE_ENV=test exec node node_modules/next/dist/bin/next start -p 3000) > "$RUNNER_TEMP/next.log" 2>&1 &
+          (cd cvisor-web/frontend && NODE_ENV="test" exec node node_modules/next/dist/bin/next start -p 3000) > "$RUNNER_TEMP/next.log" 2>&1 &
           next_pid=$!
           API="$API_URL" node tool/serve.mjs 8095 > "$RUNNER_TEMP/flutter-web.log" 2>&1 &
           flutter_pid=$!
