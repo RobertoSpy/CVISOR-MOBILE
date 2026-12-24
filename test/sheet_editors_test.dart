@@ -109,6 +109,8 @@ void main() {
       fits(tester);
       // The contract's own text is complete from the suggestion and the defaults; the annexes ask for theirs.
       for (var step = 0; step < 3; step++) {
+        // The annex starts under its title: moved whole to the next page, it left a phone with an empty sheet.
+        if (step == 1 && size.width < 600) expect(find.textContaining('Nume și prenume', findRichText: true).hitTestable(), findsWidgets);
         if (find.text('Activități (fișa de voluntariat)').evaluate().isNotEmpty) await type('Activități (fișa de voluntariat)', 'Organizarea atelierelor pentru studenți');
         if (find.text('Program').evaluate().isNotEmpty) await type('Program', '4 ore pe săptămână');
         await press(tester, 'Continuă →');

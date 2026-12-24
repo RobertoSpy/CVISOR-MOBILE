@@ -4,8 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [dev, main]
+    paths-ignore: ['**/*.md', 'verification/**']
   pull_request:
     branches: [dev, main]
+    paths-ignore: ['**/*.md', 'verification/**']
 
 permissions:
   contents: read
@@ -28,6 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2

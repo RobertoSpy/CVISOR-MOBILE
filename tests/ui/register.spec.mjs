@@ -1,5 +1,5 @@
 import { backendRequire } from './repositories.mjs';
-import { test, expect, prepare, authenticate, open, findText, expectText, revealText, tapText } from './helpers.mjs';
+import { test, expect, prepare, authenticate, open, texts, findText, expectText, revealText, tapText } from './helpers.mjs';
 const schemas = backendRequire('./src/modules/volunteer-contracts/volunteerContracts.validator.js');
 const documents = backendRequire('./src/modules/registry-documents/registryDocuments.validator.js');
 const clauses = 'Clauzele contractului și protecția voluntarului sunt respectate de ambele părți.';
@@ -30,6 +30,7 @@ async function setup(page,context,request,{contracts=[],failCreateOnce=false,vol
     // The lists „De făcut” and a volunteer's file read beside the contracts: empty here.
     const empty={'/documents':{documents:[]},'/hours':{hours:[]},'/tasks':{tasks:[]},'/attestations':{attestations:[]},'/dues':{members:[]},'/evaluation-contracts':{contracts:[]},'/ledger':{total_minutes:0,lines:[],excluded:[]},'/score/entries':{entries:[]},'/contracts/volunteer/1':{address:'',phone:'',email:'',has_cnp:false}};
     if(method==='GET'&&empty[p])return send(empty[p]);
+    if(p==='/next-numbers')return send({contract:13,certificate:1,attestation:1,activity_report:1,from:{}});
     if(p==='/org/defaults'||p==='/defaults'){
       return send({rights_obligations:clauses,protection:clauses});
     }
@@ -68,8 +69,19 @@ async function write(page,shown,value){
   await page.keyboard.press('ControlOrMeta+A');await page.keyboard.insertText(value);
   await page.waitForTimeout(250);
 }
-/** „Continuă” sits in the editor's bar, which does not scroll. */
-async function next(page){await tapText(page,'Continuă →',{last:true});}
+/** An action of the document's editor: on a phone it is in the menu of the floating button, whose text says what is left to do. */
+async function option(page,label){
+  // The keyboard's field first: the button closes it, and the page moves.
+  await page.waitForTimeout(400);
+  const button=(await texts(page)).filter(t=>/Opțiuni$|^Mai e de completat/.test(t.t)&&t.y>page.viewportSize().height-90).at(-1);
+  expect(button,'the floating options button').toBeTruthy();
+  await page.mouse.click(button.x+button.w/2,button.y+button.h/2);
+  await page.waitForTimeout(500);
+  await tapText(page,label,{last:true});
+  // The next document opens from its top.
+  await page.waitForTimeout(700);
+}
+async function next(page){await option(page,'Continuă →');}
 /** A new contract, from the choice of the volunteer through its four documents, up to the last „Salvează”. */
 async function writeContract(page,{activities,schedule='4 ore săptămânal'}){
   await click(page,'Alege');
@@ -94,7 +106,7 @@ test('register creates and edits a draft, then signs and sends it with confirmat
   const state=await setup(page,context,request);
   await tapText(page,'Contract nou');
   await writeContract(page,{activities:'Organizarea atelierelor pentru studenți'});
-  await tapText(page,'Salvează',{last:true});
+  await option(page,'Salvează');
   await expect.poll(()=>state.writes.filter(x=>x.p==='/contracts').length).toBe(1);
   await openContract(page);
   await click(page,'Editează');
@@ -108,7 +120,10 @@ test('register creates and edits a draft, then signs and sends it with confirmat
   const title=await findText(page,'Editează · Ana Contract');
   await page.mouse.click(title.x-32,title.y+14);
   await page.waitForTimeout(800);
-  await click(page,'Trimite la semnat');await tapText(page,'Trimite');
+  await click(page,'Trimite la semnat');
+  // The number it takes in the register is confirmed first.
+  await expectText(page,'Numărul documentului',{partial:true});
+  await tapText(page,'Trimite la semnat',{last:true});
   await expect.poll(()=>state.contracts[0]?.status).toBe('awaiting_volunteer');
   await expectText(page,'Așteaptă voluntarul');
   await page.screenshot({path:test.info().outputPath('organization-register.png')});
@@ -119,6 +134,12 @@ test('register imports an existing paper contract with its number',async({page,c
   await click(page,'Alege');
   await tapText(page,'Ana Contract');
   await field(page,'Numărul din registru','42');
+  // The day the paper contract started is asked for: its period comes from it.
+  const start=await revealText(page,'Data începerii',{partial:true,last:false});
+  await page.mouse.click(start.x+60,start.y+start.h+26);
+  await page.waitForTimeout(600);
+  await tapText(page,'1',{last:true});
+  await expect.poll(async()=>(await texts(page)).some(t=>/^01 \S+ \d{4}$/.test(t.t))).toBe(true);
   await field(page,'Activități (fișa de voluntariat)','Mentorat pentru studenți');
   await click(page,'Salvează');
   await expect.poll(()=>state.writes.find(x=>x.p==='/contracts/paper')?.body.register_number).toBe(42);
@@ -131,7 +152,7 @@ test('register recovers the contract sheet after loading clauses initially fails
   await expectText(page,'Clauzele nu sunt disponibile temporar.');
   await tapText(page,'Încearcă din nou');
   await writeContract(page,{activities:'Activități după reîncărcarea clauzelor'});
-  await tapText(page,'Salvează',{last:true});
+  await option(page,'Salvează');
   await expect.poll(()=>state.contracts.length).toBe(1);
 });
 test('editing a draft preserves its role and department when one other volunteer is eligible',async({page,context,request})=>{
@@ -143,7 +164,7 @@ test('editing a draft preserves its role and department when one other volunteer
   await openContract(page);
   await click(page,'Editează');
   await next(page);await next(page);await next(page);
-  await tapText(page,'Salvează',{last:true});
+  await option(page,'Salvează');
   await expect.poll(()=>state.writes.filter(x=>x.method==='PATCH').length).toBe(1);
   const saved=state.writes.find(x=>x.method==='PATCH').body;
   expect(saved.role_name).toBe('Coordonator proiect');expect(saved.department_name).toBe('Design');
@@ -152,27 +173,30 @@ test('register keeps draft fields after a failed save and allows retry',async({p
   const state=await setup(page,context,request,{failCreateOnce:true});
   await tapText(page,'Contract nou');
   await writeContract(page,{activities:'Activități păstrate după eroare'});
-  await tapText(page,'Salvează',{last:true});
+  await option(page,'Salvează');
   await expect.poll(()=>state.writes.filter(x=>x.p==='/contracts').length).toBe(1);
   await expectText(page,'Salvarea nu este disponibilă temporar.');
-  await tapText(page,'Salvează',{last:true});
+  await option(page,'Salvează');
   await expect.poll(()=>state.contracts.length).toBe(1);
   expect(state.contracts[0].activities).toBe('Activități păstrate după eroare');
 });
 test('register bulk creation submits selected volunteers and reports partial results',async({page,context,request})=>{
   const state=await setup(page,context,request);
   await more(page,'Contracte în masă');
+  await tapText(page,'Ana Contract',{last:true});
   await field(page,'Activități (fișa de voluntariat)','Coordonarea atelierelor educaționale');
   await field(page,'Program','4 ore pe săptămână');
-  await click(page,'Creează');
+  await click(page,'Salvează');
   await expect.poll(()=>state.writes.find(x=>x.p==='/contracts/bulk')?.body.student_ids).toEqual([1]);
 });
 test('register issues a certificate without preview-only fields, then ends a contract',async({page,context,request})=>{
   const state=await setup(page,context,request,{contracts:[initial]});
   await openContract(page);
   await click(page,'Emite certificat');
-  await revealText(page,'Total confirmat: 12 h 30 min');
+  await revealText(page,'Total confirmat: 12,5 h');
   await next(page);
+  await option(page,'Emite certificat');
+  await expectText(page,'Numărul documentului',{partial:true});
   await tapText(page,'Emite certificat',{last:true});
   await expect.poll(()=>state.writes.filter(x=>x.p.endsWith('/certificates')).length).toBe(1);
   expect(state.writes.find(x=>x.p.endsWith('/certificates')).body.meetings_attended).toBeUndefined();

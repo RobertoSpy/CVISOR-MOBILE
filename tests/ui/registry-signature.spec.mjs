@@ -9,6 +9,9 @@ test('the volunteer signs with the details of the previous contract filled in', 
   await open(page, '/app/contracte');
   await revealText(page, 'Citește și semnează');
   await tapText(page, 'Citește și semnează');
+  // Read first, then opened to correct.
+  await revealText(page, 'Iași, Str. Exemplu 1');
+  await tapText(page, 'Le corectez eu');
   await revealText(page, 'Am completat datele din contractul tău anterior.', { partial: true });
   await revealText(page, 'Iași, Str. Exemplu 1');
   await page.screenshot({ path: info.outputPath('sign-prefilled.png') });

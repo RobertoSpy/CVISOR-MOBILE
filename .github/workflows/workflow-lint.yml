@@ -1,0 +1,23 @@
+# A workflow file with a mistake does not run at all, and nothing says why: ci.yml was silently off from 17 to 24 December.
+name: Check workflow files
+
+on:
+  push:
+    branches: [dev, main]
+    paths: ['.github/**']
+  pull_request:
+    branches: [dev, main]
+    paths: ['.github/**']
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker://rhysd/actionlint:1.7.7
+        with:
+          args: -color

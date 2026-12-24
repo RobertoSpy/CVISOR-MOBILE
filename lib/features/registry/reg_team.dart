@@ -670,6 +670,7 @@ class _RegTeamState extends ConsumerState<RegTeam> {
                                   Tooltip(
                                     message: _todoOf(v, person).join(' · '),
                                     triggerMode: TooltipTriggerMode.tap,
+                                    excludeFromSemantics: true,
                                     child: Semantics(
                                       label: 'Ce așteaptă pentru el: ${_todoOf(v, person).join(', ')}',
                                       child: Container(

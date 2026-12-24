@@ -1,25 +1,28 @@
 {
-  "backendCommit": "3113fc92df3c8a30803f49d41e30f0a242ed3a79",
+  "backendCommit": "bdfabc54a3368ed9f1c0063bbe61f3bfac0bb2c2",
   "paths": {
-    "/api/admin/opportunities": {
+    "/api/admin/official-page": {
       "get": {},
-      "post": {
+      "put": {
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "properties": {},
+                "properties": {
+                  "org_id": {}
+                },
                 "required": [
-                  "title",
-                  "description",
-                  "type"
+                  "org_id"
                 ],
-                "additionalProperties": true
+                "additionalProperties": false
               }
             }
           }
         }
       }
+    },
+    "/api/admin/opportunities": {
+      "get": {}
     },
     "/api/admin/opportunities/{id}": {
       "delete": {},
@@ -64,8 +67,60 @@
     "/api/admin/opportunities/{id}/reach": {
       "get": {}
     },
+    "/api/admin/organizations/{orgId}/opportunities": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "title",
+                  "type"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/profile": {
-      "get": {}
+      "get": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/referral-program": {
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "from": {},
+                  "until": {}
+                },
+                "required": [
+                  "from",
+                  "until"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     },
     "/api/admin/reports": {
       "get": {}
@@ -144,6 +199,12 @@
         }
       }
     },
+    "/api/admin/rewards/partner-edits": {
+      "get": {}
+    },
+    "/api/admin/rewards/partner-edits/{id}/revert": {
+      "post": {}
+    },
     "/api/admin/rewards/partners": {
       "get": {},
       "post": {
@@ -179,11 +240,87 @@
         }
       }
     },
-    "/api/admin/rewards/partners/{id}/scan-key": {
-      "post": {}
+    "/api/admin/rewards/proposals": {
+      "get": {}
+    },
+    "/api/admin/rewards/proposals/{id}/approve": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/rewards/proposals/{id}/reject": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "decision_note": {}
+                },
+                "required": [
+                  "decision_note"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     },
     "/api/admin/rewards/stats": {
       "get": {}
+    },
+    "/api/admin/season-review/{seasonId}": {
+      "get": {}
+    },
+    "/api/admin/season-review/{seasonId}/probes": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/season-review/{seasonId}/probes/{probeId}": {
+      "delete": {}
+    },
+    "/api/admin/season-review/{seasonId}/publish": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "role": {}
+                },
+                "required": [
+                  "role"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     },
     "/api/admin/seasons": {
       "get": {},
@@ -840,6 +977,25 @@
         }
       }
     },
+    "/api/cv/me/slug-preview": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {}
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cv/me/visibility": {
       "patch": {
         "requestBody": {
@@ -884,7 +1040,9 @@
           "content": {
             "application/json": {
               "schema": {
-                "properties": {},
+                "properties": {
+                  "name": {}
+                },
                 "required": [
                   "name"
                 ],
@@ -958,7 +1116,7 @@
                   "email",
                   "fullName"
                 ],
-                "additionalProperties": true
+                "additionalProperties": false
               }
             }
           }
@@ -1021,7 +1179,6 @@
                 "properties": {},
                 "required": [
                   "title",
-                  "description",
                   "type"
                 ],
                 "additionalProperties": true
@@ -1095,6 +1252,75 @@
     "/api/faculty/stats": {
       "get": {}
     },
+    "/api/locations/search": {
+      "get": {}
+    },
+    "/api/map/pins": {
+      "get": {}
+    },
+    "/api/meeting-series": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "title",
+                  "duration_hours",
+                  "frequency",
+                  "starts_on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meeting-series/{id}": {
+      "get": {},
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meeting-series/{id}/pause": {
+      "post": {}
+    },
+    "/api/meeting-series/{id}/resume": {
+      "post": {}
+    },
+    "/api/meeting-series/{id}/skip-next": {
+      "post": {}
+    },
+    "/api/meeting-series/{id}/stop": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "remove_upcoming": {}
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/notifications": {
       "delete": {},
       "get": {}
@@ -1107,6 +1333,24 @@
     },
     "/api/notifications/read-all": {
       "patch": {}
+    },
+    "/api/org-awards/org": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "kind",
+                  "student_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     },
     "/api/organizations/daily-visit": {
       "post": {
@@ -1133,7 +1377,6 @@
                 "properties": {},
                 "required": [
                   "title",
-                  "description",
                   "type"
                 ],
                 "additionalProperties": true
@@ -1182,6 +1425,9 @@
     "/api/organizations/opportunities/{id}/confirmation-roster": {
       "get": {}
     },
+    "/api/organizations/opportunities/{id}/participants/{userId}/guest-present": {
+      "post": {}
+    },
     "/api/organizations/opportunities/{id}/participants/accept-all": {
       "put": {
         "requestBody": {
@@ -1192,7 +1438,7 @@
                   "role": {}
                 },
                 "required": [],
-                "additionalProperties": true
+                "additionalProperties": false
               }
             }
           }
@@ -1246,19 +1492,26 @@
     "/api/organizations/partnerships/{orgId}": {
       "delete": {}
     },
-    "/api/organizations/points/add": {
-      "post": {
+    "/api/organizations/report": {
+      "get": {}
+    },
+    "/api/organizations/season-reward": {
+      "get": {}
+    },
+    "/api/organizations/users/all": {
+      "get": {}
+    },
+    "/api/partner/pause": {
+      "put": {
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "properties": {
-                  "points_delta": {},
-                  "reason": {}
+                  "paused": {}
                 },
                 "required": [
-                  "points_delta",
-                  "reason"
+                  "paused"
                 ],
                 "additionalProperties": false
               }
@@ -1267,13 +1520,64 @@
         }
       }
     },
-    "/api/organizations/report": {
+    "/api/partner/profile": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/partner/proposals": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/partner/proposals/{id}": {
+      "delete": {}
+    },
+    "/api/partner/redeem": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "token": {}
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/partner/report": {
       "get": {}
     },
-    "/api/organizations/season-reward": {
-      "get": {}
-    },
-    "/api/organizations/users/all": {
+    "/api/partner/report/pdf": {
       "get": {}
     },
     "/api/public/registry-documents/{uuid}": {
@@ -1309,13 +1613,17 @@
       "post": {}
     },
     "/api/registry/{orgId}/attestations": {
-      "get": {},
       "post": {
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "properties": {},
+                "properties": {
+                  "include_hours": {},
+                  "purpose": {},
+                  "student_id": {},
+                  "type": {}
+                },
                 "required": [
                   "student_id",
                   "type",
@@ -1334,7 +1642,10 @@
           "content": {
             "application/json": {
               "schema": {
-                "properties": {},
+                "properties": {
+                  "idempotency_key": {},
+                  "number": {}
+                },
                 "required": [
                   "idempotency_key"
                 ],
@@ -1351,9 +1662,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "properties": {
-                  "reason": {}
-                },
+                "properties": {},
                 "required": [
                   "reason"
                 ],
@@ -1363,6 +1672,9 @@
           }
         }
       }
+    },
+    "/api/registry/{orgId}/attestations/draft": {
+      "get": {}
     },
     "/api/registry/{orgId}/audit": {
       "get": {}
@@ -1399,6 +1711,42 @@
               "schema": {
                 "properties": {},
                 "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/contracts/{id}/amendments": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "type",
+                  "new_values",
+                  "effective_on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/contracts/{id}/terminate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "type"
+                ],
                 "additionalProperties": false
               }
             }
@@ -1448,28 +1796,6 @@
     },
     "/api/registry/{orgId}/contracts/suggestions": {
       "get": {}
-    },
-    "/api/registry/{orgId}/delegations": {
-      "get": {},
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {},
-                "required": [
-                  "student_id",
-                  "permission"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/registry/{orgId}/delegations/{id}": {
-      "delete": {}
     },
     "/api/registry/{orgId}/documents": {
       "get": {},
@@ -1525,7 +1851,6 @@
               "schema": {
                 "properties": {},
                 "required": [
-                  "period_start",
                   "method"
                 ],
                 "additionalProperties": false
@@ -1582,7 +1907,6 @@
                 "properties": {},
                 "required": [
                   "name",
-                  "amount_bani",
                   "period",
                   "starts_on"
                 ],
@@ -1596,8 +1920,43 @@
     "/api/registry/{orgId}/evaluation-contracts": {
       "get": {}
     },
-    "/api/registry/{orgId}/export.xlsx": {
-      "get": {}
+    "/api/registry/{orgId}/forms/{kind}/text": {
+      "delete": {},
+      "get": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "blocks": {}
+                },
+                "required": [
+                  "blocks"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/forms/{kind}/text/preview": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "blocks"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     },
     "/api/registry/{orgId}/hours": {
       "get": {},
@@ -1644,30 +2003,15 @@
     "/api/registry/{orgId}/imports": {
       "get": {}
     },
-    "/api/registry/{orgId}/ledger": {
-      "get": {}
-    },
-    "/api/registry/{orgId}/letterhead": {
-      "delete": {},
-      "get": {}
-    },
-    "/api/registry/{orgId}/meetings": {
-      "get": {}
-    },
-    "/api/registry/{orgId}/people": {
-      "get": {}
-    },
-    "/api/registry/{orgId}/pilot": {
+    "/api/registry/{orgId}/imports/{id}/mapping": {
       "put": {
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "properties": {
-                  "enabled": {}
-                },
+                "properties": {},
                 "required": [
-                  "enabled"
+                  "sheets"
                 ],
                 "additionalProperties": false
               }
@@ -1675,6 +2019,100 @@
           }
         }
       }
+    },
+    "/api/registry/{orgId}/ledger": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/letterhead": {
+      "delete": {},
+      "get": {},
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "all_pages"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/letterhead/file": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/meetings": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/next-numbers": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/org-report": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "period_start",
+                  "period_end",
+                  "idempotency_key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/org-report/data": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/people": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/registry-invitations": {
+      "get": {},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/registry-persons/{id}/link": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "student_id": {}
+                },
+                "required": [
+                  "student_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/{orgId}/registry-persons/unlinked": {
+      "get": {}
     },
     "/api/registry/{orgId}/role-sheets": {
       "get": {},
@@ -1809,6 +2247,25 @@
     "/api/registry/{orgId}/score/rulesets/{id}/publish": {
       "post": {}
     },
+    "/api/registry/{orgId}/score/simple": {
+      "get": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "measure",
+                  "levels"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/registry/{orgId}/score/summary": {
       "get": {}
     },
@@ -1849,6 +2306,9 @@
         }
       }
     },
+    "/api/registry/{orgId}/tasks/events": {
+      "get": {}
+    },
     "/api/registry/{orgId}/templates": {
       "get": {}
     },
@@ -1857,6 +2317,29 @@
     },
     "/api/registry/{orgId}/templates/standard/{code}/preview": {
       "get": {}
+    },
+    "/api/registry/{orgId}/texts": {
+      "get": {}
+    },
+    "/api/registry/{orgId}/texts/{key}": {
+      "delete": {},
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "body": {}
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     },
     "/api/registry/me/amendments/{id}/sign": {
       "post": {
@@ -1878,7 +2361,6 @@
       }
     },
     "/api/registry/me/attestations": {
-      "get": {},
       "post": {
         "requestBody": {
           "content": {
@@ -1900,8 +2382,44 @@
     "/api/registry/me/contracts": {
       "get": {}
     },
-    "/api/registry/me/documents": {
-      "get": {}
+    "/api/registry/me/contracts/{id}/certificate-request": {
+      "post": {}
+    },
+    "/api/registry/me/contracts/{id}/change-requests": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/me/contracts/{id}/terminate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {}
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     },
     "/api/registry/me/identity": {
       "get": {}
@@ -1948,10 +2466,16 @@
     "/api/students/saved-opportunities/ids": {
       "get": {}
     },
+    "/api/students/season-reward": {
+      "get": {}
+    },
     "/api/university": {
       "get": {}
     },
     "/api/university/dictionary": {
+      "get": {}
+    },
+    "/api/university/education-degrees": {
       "get": {}
     },
     "/api/university/languages": {
@@ -2155,8 +2679,6 @@
                   "legal_name",
                   "birth_date",
                   "address",
-                  "id_document",
-                  "id_number",
                   "accepted"
                 ],
                 "additionalProperties": false
@@ -2408,7 +2930,21 @@
       }
     },
     "/api/volunteers/{studentId}/reject": {
-      "patch": {}
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {}
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     },
     "/api/volunteers/{studentId}/role": {
       "patch": {

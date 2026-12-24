@@ -164,7 +164,13 @@ cd tests/ui && npm ci && npx playwright install chromium && npm test
 ```
 
 `VERIFY=true` publică în pagină `window.cvisorTexts()` (unde e desenat fiecare text), din care testele citesc ecranul.
-În CI (`.github/workflows/ci.yml`) rulează joburile `quality-mobile`, `android-mobile` și `ui-mobile`.
+În CI, la fiecare push pe `dev` și `main`:
+
+- `ci.yml`: contractul cu API-ul, analiza, testele (o dată în UTC și o dată pe ora României), buildul web și testele UI cu backendul din CVisor (cer secretul `CVISOR_READ_TOKEN`);
+- `mobile-android.yml` și `mobile-ios.yml`: aplicația pornită pe emulator și pe simulator, cu pluginurile native;
+- `workflow-lint.yml`: verifică fișierele de CI. Unul greșit nu rulează deloc și nu spune de ce.
+
+Comparația la pixel cu site-ul se pornește manual: Actions → Continuous Integration → Run workflow → `visual_parity`.
 Runnerul `tests/ui/run.mjs` pornește și oprește direct serverele Node, inclusiv pe Windows. Porturile
 4311 și 4320 trebuie să fie libere; runnerul nu oprește serverele altor sesiuni. Raportul JSON este
 scris în `tests/ui/test-results/results.json` și este folosit de pagina de stare a atlasului.

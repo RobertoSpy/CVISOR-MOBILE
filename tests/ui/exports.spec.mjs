@@ -113,7 +113,7 @@ for (const width of [320, 1440]) test(`PDF preview controls fit ${width}px and t
   await expectNothingOffScreen(page);
 });
 
-test('organization: wide report preview, full PDF and safe CSV', async ({ page, context }) => {
+test('organization: the figures download as a safe CSV, the signed report is issued from the register', async ({ page, context }) => {
   await authenticate(context, 'organization');
   const report = { generatedAt: '2026-11-14', organization: { legalName: 'Asociația Împreună' }, period: { from: '2026-10-01', to: '2026-11-14' }, totals: { events: 60, applications: 60, attended: 60 }, events: Array.from({length:60}, (_,i) => ({title: i ? `Eveniment ${i+1}` : '=SUM(A1)', day:'2026-11-14', type:'autodezvoltare', applications:1, accepted:1, attended:1, views:2, shares:0})) };
   await page.route('**/api/organizations/report?*', route => route.fulfill({ json: report }));
@@ -122,18 +122,18 @@ test('organization: wide report preview, full PDF and safe CSV', async ({ page, 
   const csv = await download(page, 'Export CSV', 'organization.csv');
   expect(csv.bytes.toString()).toContain('"\'=SUM(A1)"');
   expect(csv.bytes.toString()).toContain('Eveniment 60');
-  await tapText(page, 'Descarcă PDF');
-  await verifyPreview(page, 'organization');
+  await revealText(page, 'Emite raportul de activitate');
 });
 
-test('partner monthly report uses the generated month for PDF and CSV', async ({ page }) => {
+test('partner monthly report uses the generated month for PDF and CSV', async ({ page, context }) => {
+  await authenticate(context, 'partner');
   await page.route('**/api/partner/me', route => route.fulfill({json:{partner:{name:'Cafeneaua Ștefan'},today:1,total:2,recent:[]}}));
+  // The PDF is written by the server.
+  await page.route('**/api/partner/report/pdf?*', route => route.fulfill({ contentType: 'application/pdf', path: new URL('../../verification/exports/organization.pdf', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1') }));
   await page.route('**/api/partner/report?*', route => route.fulfill({json:{uses:[{redeemed_at:'2026-11-14T10:00:00Z',student_name:'Ștefan Țară',reward_title:'Cafea, ceai',level:2,percent:15}]}}));
-  await open(page, '/partener#k=synthetic-test-only');
-  await revealText(page, 'Generează raport');
-  await tapText(page, 'Generează raport');
-  await revealText(page, 'CSV');
-  const csv = await download(page, 'CSV', 'partner.csv');
+  await open(page, '/partener/raport');
+  await revealText(page, 'Excel (CSV)');
+  const csv = await download(page, 'Excel (CSV)', 'partner.csv');
   expect(csv.bytes.toString()).toContain('"Cafea, ceai"');
   await tapText(page, 'PDF');
   await verifyPreview(page, 'partner');

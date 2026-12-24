@@ -15,54 +15,9 @@ import 'reg_kit.dart';
 import 'reg_import_preview.dart';
 import '../../core/ui/motion.dart';
 
-// Delegations, the audit log, the settings, the spreadsheet import and export, the pilot switch.
+// The audit log, the settings, the spreadsheet import and export.
 
 const _xlsxMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-class OrgDelegations extends StatelessWidget {
-  const OrgDelegations({super.key, required this.access});
-  final RegAccess access;
-  Future<bool> _new(BuildContext context) async {
-    final r = await Future.wait<dynamic>([regApi.get(regPath(access.orgId, 'people')), regApi.get('/api/departments/public/${access.orgId}'), regApi.get('/api/organizations/opportunities')].map((f) => f.catchError((Object e) => null)));
-    final people = asList(asMap(r[0])['people']).where((p) => p['student_id'] != null).toList();
-    final departments = asList(r[1] is List ? r[1] : asMap(r[1])['departments']);
-    final events = asList(r[2] is List ? r[2] : asMap(r[2])['opportunities'] ?? asMap(r[2])['items']);
-    if (!context.mounted) return false;
-    return regForm(context, title: 'Delegare nouă', note: 'Rolurile au permisiuni implicite. Aici adaugi sau scoți excepții. Se pierd la schimbarea rolului sau la plecare.', fields: [
-      RegField('student_id', 'Membru', type: RegType.select, required: true, options: [for (final p in people) ('${p['student_id']}', str(p['full_name']))]),
-      RegField('permission', 'Permisiune', type: RegType.select, required: true, options: optionsOf(permissionLabels)),
-      const RegField('effect', 'Efect', type: RegType.select, required: true, options: [('allow', 'Permite'), ('deny', 'Interzice')], initial: 'allow'),
-      RegField('scope', 'Unde', type: RegType.select, required: true, options: [('org', 'Toată organizația'), if (departments.isNotEmpty) ('department', 'Departament'), if (events.isNotEmpty) ('event', 'Eveniment')], initial: 'org'),
-      RegField('department_id', 'Departament', type: RegType.select, required: true, options: [for (final x in departments) ('${x['id']}', str(x['name']))], visible: (v) => v['scope'] == 'department'),
-      RegField('opportunity_id', 'Eveniment', type: RegType.select, required: true, options: [for (final x in events) ('${x['id']}', str(x['title']))], visible: (v) => v['scope'] == 'event'),
-    ], onSubmit: (v) async => regApi.post<dynamic>(regPath(access.orgId, 'delegations'), {
-          'student_id': toInt(v['student_id']), 'permission': v['permission'], 'effect': v['effect'],
-          if (v['department_id'] != null) 'department_id': toInt(v['department_id']), if (v['opportunity_id'] != null) 'opportunity_id': toInt(v['opportunity_id']),
-        }));
-  }
-
-  @override
-  Widget build(BuildContext context) => RegLoad<List<Map<String, dynamic>>>(
-        load: () async => asList(asMap(await regApi.get(regPath(access.orgId, 'delegations')))['delegations']),
-        builder: (context, rows, reload) => RegCol([
-          RegHead('Delegări', actions: [RegAction('Delegare nouă', () async { if (await _new(context)) await reload(); }, kind: PaBtnKind.blue)]),
-          const PaNote('Rolurile au permisiuni implicite. Aici adaugi sau scoți excepții. Se pierd la schimbarea rolului sau la plecare.', tone: PaNoteTone.blue),
-          if (rows.isEmpty) const RegEmpty('lock', 'Nicio excepție')
-          else AnimatedReorderList<Map<String, dynamic>>(
-            items: rows,
-            keyOf: (d) => d['id'] ?? '${d['student_id']}-${d['permission']}',
-            spacing: 12,
-            itemBuilder: (_, d) => RegCard(
-              title: str(d['student_name']), status: d['revoked_at'] != null ? ('Revocată', PaStTone.off) : d['effect'] == 'deny' ? ('Interzice', PaStTone.bad) : ('Permite', PaStTone.ok),
-              lines: ['${permissionLabels[d['permission']] ?? d['permission']} · ${str(d['department_name'], str(d['opportunity_title'], 'Toată organizația'))}', str(d['org_role'])],
-              actions: [if (d['revoked_at'] == null) RegAction('Revocă', () async {
-                if (await confirmSheet(context, title: 'Revoci delegarea?', confirm: 'Revocă', danger: true)) { await regApi.delete<dynamic>(regPath(access.orgId, 'delegations/${d['id']}')); await reload(); }
-              }, kind: PaBtnKind.red)],
-            ),
-          ),
-        ]),
-      );
-}
 
 class AuditLog extends StatefulWidget {
   const AuditLog({super.key, required this.access});
@@ -499,22 +454,6 @@ class _OrgSettingsFormState extends State<_OrgSettingsForm> {
       _field('contract_months', 'Durata implicită a contractului (luni)', required: true, keyboard: TextInputType.number),
     ]));
   }
-}
-
-/// The admin's switch of the pilot for one organization.
-class PilotToggle extends StatelessWidget {
-  const PilotToggle({super.key, required this.orgId});
-  final int orgId;
-  Future<void> _set(bool on) async {
-    await regApi.put<dynamic>(regPath(orgId, 'pilot'), {'enabled': on});
-    toast(on ? 'Registrul este pornit pentru organizație.' : 'Registrul este oprit pentru organizație.', success: true);
-  }
-
-  @override
-  Widget build(BuildContext context) => RegCard(title: 'Registrul voluntarilor (pilot)', actions: [
-        RegAction('Pornește pilotul', () => _set(true), kind: PaBtnKind.em),
-        RegAction('Oprește pilotul', () async { if (await confirmSheet(context, title: 'Oprești pilotul?', message: 'Documentele emise rămân accesibile și verificabile.', confirm: 'Oprește', danger: true)) await _set(false); }, kind: PaBtnKind.red),
-      ]);
 }
 
 // ── Excel ───────────────────────────────────────────────────────────────────

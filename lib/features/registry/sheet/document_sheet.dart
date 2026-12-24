@@ -267,7 +267,10 @@ class _Render {
 
   List<Widget> blocks(List<dom.Node> nodes) => [
         for (final node in nodes)
-          if (node is dom.Element && !_hidden(node)) block(node),
+          if (node is dom.Element && !_hidden(node))
+            // Under each other on a phone, the columns are only their paragraphs: kept as one block, the whole form
+            // would not fit under its title and would leave the first page empty.
+            if (phone && node.classes.contains('hn-cols')) ...blocks(node.nodes) else block(node),
       ];
 
   Widget block(dom.Element e) {

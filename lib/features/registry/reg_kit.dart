@@ -88,11 +88,6 @@ const amendmentTypeLabels = {'extension': 'Prelungire', 'suspension': 'Suspendar
 const amendmentStatusLabels = {'draft': 'Ciornă', 'awaiting_volunteer': 'Așteaptă voluntarul', 'awaiting_org': 'Așteaptă organizația', 'active': 'În vigoare', 'cancelled': 'Anulat'};
 const requestStatusLabels = {'requested': 'Cerută', 'issued': 'Emisă', 'rejected': 'Respinsă'};
 const attestationTypeLabels = {'member': 'De membru', 'volunteer': 'De voluntar'};
-const permissionLabels = {
-  'registry_view': 'Vede registrul', 'contracts_manage': 'Contracte', 'documents_issue': 'Emite documente', 'templates_manage': 'Modele și antet',
-  'signature_apply': 'Semnătura organizației', 'tasks_manage': 'Taskuri', 'hours_approve': 'Aprobă ore', 'dues_manage': 'Cotizații',
-  'scoring_manage': 'Punctaj', 'import_manage': 'Import și export',
-};
 const signMethodLabels = {'in_app': 'În aplicație', 'external_upload': 'Semnat în afara aplicației (ROeID sau scanat)', 'paper': 'Pe hârtie'};
 const duesStatusLabels = {'up_to_date': 'La zi', 'due_soon': 'Scadentă curând', 'announced': 'Plată anunțată', 'overdue': 'Restantă'};
 const duesPeriodLabels = {'monthly': 'Lunar', 'semester': 'Semestrial', 'annual': 'Anual', 'none': 'Fără perioadă (contribuție liberă)'};

@@ -233,7 +233,7 @@ const _zones = [
 const _sections = {
   'tasks': ('Taskuri', 'check'), 'meetings': ('Ședințe', 'calendar'), 'evaluations': ('Evaluări', 'star'), 'score': ('Punctaj', 'sparkle'), 'dues': ('Cotizații', 'wallet'),
   'contracts': ('Registrul de evidență', 'register'), 'documents': ('Documente emise', 'doc'), 'audit': ('Jurnal', 'clock'), 'excel': ('Import și export', 'download'),
-  'settings': ('Organizația', 'org'), 'letterhead': ('Antet și semnătură', 'image'), 'templates': ('Tipizate', 'edit'), 'delegations': ('Delegări', 'lock'),
+  'settings': ('Organizația', 'org'), 'letterhead': ('Antet și semnătură', 'image'), 'templates': ('Tipizate', 'edit'),
 };
 /// Sections of the former register that live elsewhere now: an old link lands where the thing is.
 const _moved = {'approvals': 'inbox', 'amendments': 'contracts', 'attestations': 'documents', 'hours': 'people', 'role-sheets': 'settings'};
@@ -320,7 +320,6 @@ class _RegistryHubState extends State<RegistryHub> {
         'meetings' => Meetings(access: a, manage: true),
         'dues' => OrgDues(access: a),
         'excel' => OrgExcel(access: a),
-        'delegations' => OrgDelegations(access: a),
         'audit' => AuditLog(access: a),
         _ => RegCol(gap: 24, [if (a.isOrg) OrgSettings(access: a, onChanged: widget.onSettings), if (a.has('contracts_manage')) RoleSheets(access: a)]),
       };

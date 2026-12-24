@@ -155,8 +155,9 @@ void main() {
       expect(contentRows({'text': 'p\nq'}), ['p', 'q']);
     });
     test('endOfDay is the last millisecond of the calendar day', () {
-      final t = DateTime.fromMillisecondsSinceEpoch(endOfDay('2026-05-04')!);
-      expect([t.year, t.month, t.day, t.hour, t.minute], [2026, 5, 4, 23, 59]);
+      // Romania's day, whatever the zone of the phone (or of the CI machine, which runs in UTC): 23:59 there is 20:59 UTC.
+      final t = DateTime.fromMillisecondsSinceEpoch(endOfDay('2026-05-04')!, isUtc: true);
+      expect([t.year, t.month, t.day, t.hour, t.minute], [2026, 5, 4, 20, 59]);
     });
   });
 

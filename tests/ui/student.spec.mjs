@@ -20,7 +20,7 @@ for (const phone of PHONES) {
     expect(Math.abs(word.x + word.w / 2 - phone.width / 2)).toBeLessThanOrEqual(2);
     expect(word.y + word.h / 2).toBeLessThan(64);
     // Four labelled tabs; the fifth is the account's photo (or initials) with no label, named for assistive tech.
-    for (const tab of ['Acasă', 'Evenimente', 'Aplicări', 'CV']) await expectText(page, tab);
+    for (const tab of ['Acasă', 'Descoperă', 'Aplicări', 'CV']) await expectText(page, tab);
     await expectLabel(page, 'Profil');
     // The tab labels sit inside the floating bar at the bottom.
     const home = await findText(page, 'Acasă');
@@ -32,7 +32,7 @@ for (const phone of PHONES) {
 test('the tabs switch screens without leaving the shell', async ({ page }) => {
   await open(page, '/app');
   await expectText(page, 'Bună, Audit', { partial: true });
-  await tapText(page, 'Evenimente');
+  await tapText(page, 'Descoperă');
   await expectText(page, 'Current announcement result');
   expect(await route(page)).toBe('/app/opportunities');
   await tapText(page, 'Acasă');
@@ -50,8 +50,8 @@ test('profile uses the shared preview and saves the about section without droppi
   await expectText(page, 'Audit Student');
   await expectNothingOffScreen(page);
   await tapLabel(page, 'Editează: Despre tine');
-  await revealText(page, 'Bio');
-  await typeInto(page, 'Bio', 'Profil modificat din aplicația Flutter.');
+  await revealText(page, 'Bio *');
+  await typeInto(page, 'Bio *', 'Profil modificat din aplicația Flutter.');
   await revealText(page, 'Salvează');
   await tapText(page, 'Salvează');
   await expect.poll(() => submitted?.bio).toContain('Profil modificat din aplicația Flutter.');
@@ -99,7 +99,7 @@ test('compound first names reach the real profile contract and a slow refresh do
   await open(page, '/app/profile');
   await expectText(page, 'Audit Student');
   await tapLabel(page, 'Editează: Despre tine');
-  for (const [label, value] of [['Prenume', 'Ana Maria'], ['Nume', 'Popescu']]) {
+  for (const [label, value] of [['Prenume *', 'Ana Maria'], ['Nume *', 'Popescu']]) {
     await revealText(page, label);
     const t = await findText(page, label, { last: true });
     await page.mouse.click(t.x + 35, t.y + t.h + 10);
@@ -133,24 +133,26 @@ test('CV adopts the fresh server copy after optimistic visibility changes and op
   await expectText(page, 'Nume actualizat pe server');
   await open(page, '/app/profile?section=about');
   await expectText(page, 'Despre tine');
-  await expectText(page, 'Prenume');
+  await expectText(page, 'Prenume *');
 });
 
 test('events: the list, the organizations view and the filters sheet', async ({ page }) => {
+  await page.route('**/api/organizations/users/all?*', route => route.fulfill({ json: { items: [{ id: 2, name: 'Audit Organization' }], total: 1 } }));
   await open(page, '/app/opportunities');
   await expectText(page, 'Current announcement result');
   await expectText(page, 'Audit Organization · Iași');
   await tapText(page, 'Organizații');
   await expectText(page, 'Audit Organization');
   expect(await route(page)).toBe('/app/opportunities?view=orgs');
-  await tapText(page, 'Evenimente', { timeout: 5000 }).catch(() => {});
+  await tapText(page, 'Evenimente');
+  await expectText(page, 'Current announcement result');
 });
 
 test('the filters sheet opens above the tab bar and closes', async ({ page }) => {
   await open(page, '/app/opportunities');
   await expectText(page, 'Current announcement result');
   // The filter button is the last control of the search row.
-  const search = await findText(page, 'Saved', { partial: true, timeout: 2000 }).catch(() => findText(page, 'Salvate'));
+  const search = await findText(page, 'Caută un eveniment');
   await page.mouse.click(page.viewportSize().width - 16 - 22, search.y + search.h / 2);
   await expectText(page, 'Filtre');
   await expectText(page, 'CATEGORIE');

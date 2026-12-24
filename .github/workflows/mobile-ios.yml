@@ -4,8 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [dev, main, 'codex/ios-validation-*']
+    paths-ignore: ['**/*.md', 'verification/**']
   pull_request:
     branches: [dev, main]
+    paths-ignore: ['**/*.md', 'verification/**']
 
 permissions:
   contents: read
@@ -34,14 +36,7 @@ jobs:
           xcodebuild -version | tee verification/ios/xcode.log
           flutter --version | tee verification/ios/flutter.log
           flutter pub get --enforce-lockfile
-      - name: Analyze and run unit tests
-        run: |
-          set -euo pipefail
-          flutter analyze --no-fatal-infos 2>&1 | tee verification/ios/analyze.log
-          flutter test --no-pub 2>&1 | tee verification/ios/unit-tests.log
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
+      # Analysis and unit tests run in ci.yml: this machine is for what only a Mac can do.
       - name: Start the local test API before booting the simulator
         run: bash .github/scripts/start-native-fixture.sh
       - name: Boot an available iPhone simulator

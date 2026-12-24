@@ -310,7 +310,8 @@ class _OrgBStudentPreviewState extends ConsumerState<OrgBStudentPreview> {
   /// The section pen: 36 round, white, slate-200 border, shadow-sm, a 16px pencil.
   Widget _pen(String section) {
     final label = widget.editLabel?.call(section) ?? section;
-    return Tooltip(message: label, child: PaPressable(
+    // The button already says its name: a tooltip read too would say it twice.
+    return Tooltip(message: label, excludeFromSemantics: true, child: PaPressable(
       onTap: () => widget.onEditSection!(section), semanticLabel: label, scale: .94,
       child: Container(
         width: 36, height: 36,

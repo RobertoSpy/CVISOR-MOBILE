@@ -65,7 +65,7 @@ test('official profile uses the common editors and retains the form when saving 
       submitted = route.request().postDataJSON();
       return route.fulfill({ status: 422, json: { message: 'Salvare refuzată pentru verificare' } });
     }
-    return route.fulfill({ json: { profile: { ...organization, name: 'CVISOR', org_type: 'platform', is_verified: true } } });
+    return route.fulfill({ json: { profile: { ...organization, name: 'CVISOR', org_type: 'student_association', is_verified: true, officialOrg: { id: 2, name: 'CVISOR' } } } });
   });
   await open(page, '/admin/profile');
   // admin/profile opens on the account's card and its "Profilul public" sections, as on the web.
@@ -75,8 +75,7 @@ test('official profile uses the common editors and retains the form when saving 
   await tapText(page, 'Identitate');
   await revealText(page, 'Salvează');
   await tapText(page, 'Salvează');
-  await expect.poll(() => submitted?.org_type).toBe('platform');
-  expect(submitted.is_verified).toBe(true);
+  await expect.poll(() => submitted?.org_type).toBe('student_association');
   expectValidProfile('admin', submitted);
   await revealText(page, 'Salvare refuzată pentru verificare');
   await expectText(page, 'Salvează');

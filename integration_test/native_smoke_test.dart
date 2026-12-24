@@ -1,5 +1,6 @@
 import 'package:cvisor/core/api/api.dart';
 import 'package:cvisor/core/environment.dart';
+import 'package:cvisor/core/i18n.dart';
 import 'package:cvisor/features/auth/auth_screens.dart';
 import 'package:cvisor/main.dart' as app;
 import 'package:cvisor/router.dart';
@@ -51,7 +52,8 @@ void main() {
     expect(find.text('Parolă'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    final forgot = find.text('Ați uitat parola?');
+    // The app's own text: a reworded link must not break the native check.
+    final forgot = find.text(container.read(dictProvider).t('auth.login.forgotPassword'));
     await tester.ensureVisible(forgot);
     await tester.tap(forgot);
     await tester.pumpAndSettle(const Duration(milliseconds: 200));

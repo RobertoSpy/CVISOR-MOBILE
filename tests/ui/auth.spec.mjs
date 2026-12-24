@@ -15,10 +15,10 @@ for (const phone of PHONES) {
   test(`${phone.name} ${phone.width}x${phone.height}: the login form fits`, async ({ page }) => {
     await page.setViewportSize({ width: phone.width, height: phone.height });
     await open(page, '/login');
-    for (const text of ['Autentificare', 'Adresă Email', 'Parolă', 'Ați uitat parola?', 'AUTENTIFICARE']) await expectText(page, text);
+    for (const text of ['Autentificare', 'Adresă Email', 'Parolă', 'Ai uitat parola?', 'AUTENTIFICARE']) await expectText(page, text);
     await expectNothingOffScreen(page);
-    // "Ați uitat parola?" sits at the right end of the password label's row.
-    const link = await findText(page, 'Ați uitat parola?');
+    // "Ai uitat parola?" sits at the right end of the password label's row.
+    const link = await findText(page, 'Ai uitat parola?');
     const card = phone.width - 16 - 24;
     expect(Math.abs(link.x + link.w - card)).toBeLessThanOrEqual(2);
   });
