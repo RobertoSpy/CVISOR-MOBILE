@@ -96,6 +96,7 @@ class _StudentMapScreenState extends ConsumerState<StudentMapScreen> with Single
   LatLng? _me;
   bool _locating = false;
   Style? _vectorStyle;
+  final _creditOpen = ValueNotifier(true);
 
   LatLng _fromAt = _defaultCenter, _toAt = _defaultCenter;
   double _fromZoom = 13, _toZoom = 13, _dip = 0;
@@ -118,6 +119,7 @@ class _StudentMapScreenState extends ConsumerState<StudentMapScreen> with Single
     _cards.dispose();
     _searchCtrl.dispose();
     _mapCtrl.dispose();
+    _creditOpen.dispose();
     super.dispose();
   }
 
@@ -469,7 +471,10 @@ class _StudentMapScreenState extends ConsumerState<StudentMapScreen> with Single
               interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
               onTap: (_, _) => _onMapTap(),
               onPositionChanged: (camera, byHand) {
-                if (byHand) _flight.stop();
+                if (byHand) {
+                  _flight.stop();
+                  _creditOpen.value = false;
+                }
                 // The street zoom is where shared spots open up, so it always counts.
                 if ((camera.zoom - _zoom).abs() >= 0.2 || (camera.zoom >= 16.5) != (_zoom >= 16.5)) setState(() => _zoom = camera.zoom);
               },
@@ -632,21 +637,25 @@ class _StudentMapScreenState extends ConsumerState<StudentMapScreen> with Single
   Widget _status() {
     final none = !_loading && !_error && _pins.isEmpty;
     final canReset = _extraFilters > 0 || _query.isNotEmpty || _layer != 'all';
+    final credit = _MapCredit(open: _creditOpen, label: _c('source'));
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Expanded(
         child: _error || none
-            ? Container(
-                key: Key(_error ? 'map-error' : 'map-empty-state'),
-                padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: _lift),
-                child: Row(children: [
-                  Expanded(child: Text(_error ? _c('loadFailed') : _c('empty'), style: PaType.text(13.5, color: Pa.muted, height: 1.35))),
-                  if (_error || canReset) ...[
-                    const SizedBox(width: 8),
-                    PaButton(_error ? _c('retry') : _c('reset'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _error ? _loadPins : _resetFilters),
-                  ],
-                ]),
-              )
+            ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                credit,
+                Container(
+                  key: Key(_error ? 'map-error' : 'map-empty-state'),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: _lift),
+                  child: Row(children: [
+                    Expanded(child: Text(_error ? _c('loadFailed') : _c('empty'), style: PaType.text(13.5, color: Pa.muted, height: 1.35))),
+                    if (_error || canReset) ...[
+                      const SizedBox(width: 8),
+                      PaButton(_error ? _c('retry') : _c('reset'), kind: PaBtnKind.soft, size: PaBtnSize.sm, onTap: _error ? _loadPins : _resetFilters),
+                    ],
+                  ]),
+                ),
+              ])
             : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 PaPressable(
                   key: const Key('map-count-pill'),
@@ -666,11 +675,8 @@ class _StudentMapScreenState extends ConsumerState<StudentMapScreen> with Single
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Flexible(child: GestureDetector(
-                  onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'), mode: LaunchMode.externalApplication),
-                  child: Text('© OpenStreetMap', maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(10.5, color: Pa.muted, height: 1.3)),
-                )),
+                const SizedBox(width: 4),
+                Flexible(child: credit),
               ]),
       ),
       const SizedBox(width: 10),
@@ -687,6 +693,60 @@ class _StudentMapScreenState extends ConsumerState<StudentMapScreen> with Single
       ),
     ]);
   }
+}
+
+/// OpenStreetMap's licence asks for its name on the map. It may fold behind the "i" after five seconds or the first
+/// move, as long as the "i" stays (osmfoundation.org/wiki/Licence/Attribution_Guidelines).
+class _MapCredit extends StatefulWidget {
+  const _MapCredit({required this.open, required this.label});
+  final ValueNotifier<bool> open;
+  final String label;
+  @override
+  State<_MapCredit> createState() => _MapCreditState();
+}
+
+class _MapCreditState extends State<_MapCredit> {
+  Timer? _fold;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.open.addListener(_schedule);
+    _schedule();
+  }
+
+  @override
+  void dispose() {
+    _fold?.cancel();
+    widget.open.removeListener(_schedule);
+    super.dispose();
+  }
+
+  void _schedule() {
+    _fold?.cancel();
+    if (widget.open.value) _fold = Timer(const Duration(seconds: 5), () => widget.open.value = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: widget.open,
+        builder: (context, open, _) => AnimatedSwitcher(
+          duration: Motion.of(context, Motion.fast),
+          child: open
+              ? PaPressable(
+                  key: const Key('map-credit'),
+                  onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'), mode: LaunchMode.externalApplication),
+                  semanticLabel: '© OpenStreetMap',
+                  child: SizedBox(height: 44, child: Center(widthFactor: 1, child: Text('© OpenStreetMap', maxLines: 1, overflow: TextOverflow.ellipsis, style: PaType.text(10.5, color: Pa.muted, height: 1.3)))),
+                )
+              : PaPressable(
+                  key: const Key('map-credit-info'),
+                  onTap: () => widget.open.value = true,
+                  semanticLabel: widget.label,
+                  child: const SizedBox(width: 36, height: 44, child: Center(child: PaIcon('info', size: 15, color: Pa.muted))),
+                ),
+        ),
+      );
 }
 
 class _BarButton extends StatelessWidget {

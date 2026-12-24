@@ -996,6 +996,7 @@
     "place": "place",
     "places": "places",
     "showCards": "Show the cards",
+    "source": "Map source",
     "locate": "My location",
     "locateFailed": "We couldn't find your location. Check the permission.",
     "zoomIn": "Zoom in",

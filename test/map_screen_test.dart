@@ -242,6 +242,21 @@ void main() {
     expect(pinWhen(pin('event', {'startsAt': '2026-12-28'}), c, now: now), 'lun., 28 dec.');
   });
 
+  testWidgets('the map credit folds behind the i after five seconds and opens again from it', (tester) async {
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: StudentMapScreen(fetcher: _mockFetcher, enableVectorTiles: false))));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('© OpenStreetMap'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('© OpenStreetMap'), findsNothing);
+    await tester.tap(find.byKey(const Key('map-credit-info')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('© OpenStreetMap'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('map-credit-info')), findsOneWidget);
+  });
+
   testWidgets('an older, slower answer does not replace the newer one', (tester) async {
     final slow = Completer<Map<String, dynamic>>();
     await _pumpMap(tester, fetcher: (q) => q['layers'] == 'events' ? slow.future : _mockFetcher(q));
